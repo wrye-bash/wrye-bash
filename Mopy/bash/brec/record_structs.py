@@ -213,8 +213,8 @@ class MelSet(object):
                              u'<%(eid)s[%(signature)s:%(fid)s]>' % {
                     u'signature': record.rec_str,
                     u'fid': f'{record.fid}',
-                    u'eid': (record.eid + u' ') if getattr(record, u'eid',
-                                                           None) else u'',
+                    'eid': f'{record.eid} ' if getattr(record, 'eid',
+                                                       None) else '',
                 })
                 bolt.deprint('element:', element)
                 bolt.deprint('record flags:', getattr(record, 'flags1', None))
@@ -479,15 +479,14 @@ class MreRecord(metaclass=RecordType):
         record."""
         # Common subtype expanded in self?
         attr = MreRecord.subtype_attr.get(mel_sig_)
-        value = None # default
         # If not MreRecord, then we will have info in data.
         if self.__class__ != MreRecord:
-            if attr not in self.__slots__: return value
+            if attr not in self.__slots__: return None # default
             return getattr(self, attr)
         for subrec in self.iterate_subrecords(mel_sigs={mel_sig_}):
-            value = bolt.cstrip(subrec.mel_data)
-            break
-        return decoder(value)
+            # will decode it using chardet detection
+            return decoder(subrec.mel_data.partition(b'\x00')[0])
+        else: return None
 
     # Classmethods ------------------------------------------------------------
     @classmethod

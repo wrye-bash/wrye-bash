@@ -41,9 +41,9 @@ from .common_subrecords import MelBounds, MelColor, MelColorInterpolator, \
 from .record_structs import MelRecord, MelSet
 from .utils_constants import FID, FormId, gen_coed_key
 from .. import bass, bolt, bush, paths
-from ..bolt import Flags, flag, remove_newlines, struct_pack, structs_cache, \
-    to_unix_newlines
-from ..paths import decoder, FName, to_win_newlines
+from ..bolt import Flags, ChardetStr, StripNewlines, flag, struct_pack, \
+    structs_cache, to_unix_newlines
+from ..paths import decoder, encoder, FName, to_win_newlines
 
 #------------------------------------------------------------------------------
 # Mixins ----------------------------------------------------------------------
@@ -71,6 +71,33 @@ class AMreActor(AMreWithItems):
         self.spells = [s for s in self.spells if s.mod_fn in keep_plugins]
         self.factions = [f for f in self.factions if
                          f.faction.mod_fn in keep_plugins]
+
+# PluginStr overrides
+class _CaseSensitiveStr(ChardetStr):
+    _ci_comparison = False
+
+    def _decode(self):
+        # in addition to super normalize all newlines
+        super()._decode()
+        self._decoded_str = to_unix_newlines(self._decoded_str)
+
+class _AuthorStr(_CaseSensitiveStr, StripNewlines):
+
+    def _decode(self):
+        # remove all newlines - bypass _CaseSensitiveStr._decode
+        super(_CaseSensitiveStr, self)._decode()
+
+class _DescrStr(_CaseSensitiveStr):
+
+    def _decode(self):
+        # in addition to super convert all newlines to CR-LF - description only
+        super()._decode()
+        self._decoded_str = to_win_newlines(self._decoded_str)
+
+class _MelChardet(MelString):
+    """Falls back to chardet to decode the string and compares case
+    sensitive. **Only** use for MelAuth and MelDesc."""
+    _wrapper_bytes_type = _CaseSensitiveStr
 
 #------------------------------------------------------------------------------
 # Base classes ----------------------------------------------------------------
@@ -239,41 +266,45 @@ class AMreHeader(MelRecord):
             # keep the bytes of the masters we don't rename - look those up as
             # str, FNames are equal also if we change their case
             bstrs = {str(decode_master(b)): b for b in record._master_bytes}
-            masters = [bstrs.get(str(m), m) for m in record.masters]
+            mel_mast = MelUnicode(b'MAST', '', encoding='cp1252')
+            masters = [mel_mast._wrapper_bytes_type(
+                bstrs.get(str(m)) or encoder(m, firstEncoding='cp1252')) for m
+                in record.masters]
             if self._has_sizes:
                 for master_name, master_size in zip(masters,
                                                     record.master_sizes):
-                    MelUnicode(b'MAST', '', encoding=u'cp1252').packSub(
-                        out, master_name)
+                    mel_mast.packSub(out, master_name, force_encoding='cp1252')
                     MelBase(b'DATA', '').packSub(
                         out, struct_pack(u'Q', master_size))
             else:
                 for master_name in masters:
-                    MelUnicode(b'MAST', '', encoding=u'cp1252').packSub(
-                        out, master_name)
+                    mel_mast.packSub(out, master_name, force_encoding='cp1252')
 
-    class MelAuthor(MelUnicode):
+    class MelAuthor(MelString):
+        _wrapper_bytes_type = _AuthorStr
         def __init__(self):
             super().__init__(b'CNAM', 'author_pstr',
                              maxSize=bush.game.Esp.max_author_length)
 
-    class MelDescription(MelUnicode):
+    class MelDescription(MelString):
+        _wrapper_bytes_type = _DescrStr
         def __init__(self):
             super().__init__(b'SNAM', 'description_pstr',
                              maxSize=bush.game.Esp.max_desc_length)
 
     @property
     def description(self):
-        return to_unix_newlines(self.description_pstr or '')
+        return to_unix_newlines(str(self.description_pstr or ''))
     @description.setter
     def description(self, new_desc):
-        self.description_pstr = to_win_newlines(new_desc)
+        self.description_pstr = _DescrStr.from_unicode(new_desc)
+
     @property
     def author(self):
-        return remove_newlines(self.author_pstr or '')
+        return str(self.author_pstr or '')
     @author.setter
     def author(self, new_author):
-        self.author_pstr = remove_newlines(new_author)
+        self.author_pstr = _AuthorStr.from_unicode(new_author)
 
     def loadData(self, ins, endPos, *, file_offset=0):
         """Loads data from input stream - we need to grab the masters as
@@ -712,7 +743,7 @@ class MreGmst(MelRecord):
             'f': MelFloat(b'DATA', 'value'),
             's': MelLString(b'DATA', 'value'),
         }, decider=AttrValDecider(
-            'eid', transformer=lambda e: e[0] if e else 'i'),
+            'eid', transformer=lambda e: str(e)[0] if e else 'i'),
             fallback=MelSInt32(b'DATA', 'value')
         ),
     )

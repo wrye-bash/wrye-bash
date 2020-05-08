@@ -48,10 +48,9 @@ def test_edit_plugin_header(monkeypatch, tmp_path):
                                                     len(sub_data))
     assert [*header.masters[:2], header.masters[4]] == [
         'Mod Straße.esp', 'A.esp', 'Дом.esp']
-    header.author, header.masters[1] = 'Zoë', 'B.esp'
+    header.author, header.masters[1] = 'Al', 'B.esp'
     header.dumpData(out := io.BytesIO())
-    # cp1252 if the encoding in the settings is automatic
-    edits = {b'Bob\0': b'Zo\xeb\0', b'A.esp\0': b'B.esp\0'}
+    edits = {b'Bob\0': b'Al\0', b'A.esp\0': b'B.esp\0'}
     for _sub_sig, sub_data in subrecords:
         assert edits.get(sub_data, sub_data) in out.getvalue()
 

@@ -636,7 +636,7 @@ class _MelGmstUnion(MelUnion):
 
     def _get_element_from_record(self, record):
         if getattr(record, self.decider_result_attr) is None:
-            format_char = record.mw_id[0] if record.mw_id else 'i'
+            format_char = str(record.mw_id)[0] if record.mw_id else 'i'
             return self._get_element(self._fmt_mapping[format_char])
         return super()._get_element_from_record(record)
 

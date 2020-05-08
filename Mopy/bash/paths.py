@@ -111,7 +111,8 @@ def getbestencoding(bitstream):
     encoding_ = _encodingSwap.get(encoding_,encoding_)
     return encoding_, confidence
 
-def decoder(byte_str, encoding=None, avoidEncodings=()) -> str:
+def decoder(byte_str, encoding=None, avoidEncodings=(),
+            returnEncoding=False) -> str | tuple[str, str]:
     """Decode a byte string to unicode, using heuristics on encoding."""
     if isinstance(byte_str, str) or byte_str is None: return byte_str
     # Try the user specified encoding first
@@ -119,20 +120,43 @@ def decoder(byte_str, encoding=None, avoidEncodings=()) -> str:
         # TODO(ut) monkey patch
         if encoding == 'cp65001':
             encoding = 'utf-8'
-        try: return str(byte_str, encoding)
+        try:
+            decoded = str(byte_str, encoding)
+            return (decoded, encoding) if returnEncoding else decoded
         except UnicodeDecodeError: pass
     # Try to detect the encoding next
     encoding, confidence = getbestencoding(byte_str)
     if encoding and confidence >= 0.55 and (
             encoding not in avoidEncodings or confidence == 1.0) and (
             encoding not in _blocked_encodings):
-        try: return str(byte_str, encoding)
+        try:
+            decoded = str(byte_str, encoding)
+            return (decoded, encoding) if returnEncoding else decoded
         except UnicodeDecodeError: pass
     # If even that fails, fall back to the old method, trial and error
     for encoding in encodingOrder:
-        try: return str(byte_str, encoding)
+        try:
+            decoded = str(byte_str, encoding)
+            return (decoded, encoding) if returnEncoding else decoded
         except UnicodeDecodeError: pass
     raise UnicodeError(f'{byte_str=} could not be decoded using any method')
+
+def decode_lines(byte_str, encoding=None, avoidEncodings=()):
+    """Decode a text line by line, as some mix encodings - none would decode
+    the whole of it. Return the text and its encoding - if some lines are not
+    in the encoding we were passed, that's the one we had to fall back to."""
+    if byte_str.isascii(): # most are, skip the (slow) chardet detection
+        return byte_str.decode('ascii'), 'ascii'
+    lines, used_encoding = [], encoding
+    for line in byte_str.split(b'\n'):
+        if line.isascii():
+            lines.append(line.decode('ascii'))
+            continue
+        uni_line, line_encoding = decoder(line, encoding, avoidEncodings,
+                                          returnEncoding=True)
+        lines.append(uni_line)
+        if line_encoding != encoding: used_encoding = line_encoding
+    return '\n'.join(lines), used_encoding
 
 def encoder(text_str, encodings=encodingOrder, firstEncoding=None,
             returnEncoding=False):
