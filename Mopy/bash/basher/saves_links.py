@@ -463,11 +463,11 @@ class Save_EditCreatedData(balt.ListEditorData):
                     record.biped_flags.getTrueAttrs())})
             for attr in attrs:
                 buff.append(f'{attr}: {getattr(record, attr)}')
-        #--Enchanted? Switch record to enchantment.
-        if hasattr(record,'enchantment') and \
-                record.enchantment in self.enchantments:
+        #--Enchanted? Switch record to enchantment. The spells have no such
+        # attribute and GetAttrer blows for those, hence the default
+        if (rench:= getattr(record, 'enchantment', None)) in self.enchantments:
             buff.append('\n' + _('Enchantment:'))
-            record = self.enchantments[record.enchantment].getTypeCopy()
+            record = self.enchantments[rench]
         #--Magic effects
         if record.rec_sig in (b'ALCH', b'SPEL', b'ENCH'):
             buff.append(record.getEffectsSummary())

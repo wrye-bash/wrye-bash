@@ -217,11 +217,9 @@ class AMreHeader(MelRecord):
             return ('masters', '_master_bytes') + (
                 ('master_sizes',) if self._has_sizes else ())
 
-        def setDefault(self, record):
-            record.masters = []
-            record._master_bytes = [] # the bytes we read
-            if self._has_sizes:
-                record.master_sizes = []
+        def getDefaulters(self, mel_set_instance):
+            mel_set_instance.listers.update(('masters', '_master_bytes'))
+            if self._has_sizes: mel_set_instance.listers.add('master_sizes')
 
         def load_mel(self, record, ins, sub_type, size_, *debug_strs):
             __unpacker=structs_cache[u'Q'].unpack

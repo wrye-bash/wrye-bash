@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import suppress
+from copy import copy
 from itertools import chain
 
 from .. import bush, paths
@@ -36,6 +37,24 @@ from ..exception import StateError
 
 # no local imports, imported everywhere in brec
 
+# Metaclasses -----------------------------------------------------------------
+class SlottedType(type):
+    """Metaclass responsible for adding slots to its instances."""
+
+    def __new__(cls, name, bases, classdict):
+        slots = classdict.get('__slots__', ())
+        ms_slots = melSet.getSlotsUsed() if (
+                melSet := classdict.get('melSet')) else ()
+        if ms_slots and slots:
+            if dup_slots := set(slots) & set(ms_slots):
+                raise SyntaxError(f'{dup_slots} common in melSet ({ms_slots}) '
+                                  f'and provided __slots__ ({slots})')
+        classdict['__slots__'] = sorted({*slots, *ms_slots})
+        new = super(SlottedType, cls).__new__(cls, name, bases, classdict)
+        # get what is set, bypassing GetAttrer
+        new._slot_getters = {s: vars(new)[s].__get__ for s in new.__slots__}
+        return new
+
 # Form ids --------------------------------------------------------------------
 class FormId:
     """Immutable class wrapping an (integer) plugin form ID. These must be
@@ -44,9 +63,7 @@ class FormId:
 
     def __init__(self, int_val):
         if not isinstance(int_val, int):
-            ##: re add : {int_val!r} when setDefault is gone - huge performance
-            # impact as it run for all _Tes4Fid and blows - repr is expensive!
-            raise TypeError('Only int accepted in FormId')
+            raise TypeError(f'Only int accepted in FormId - given {int_val!r}')
         self.short_fid = int_val
 
     # factories
@@ -281,8 +298,7 @@ short_mapper_no_engine: Callable | None = None
 FID = lambda x: FORM_ID(x)
 
 class _DummyFid(_Tes4Fid):
-    """Used by setDefault (yak) - will blow on dump, make sure you replace
-    it with a proper FormId."""
+    """Will blow on dump, make sure you replace it with a proper FormId."""
     def dump(self):
         raise NotImplementedError('Dumping a dummy fid')
 DUMMY_FID = _DummyFid(0)
@@ -612,3 +628,42 @@ perk_distributor = {
         b'CTDA|CIS1|CIS2|DATA': 'perk_effects',
     },
 }
+
+# GetAttrer -------------------------------------------------------------------
+class GetAttrer(metaclass=SlottedType):
+    """This ominous sounding class encapsulates the common handling of
+    attributes in MelRecord and MelObject subclasses. We used to setDefault
+    values for those in MelRecord so the code might expect to be able to do
+    record.attr without an attribute error. However, the goal is to obsolete
+    this behavior - as it makes little sense to ask for an attribute to a
+    record that misses it. This is meant especially for defaulters, as the
+    mel_providers_dict will be difficult to uproot and listers is somewhat
+    convenient. Defaulters are not stored, so MelObject.__bool__ can tell
+    the attributes that were loaded or set from the ones just read."""
+
+    def __getattr__(self, missing_attr):
+        if missing_attr in self.__class__.melSet.defaulters:
+            target = self.__class__.melSet.defaulters[missing_attr]
+            if not isinstance(target, (Flags, list)):
+                return target # not stored - see MelObject.__bool__
+            target = copy(target) # don't share mutable defaults
+        elif missing_attr in self.__class__.melSet.listers:
+            target = []
+        elif missing_attr in self.__class__.melSet.mel_providers_dict:
+            target = self.__class__.melSet.mel_providers_dict[missing_attr]()
+        else: # todo add support for slots only specified attrs? The
+            # extra_attr of MelExtra (regn_data_unknown) blows if unset
+            raise AttributeError(missing_attr)
+        setattr(self, missing_attr, target)
+        return target
+
+    def __getstate__(self):
+        """Copy only what is set. The default one uses getattr, so the copy of
+        a record would get the groups it lacks - with the defaults of their
+        required subrecords, that we would dump."""
+        state = {}
+        for cls in type(self).__mro__:
+            for att, slot_get in getattr(cls, '_slot_getters', {}).items():
+                try: state[att] = slot_get(self)
+                except AttributeError: pass # not set
+        return None, state

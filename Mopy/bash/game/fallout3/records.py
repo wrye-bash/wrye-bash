@@ -42,7 +42,7 @@ from ...brec import FID, AMelItems, AMelLLItems, AMreActor, AMreCell, \
     MelIpctSounds, MelIpctTextureSets, MelLandShared, MelLighFade, AMelLists, \
     MelLLChanceNone, MelLLFlags, MelLLGlobal, MelLscrLocations, MelNoteType, \
     MelLtexGrasses, MelLtexSnam, MelMapMarker, MelMODS, MelNodeIndex, \
-    MelNull, MelObject, MelOwnership, MelPartialCounter, MelMesgSharedFo3, \
+    MelNull, MelOwnership, MelPartialCounter, MelMesgSharedFo3, \
     MelPerkData, MelPerkParamsGroups, MelPostMastSA, MelPostMast, MelRace, MelRaceData, MelRaceParts, \
     MelRaceVoices, MelReadOnly, MelRef3D, MelReferences, MelMgefEsce, \
     MelReflectedRefractedBy, MelRefScale, MelRegions, MelRegnEntrySubrecord, \
@@ -348,8 +348,8 @@ class MelRaceHeadPart(MelGroup):
             target_head_part = getattr(record, self.attr)
             # Special handling for ears: If ICON or MICO is present, don't
             # dump the model
-            has_icon = hasattr(target_head_part, 'iconPath')
-            has_mico = hasattr(target_head_part, 'smallIconPath')
+            has_icon = getattr(target_head_part, 'iconPath', None)
+            has_mico = getattr(target_head_part, 'smallIconPath', None)
             if not has_icon and not has_mico:
                 self._modl_loader.dumpData(target_head_part, out)
             else:
@@ -2433,7 +2433,8 @@ class MreQust(MelRecord):
         MelSorted(MelGroups('stages',
             MelSInt16(b'INDX', 'stage'),
             MelGroups('entries',
-                MelUInt8Flags(b'QSDT', 'stage_entry_flags', _StageEntryFlags),
+                MelUInt8Flags(b'QSDT', 'stage_entry_flags', _StageEntryFlags,
+                              set_default=0),
                 MelConditionsFo3(),
                 MelString(b'CNAM','text'),
                 MelEmbeddedScript(),
@@ -3331,13 +3332,11 @@ class MelWthrColorsFnv(MelArray):
             # Copied and adjusted from MelArray. Yuck. See comment below
             # docstring for some ideas for getting rid of this
             append_entry = getattr(record, self.attr).append
-            entry_slots = self._element_old.attrs
             entry_size = struct_calcsize(u'3Bs3Bs3Bs3Bs')
             load_entry = self._element_old.load_mel
             for x in range(size_ // entry_size):
-                arr_entry = MelObject()
+                arr_entry = self._mel_object_type()
                 append_entry(arr_entry)
-                arr_entry.__slots__ = entry_slots
                 load_entry(arr_entry, ins, sub_type, entry_size, *debug_strs)
         else:
             _expected_sizes = (self._new_sizes[sub_type],
