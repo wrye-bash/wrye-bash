@@ -31,7 +31,7 @@ from itertools import repeat, starmap
 
 from .save_headers import OblivionSaveHeader
 from .. import bolt, bush
-from ..bolt import DecodedStr, Flags, SubProgress, deprint, dict_sort, flag, \
+from ..bolt import Flags, SubProgress, deprint, dict_sort, flag, \
     pack_byte, pack_int, pack_short, sig_to_str, struct_unpack, \
     structs_cache, unpack_int, unpack_many, unpack_short, unpack_str8
 from ..brec import FormId, ModReader, MreRecord, RecordType, \
@@ -782,19 +782,19 @@ class Save_NPCEdits(_SaveData):
 
     def renamePlayer(self,newName):
         """rename the player in  a save file."""
-        newName = DecodedStr.from_unicode(newName)
         self.saveInfo.header.pcName = newName
         self._load_save()
         pc_fid = 7
         npc, version = self.saveFile.get_npc()
-        npc.full = newName.raw
+        old_name = self.saveFile.header.pc_name_pstr
+        self.saveFile.header.pcName = newName # encodes it
+        npc.full = new_name = self.saveFile.header.pc_name_pstr
         # The ACHR record has the name too - we look up the face data by it
-        old_bzstr, new_bzstr = (b'%c%b\x00' % (len(n.raw) + 1, n.raw) for n in
-                                (self.saveFile.header.pcName, newName))
+        old_bzstr, new_bzstr = (b'%c%b\x00' % (len(name_bytes) + 1, name_bytes)
+                                for name_bytes in (old_name, new_name))
         *achr_atts, achr_data = self.saveFile.fid_recNum.get(0x14, (b'',))
         if achr_data.count(old_bzstr) == 1: # else we can't tell which it is
             self.saveFile.fid_recNum[0x14] = (
                 *achr_atts, achr_data.replace(old_bzstr, new_bzstr))
-        self.saveFile.header.pcName = newName
         self.saveFile.fid_recNum[pc_fid] = npc.getTuple(version)
         self.saveFile.safeSave()

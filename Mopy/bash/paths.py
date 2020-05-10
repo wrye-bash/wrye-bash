@@ -210,7 +210,7 @@ def truncate_encoded(byte_str: bytes, max_size: int | None, encoding: str):
         if e.start >= max_size - 3: return byte_str[:e.start]
     return byte_str
 
-def encode_complex_string(string_val: str, max_size: int | None = None,
+def _encode_complex_string(string_val: str, max_size: int | None = None,
         min_size: int | None = None,
         preferred_encoding: str | None = None) -> bytes:
     """Handles encoding of a string that must satisfy certain conditions. Any

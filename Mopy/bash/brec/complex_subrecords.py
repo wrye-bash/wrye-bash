@@ -44,7 +44,7 @@ from ..bolt import Flags, attrgetter_cache, pack_byte, pack_float, pack_int, \
     pack_int_signed, pack_short, struct_pack, struct_unpack, unpack_str16, \
     unpack_byte, unpack_float, unpack_int, unpack_short, unpack_int_signed
 from ..exception import ArgumentError, ModError
-from ..paths import decoder, encode_complex_string, encoder, \
+from ..paths import decoder, encoder, \
     fast_cached_property
 
 # Shared helpers --------------------------------------------------------------

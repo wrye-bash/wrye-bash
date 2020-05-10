@@ -28,9 +28,10 @@ import pytest
 
 from .. import set_game
 from ... import bush
-from ...bolt import DecodedStr, FName
+from ...bolt import FName
 from ...bosh._saves import Save_NPCEdits, SaveFile, SreNPC
 from ...bosh.faces import PCFaces
+from ...bosh.save_headers import OblivionSaveHeader, _PcNameStr
 from ...brec import FormId, RecHeader
 # The tests set up every game - RecordType.sig_to_class[b'NPC_'] is the class
 # of the records module imported last, whatever the game set
@@ -75,7 +76,8 @@ def _achr(pc_name: bytes):
 def _save_file(pc_name: bytes, npc_class=0x237a8):
     """A loaded save with the records of the player."""
     save_file = SaveFile(SimpleNamespace(fn_key=FName('Save1.ess')))
-    save_file.header = SimpleNamespace(pcName=DecodedStr('A guess', pc_name))
+    save_file.header = header = object.__new__(OblivionSaveHeader)
+    header.pc_name_pstr = _PcNameStr(pc_name)
     save_file._masters = [bush.game.master_file]
     save_file.fids = [0, 0x907, 0x90475, 0x27306, npc_class]
     save_file.irefs = {f: i for i, f in enumerate(save_file.fids)}
@@ -98,7 +100,7 @@ def test_import_name(pc_name, face_name):
     assert (face.race, face.npc_class) == (0x907, 0x237a8)
     save_file = _save_file(pc_name)
     _import_face(save_file, face, 'pcf_name', 'pcf_class')
-    assert save_file.header.pcName.raw == face_name
+    assert save_file.header.pc_name_pstr[:] == face_name
     assert save_file.fid_recNum[0x14][-1] == _achr(face_name)
 
 def test_import_no_name():
@@ -106,7 +108,7 @@ def test_import_no_name():
     face = PCFaces.save_getPlayerFace(_save_file(b'Al'))
     face.pcName = ''
     _import_face(save_file := _save_file(b'Bob'), face, 'pcf_name')
-    assert save_file.header.pcName.raw == b'Bob'
+    assert save_file.header.pc_name_pstr[:] == b'Bob'
     assert save_file.fid_recNum[0x14][-1] == _achr(b'Bob')
 
 def test_rename_player(monkeypatch):

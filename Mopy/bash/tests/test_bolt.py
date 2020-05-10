@@ -31,7 +31,7 @@ from ..bolt import CIstr, DefaultFNDict, DefaultLowerDict, FNDict, \
     StringTable, StrToSig, struct_error, struct_pack, unpack_spaced_string
 from ..env import os_name
 from ..paths import getbestencoding, decoder, encoder, FName, GPath, \
-    GPath_no_norm, Path, encode_complex_string, truncate_encoded
+    GPath_no_norm, Path, _encode_complex_string, truncate_encoded
 
 def test_getbestencoding():
     """Tests getbestencoding. Keep this one small, we don't want to test
@@ -147,7 +147,7 @@ def test_truncate_encoded(encoding, uni_str):
         cut_len = max(e for e in char_ends if e <= max_size)
         assert truncate_encoded(byte_str, max_size, encoding) == \
                byte_str[:cut_len]
-        assert encode_complex_string(uni_str, max_size, max_size,
+        assert _encode_complex_string(uni_str, max_size, max_size,
             encoding) == byte_str[:cut_len].ljust(max_size, b'\x00')
     assert truncate_encoded(byte_str, None, encoding) == byte_str
     # this one was already broken, don't drop more of it
@@ -156,7 +156,7 @@ def test_truncate_encoded(encoding, uni_str):
 @pytest.mark.parametrize('uni_str', [' ', 'Cost: ', 'a\nb\r\n'])
 def test_encode_complex_string_verbatim(uni_str):
     """Blanks at the end and newlines are part of the string."""
-    assert encode_complex_string(uni_str) == uni_str.encode('ascii')
+    assert _encode_complex_string(uni_str) == uni_str.encode('ascii')
 
 class TestEncode(object):
     def test_encode_basics(self):

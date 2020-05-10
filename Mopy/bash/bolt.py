@@ -44,7 +44,7 @@ from operator import attrgetter
 from typing import ClassVar, Self, TypeVar, get_type_hints
 # only allowed internal imports - paths used to be part of bolt
 from . import exception, paths
-from .paths import decode_lines, decoder, encoder, encode_complex_string, \
+from .paths import decode_lines, decoder, encoder, _encode_complex_string, \
     FName, GPath, Path
 from .paths import GPath_no_norm #734: unpickles old FNames
 
@@ -400,7 +400,7 @@ class PluginStr(bytes):
                 return self
             to_encode = self # hopefully will not try to encode it
         else: to_encode = self._decoded
-        return encode_complex_string(to_encode, maxSize, minSize,
+        return _encode_complex_string(to_encode, maxSize, minSize,
             target_encoding)
 
     @classmethod

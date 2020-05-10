@@ -95,13 +95,13 @@ class PCFaces(object):
 
     # SAVES -------------------------------------------------------------------
     @staticmethod
-    def save_getNamePos(saveName,data,pcName):
+    def save_getNamePos(saveName, achr_data, pc_name_bytes):
         """Safely finds position of name within save ACHR data."""
-        namePos = data.find(pcName)
+        namePos = achr_data.find(pc_name_bytes)
         if namePos == -1:
             raise SaveFileError(saveName,
                 'Failed to find pcName in player ACHR record.')
-        namePos2 = data.find(pcName,namePos+1)
+        namePos2 = achr_data.find(pc_name_bytes, namePos + 1)
         if namePos2 != -1:
             raise SaveFileError(saveName,
                 'Uncertain about position of face data, probably because '
@@ -163,7 +163,7 @@ class PCFaces(object):
             saveFile = SaveFile(saveInfo)
             saveFile.load()
         face = PCFaces.PCFace()
-        pc_name = saveFile.header.pcName.raw
+        pc_name = saveFile.header.pc_name_pstr
         # the header guesses the encoding, but we may add the face to a plugin
         face.pcName = DecodedStr(decoder(pc_name, paths.pluginEncoding,
             avoidEncodings=('utf8', 'utf-8')), pc_name)
@@ -173,9 +173,9 @@ class PCFaces(object):
         data = record[-1]
         namePos = PCFaces.save_getNamePos(saveFile.fileInfo.fn_key, data,
                                           pc_name)
-        (face.fggs_p, face.fgga_p, face.fgts_p, face.race, face.hair,
-         face.eye, face.hairLength, face.hairRed, face.hairBlue,
-         face.hairGreen, face.unused3, face.gender) = __faceunpack(
+        (face.fggs_p, face.fgga_p, face.fgts_p, face.race, face.hair, face.eye,
+         face.hairLength, face.hairRed, face.hairBlue, face.hairGreen,
+         face.unused3, face.gender) = __faceunpack(
             data[namePos - 542:namePos - 1])
         classPos = namePos + len(pc_name) + 1
         face.npc_class, = __unpacker(data[classPos:classPos+4])
@@ -279,7 +279,7 @@ class PCFaces(object):
         oldRecord = saveFile.fid_recNum.get(0x14)
         oldData = oldRecord[-1]
         namePos = PCFaces.save_getNamePos(saveFile.fileInfo.fn_key, oldData,
-                                          saveFile.header.pcName.raw)
+                                          saveFile.header.pc_name_pstr)
         buff.write(oldData)
         #--Modify buffer with face data.
         buff.seek(namePos-542)
@@ -299,11 +299,11 @@ class PCFaces(object):
         else:
             buff.seek(1,1)
         #--Name?
-        name_size = len(saveFile.header.pcName.raw) + 2
+        name_size = len(saveFile.header.pc_name_pstr) + 2
         if pcf_flags.pcf_name and face.pcName:
             postName = buff.getvalue()[buff.tell() + name_size:]
-            saveFile.header.pcName = DecodedStr.from_unicode(face.pcName)
-            pack_bzstr8(buff, saveFile.header.pcName.raw)
+            saveFile.header.pcName = face.pcName
+            pack_bzstr8(buff, saveFile.header.pc_name_pstr)
             buff.write(postName)
             buff.truncate() # the new name may be shorter
             buff.seek(-len(postName), 1)
@@ -356,7 +356,7 @@ class PCFaces(object):
         record = saveFile.fid_recNum.get(0x14)
         data = record[-1]
         namePos = PCFaces.save_getNamePos(saveInfo.fn_key, data,
-                                          saveFile.header.pcName.raw)
+                                          saveFile.header.pc_name_pstr)
         raceRef,hairRef = struct_unpack(u'2I', data[namePos-22:namePos-14])
         if hairRef != 0: return False
         raceForm = raceRef and saveFile.fids[raceRef]

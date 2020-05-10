@@ -30,9 +30,9 @@ from copy import copy
 from itertools import chain
 
 from .. import bush, paths
-from ..bolt import Flags, attrgetter_cache, cstrip, flag, structs_cache, \
-    TrimmedFlags
-from ..paths import decoder, fast_cached_property, encode_complex_string, FName
+from ..bolt import ChardetStr, Flags, PluginStr, TrimmedFlags, \
+    attrgetter_cache, flag, structs_cache
+from ..paths import fast_cached_property, FName
 from ..exception import StateError
 
 # no local imports, imported everywhere in brec
@@ -306,29 +306,20 @@ DUMMY_FID = _DummyFid(0)
 # Random stuff ----------------------------------------------------------------
 int_unpacker = structs_cache['I'].unpack
 
-class FixedString(str):
+class FixedString(PluginStr):
+    # TODO(ut): can we get rid of the "actions"
+    #  API in MelStruct? As it is I can't use MelString for those -> no mel_sig
     """An action for MelStructs that will decode and encode a fixed-length
     string. Note that you do not need to specify defaults when using this."""
-    __slots__ = ('_str_length', '_raw') # the bytes we read, see DecodedStr
-    _str_encoding = paths.pluginEncoding
-
-    def __new__(cls, str_length, target_str: str | bytes = ''):
-        if isinstance(target_str, str):
-            decoded_str = target_str
-            raw = getattr(target_str, '_raw', None)
-        else:
-            raw = target_str
-            decoded_str = '\n'.join(
-                decoder(x, cls._str_encoding, avoidEncodings=('utf8', 'utf-8'))
-                for x in cstrip(target_str).split(b'\n'))
-        new_str = super(FixedString, cls).__new__(cls, decoded_str)
+    def __new__(cls, target_str=b'', str_length=1):
+        new_str = super(FixedString, cls).__new__(cls, target_str)
         new_str._str_length = str_length
-        new_str._raw = raw
         return new_str
 
+    # "actions" "API" - avoid!
     def __call__(self, new_str):
         # 0 is the default, so replace it with whatever we currently have
-        return self.__class__(self._str_length, new_str or self)
+        return self.__class__(new_str or self, str_length=self._str_length)
 
     def __deepcopy__(self, memodict={}):
         return self # immutable
@@ -337,13 +328,12 @@ class FixedString(str):
         return self # immutable
 
     def dump(self):
-        if self._raw is not None: return self._raw # not edited
-        return encode_complex_string(self, self._str_length, self._str_length,
-                                     paths.pluginEncoding or 'cp1252')
+        # FIXME: .reencode(self.preferred_encoding ?? see also AutoFixedString
+        return super().reencode(paths.pluginEncoding, maxSize=self._str_length,
+                                minSize=self._str_length)
 
-class AutoFixedString(FixedString):
+class AutoFixedString(FixedString, ChardetStr):
     """Variant of FixedString that uses chardet to detect encodings."""
-    _str_encoding = None
 
 # Common flags ----------------------------------------------------------------
 class _AMgefFlags(Flags):
