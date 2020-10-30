@@ -46,7 +46,7 @@ from .cosaves import PluggyCosave, xSECosave, ACosave
 from .save_headers import get_save_header_type
 from .. import archives, bass, bolt, bush, env, load_order
 from ..bass import dirs, inisettings
-from ..bolt import AFile, AFileInfo, DataDict, DecodedStr, FNDict, ListInfo, \
+from ..bolt import AFile, AFileInfo, DataDict, FNDict, ListInfo, \
     OrderedLowerDict, RefrIn, RefrData, SubProgress, attrgetter_cache, \
     deprint, dict_sort, forward_compat_path_to_fn_list, struct_error, \
     top_level_files, classproperty
@@ -841,7 +841,7 @@ class ModInfo(_WithMastersInfo):
                 # If we need to remap masters, construct a remapping write
                 # context. Otherwise we need a regular write context due to
                 # ONAM fids
-                aug_masters = [*self.header.masters, self.fn_key]
+                aug_masters = [*self.header.masters_paths, self.fn_key]
                 ctx_args = [tmp_plugin, aug_masters, self.header.version]
                 if old_masters is not None:
                     write_ctx = RemapWriteContext(old_masters, *ctx_args)
@@ -1460,7 +1460,7 @@ class SaveInfo(_WithMastersInfo):
                 return xse_cosave.get_master_list()
         # Fall back on the regular masters - either the cosave is unnecessary,
         # doesn't exist or isn't accurate
-        return [*map(FName, self.header.masters)]
+        return self.header.masters
 
     def has_circular_masters(self, *, fake_masters: list[FName] | None = None):
         return False # Saves can't have circular masters
@@ -1488,8 +1488,8 @@ class SaveInfo(_WithMastersInfo):
             if self.abs_path.exists(): self.readHeader()
             raise
         # pass the bytes we wrote to the save - encoding may give others
-        master_map = {k: DecodedStr(v, self.header.encode_master(v)) for k, v
-                      in master_map.items()}
+        written = dict(zip(self.header.masters_paths, self.header.masters))
+        master_map = {k: written.get(v, v) for k, v in master_map.items()}
         for co_file in co_files:
             co_file.remap_plugins(master_map)
             co_file.write_cosave_safe()

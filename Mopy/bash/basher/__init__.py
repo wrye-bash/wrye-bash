@@ -1556,7 +1556,7 @@ class ModDetails(_ModsSavesDetails):
                 mod_inf.header.author = self.authorStr.strip()
             if self.descriptionStr != mod_inf.header.description:
                 mod_inf.header.description = self.descriptionStr.strip()
-            old_mi_masters = mod_inf.header.masters
+            old_mi_masters = mod_inf.header.masters_paths
             mod_inf.header.masters = self.uilist.GetNewMasters()
             mod_inf.header.setChanged()
             mod_inf.writeHeader(old_mi_masters)

@@ -130,7 +130,7 @@ class _AStarfieldGameInfo(PatchGame):
         exe = 'sfse_loader.exe'
         ver_files = ['sfse_loader.exe', 'sfse_steam_loader.dll']
         plugin_dir = 'SFSE'
-        cosave_tag = 'SFSE'
+        cosave_tag = b'SFSE'
         cosave_ext = '.sfse'
         url = 'https://sfse.silverlock.org/'
         url_tip = 'https://sfse.silverlock.org/'

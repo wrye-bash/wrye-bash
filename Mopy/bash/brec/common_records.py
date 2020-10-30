@@ -304,7 +304,7 @@ class AMreHeader(MelRecord):
         if utils_constants.FORM_ID is None:
             in_overlay_plugin = getattr(self.flags1, 'overlay_flag', False)
             utils_constants.FORM_ID = FormId.from_masters(
-                (*self.masters, ins.inName), in_overlay_plugin)
+                (*self.masters_paths, ins.inName), in_overlay_plugin)
 
     def _truncate_master_sizes(self):
         # Starfield (and newer, most likely) don't have DATA and so don't have
@@ -348,6 +348,10 @@ class AMreHeader(MelRecord):
 
     @property
     def num_masters(self): return len(self.plugin_masters)
+
+    @property
+    def masters_paths(self): # TODO: drop!
+        return [FName('%s' % x) for x in self.masters]
 
 #------------------------------------------------------------------------------
 class AMreImad(MelRecord):

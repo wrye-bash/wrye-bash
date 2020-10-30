@@ -30,13 +30,14 @@ import pytest
 from .. import get_meta_value, iter_games, iter_resources, \
     resource_to_unique_display_name, set_game
 from ... import bush, paths
-from ...bolt import FNDict, LogFile, Rounder
+from ...bolt import LogFile, Rounder
 from ...bosh import SaveInfo
 from ...bosh.cosaves import PluggyCosave, _CosaveStr, _get_xse_chunk, \
     _Remappable, _xSEChunk, _xSEChunkPLGN, _xSEHeader, _xSEModListChunk, \
     get_cosave_types, xSECosave
 from ...paths import FName, GPath
 from ...wbtemp import TempFile
+from ...bosh.save_headers import _SaveMasterStr
 
 # Helper functions ------------------------------------------------------------
 _xse_cosave_exts = (u'.obse', u'.fose', u'.nvse', u'.skse', u'.f4se')
@@ -123,7 +124,8 @@ class ATestACosave(object):
             assert isinstance(test_log.out.getvalue(), str)
             # Remapping should make the new filename appear in the log
             curr_cosave.remap_plugins({
-                curr_cosave.get_master_list()[0]: _impossible_master})
+                curr_cosave.get_master_list()[0]: _SaveMasterStr(
+                    _impossible_master)})
             curr_cosave.dump_to_log(test_log, sv_masters)
             assert _impossible_master in test_log.out.getvalue()
         self._do_map_cosaves(_check_dump_to_log)
@@ -135,7 +137,7 @@ class ATestACosave(object):
             first_master = curr_cosave.get_master_list()[0]
             # the keys are FNames, see SaveInfo
             curr_cosave.remap_plugins(
-                {FName(first_master): _impossible_master})
+                {FName(str(first_master)): _impossible_master})
             # Check that writing the result out produces a bytestring
             # containing the remapped master name
             with TempFile(bolt_path=True) as temp_cosave_path:
@@ -151,7 +153,7 @@ class ATestACosave(object):
         self._do_map_cosaves(_check_remap_plugins)
 
 # xSE cosave tests ------------------------------------------------------------
-_valid_first_chunk_sigs = {u'MODS', u'PLGN'}
+_valid_first_chunk_sigs = {b'MODS', b'PLGN'}
 class TestxSECosave(ATestACosave):
     _cosv_exts = _xse_cosave_exts
     _cosv_type = xSECosave
@@ -165,7 +167,7 @@ class TestxSECosave(ATestACosave):
             # must *always* be present, otherwise the cosave is invalid
             assert len(curr_cosave.cosave_chunks) == 1
             assert len(curr_cosave.cosave_chunks[0].chunks) == 1
-            assert (curr_cosave.cosave_chunks[0].chunks[0].chunk_type
+            assert (curr_cosave.cosave_chunks[0].chunks[0]._chunk_sig
                     in _valid_first_chunk_sigs)
         self._do_map_cosaves(_check_reading_light)
 
@@ -224,8 +226,8 @@ class Test_xSEPluginChunk(object):
         def _check_remap_plugins(curr_cosave: xSECosave):
             curr_cosave._read_cosave()
             first_master = curr_cosave.get_master_list()[0]
-            test_mapping = FNDict({
-                first_master: _CosaveStr.from_unicode(f'{first_master}1')})
+            test_mapping = {
+                first_master: _CosaveStr(first_master + b'1')}
             for pchunk in curr_cosave.cosave_chunks:
                 # Remap by making the first master one byte longer, then
                 # check that the resulting sizes are now >= than before (can't
@@ -237,7 +239,7 @@ class Test_xSEPluginChunk(object):
 
 class ATest_xSEChunk(object):
     # The chunk signature that this class wants to test
-    _target_chunk_sig = u'OVERRIDE'
+    _target_chunk_sig = b'OVERRIDE'
 
     # Helpers and overrides ---------------------------------------------------
     def _get_remapping(self, curr_chunk: _xSEChunk) -> dict:
@@ -258,7 +260,7 @@ class ATest_xSEChunk(object):
 
     def _wants_chunk(self, curr_chunk: _xSEChunk) -> bool:
         """Whether or not _map_chunks should map over this chunk."""
-        return curr_chunk.chunk_type == self._target_chunk_sig
+        return curr_chunk._chunk_sig == self._target_chunk_sig
 
     # Actual test cases -------------------------------------------------------
     def test_chunk_length(self):
@@ -279,34 +281,32 @@ class ATest_xSEChunk(object):
 class ATest_xSEModListChunk(ATest_xSEChunk):
     def _get_remapping(self, curr_chunk: _xSEModListChunk) -> dict:
         first_master = curr_chunk.mod_names[0]
-        return FNDict({
-            str(first_master): _CosaveStr.from_unicode(f'{first_master}1')})
+        return {first_master: _CosaveStr(first_master + b'1')}
 
 class Test_xSEChunk_ARVR(ATest_xSEChunk):
-    _target_chunk_sig = u'ARVR'
+    _target_chunk_sig = b'ARVR'
 
 class Test_xSEChunk_DATA(ATest_xSEModListChunk):
-    _target_chunk_sig = u'DATA'
+    _target_chunk_sig = b'DATA'
 
 class Test_xSEChunk_LMOD(ATest_xSEModListChunk):
-    _target_chunk_sig = u'LMOD'
+    _target_chunk_sig = b'LMOD'
 
 class Test_xSEChunk_LIMD(ATest_xSEModListChunk):
-    _target_chunk_sig = u'LIMD'
+    _target_chunk_sig = b'LIMD'
 
 class Test_xSEChunk_MODS(ATest_xSEModListChunk):
-    _target_chunk_sig = u'MODS'
+    _target_chunk_sig = b'MODS'
 
 class Test_xSEChunk_PLGN(ATest_xSEChunk):
-    _target_chunk_sig = u'PLGN'
+    _target_chunk_sig = b'PLGN'
 
     def _get_remapping(self, curr_chunk: _xSEChunkPLGN) -> dict:
         first_master = curr_chunk.mod_entries[0].mod_name
-        return FNDict({
-            str(first_master): _CosaveStr.from_unicode(f'{first_master}1')})
+        return {first_master: _CosaveStr(first_master + b'1')}
 
 class Test_xSEChunk_STVR(ATest_xSEChunk):
-    _target_chunk_sig = u'STVR'
+    _target_chunk_sig = b'STVR'
 
 # Fallback class for all chunks that haven't been decoded yet and hence don't
 # have a special class above
