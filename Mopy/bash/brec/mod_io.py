@@ -359,8 +359,8 @@ class ModReader(_FormIdReadContext):
             return f'{type(self).__name__}({self._decoded_str!r})'
 
         def reencode(self, target_encoding, maxSize=None, minSize=0):
-            return PluginStr.from_unicode(self._decoded_str).reencode(
-                target_encoding, maxSize, minSize)
+            return PluginStr.from_unicode(self._decoded_str,
+                target_encoding).reencode(target_encoding, maxSize, minSize)
 
     def readLString(self, size, *debug_strs, __unpacker=int_unpacker):
         """Read translatable string. If the mod has STRINGS files, this is a

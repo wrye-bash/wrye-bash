@@ -124,7 +124,7 @@ class PCFaces(object):
             for a in PCFaces.PCFace.set_from_npc:
                 setattr(face, a, getattr(npc, a))
             face.gender = (0,1)[npc.npc_flags.npc_female]
-            face.pcName = npc.full or '' # may have no name
+            face.pcName = str(npc.full or '')
             #--Changed NPC Record
             PCFaces.save_getChangedNpc(saveFile, rfid, face)
         playerFace = PCFaces.save_getPlayerFace(saveFile)
@@ -300,7 +300,7 @@ class PCFaces(object):
             buff.seek(1,1)
         #--Name?
         len_bytes = len(saveFile.header.pc_name_pstr) + 2
-        if pcf_flags.pcf_name and face.pcName:
+        if pcf_flags.pcf_name and face.pcName: # the npc may have no name
             postName = buff.getvalue()[buff.tell() + len_bytes:]
             # set pc_name_pstr to the encoded face.pcName
             saveFile.header.pcName = face.pcName
@@ -388,12 +388,12 @@ class PCFaces(object):
                 setattr(face, att, npc_val)
             # The faces we were adding to plugins since 312 have no ACBS
             face.gender = bool(npc.npc_flags and npc.npc_flags.npc_female)
-            face.pcName = npc.full or '' # may have no name
+            face.pcName = str(npc.full or '')
             faces[str(face.eid)] = face
         return faces
 
     @staticmethod
-    def mod_addFace(modInfo,face):
+    def mod_addFace(modInfo, face):
         """Writes a pcFace to a mod file."""
         #--Mod File
         modFile = ModFile(modInfo, LoadFactory(True, by_sig=[b'NPC_']))
@@ -405,10 +405,11 @@ class PCFaces(object):
         if not tes4.description:
             tes4.description = _(u'Face dump from save game.')
         if bush.game.master_file not in tes4.masters_paths:
-            tes4.masters.append(bush.game.master_file)
+            tes4.masters = [*tes4.masters, bush.game.master_file]
         masterMap = MasterMap(face.face_masters, modFile.augmented_masters())
         #--Eid
-        npcEids = {r.eid for r in modFile.tops[b'NPC_'].iter_records(skip_flagged=False)}
+        npcEids = {str(r.eid) for r in modFile.tops[b'NPC_'].iter_records(
+            skip_flagged=False)}
         eidForm = u''.join(('sg', bush.game.raceShortNames.get(face.race, 'Unk'),
             (face.gender and 'a' or 'u'), re.sub(r'\W', '', face.pcName), '%02d'))
         count,eid = 0, eidForm % 0

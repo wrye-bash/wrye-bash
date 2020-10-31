@@ -352,7 +352,10 @@ class PluginStr(bytes):
     def __new__(cls, byte_str=b''):
         # c-strings - drop the null terminator(s) and what follows, dumping
         # adds one back. This way empty strings are falsy and len works
-        return super().__new__(cls, byte_str.partition(b'\x00')[0])
+        new_str = super().__new__(cls, byte_str.partition(b'\x00')[0])
+        if isinstance(byte_str, PluginStr): # don't guess its encoding again
+            new_str._preferred_encoding = byte_str._preferred_encoding
+        return new_str
 
     def __copy__(self): return self # immutable
     def __deepcopy__(self, memodict={}): return self
@@ -404,9 +407,19 @@ class PluginStr(bytes):
             target_encoding)
 
     @classmethod
-    def from_unicode(cls, uni_str):
-        return cls(encoder(uni_str, firstEncoding=cls._preferred_encoding or
-            paths.pluginEncoding or 'cp1252')) # cp1252 as in plugins.txt
+    def from_unicode(cls, uni_str, force_encoding=None):
+        return cls._encode_with(uni_str, force_encoding or
+            cls._preferred_encoding or paths.pluginEncoding or
+            'cp1252') # as in plugins.txt
+
+    @classmethod
+    def _encode_with(cls, uni_str, encoding):
+        byte_str, encoding = encoder(uni_str, firstEncoding=encoding,
+                                     returnEncoding=True)
+        new_str = cls(byte_str)
+        if encoding: # None if we were passed bytes
+            new_str._preferred_encoding = encoding # don't guess it later
+        return new_str
 
     #--Hash/Compare
     def __hash__(self):
@@ -463,8 +476,8 @@ class ChardetStr(PluginStr):
         return self._preferred_encoding # None == automatic detection
 
     @classmethod
-    def from_unicode(cls, uni_str): # automatic detection
-        return cls(encoder(uni_str, firstEncoding=None))
+    def from_unicode(cls, uni_str, force_encoding=None):  # automatic detection
+        return cls._encode_with(uni_str, force_encoding)
 
 class StripNewlines(PluginStr):
     """Removes all newlines (whether they are in LF, CR-LF or CR form) from
