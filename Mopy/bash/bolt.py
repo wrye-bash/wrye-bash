@@ -45,7 +45,7 @@ from typing import ClassVar, Self, TypeVar, get_type_hints
 # only allowed internal imports - paths used to be part of bolt
 from . import exception, paths
 from .paths import decode_lines, decoder, encoder, _encode_complex_string, \
-    FName, GPath, Path
+    FName, GPath, Path, truncate_encoded
 from .paths import GPath_no_norm #734: unpickles old FNames
 
 # structure aliases, mainly introduced to reduce uses of 'pack' and 'unpack'
@@ -348,6 +348,7 @@ class PluginStr(bytes):
     # "variable-length" built-in types such as long, str and tuple.
     _avoid_encodings = {'utf8', 'utf-8'}
     _ci_comparison = True
+    _min_size = 0 # FIXME rename
 
     def __new__(cls, byte_str=b''):
         # c-strings - drop the null terminator(s) and what follows, dumping
@@ -381,6 +382,12 @@ class PluginStr(bytes):
             self._avoid_encodings)
 
     @property
+    def encoding(self):
+        """The encoding our bytes are in - we must decode them to find out."""
+        if not hasattr(self, '_decoded_str'): self._decode() # sets it
+        return self._preferred_encoding
+
+    @property
     def _cmp_key(self):
         return self._decoded.lower() if self._ci_comparison else self._decoded
 
@@ -392,19 +399,20 @@ class PluginStr(bytes):
         return self._decoded.lower()
 
     def reencode(self, target_encoding, maxSize=None, minSize=0):
-        """Decode then reencode the bytes if our preferred_encoding does not
-        match target_encoding. Note that if it *does* match, no decoding
-        operation will be performed to the string, caller is responsible for
-        making sure that self is *actually* a valid target-encoding encoded
-        byte string."""
-        # TODO self._preferred_encoding? would force reencoding in most cases
-        if self.preferred_encoding == target_encoding:
-            if not minSize and maxSize is None:
-                return self
-            to_encode = self # hopefully will not try to encode it
-        else: to_encode = self._decoded
-        return _encode_complex_string(to_encode, maxSize, minSize,
-            target_encoding)
+        """Decode then reencode the bytes if they are not in target_encoding -
+        None means keep them as they are. Keep them also if target_encoding
+        can't encode our text, any other encoding is garbage for the game."""
+        if target_encoding and not self.isascii() and (
+                self.encoding != target_encoding):
+            try:
+                self._decoded.encode(target_encoding)
+                return _encode_complex_string(self._decoded, maxSize, minSize,
+                                              target_encoding)
+            except UnicodeEncodeError: pass
+        byte_str = self
+        if maxSize is not None and len(self) > maxSize:
+            byte_str = truncate_encoded(self, maxSize, self.encoding)
+        return byte_str.ljust(minSize or 0, b'\x00')
 
     @classmethod
     def from_unicode(cls, uni_str, force_encoding=None):

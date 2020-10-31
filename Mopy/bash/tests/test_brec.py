@@ -20,16 +20,17 @@
 #  https://github.com/wrye-bash
 #
 # =============================================================================
-"""Tests for the records - mostly the headers for now."""
+"""Tests for the records - mostly the strings and the headers for now."""
 import io
 from types import SimpleNamespace
 
 import pytest
 
 from .. import bass, paths
-from ..bolt import struct_pack, structs_cache
-from ..brec import ZERO_FID, FormId, MelRecord, MobObjects, ModReader, \
-    MreRecord, RecHeader, RecordHeader, ShortFidWriteContext, unpack_header
+from ..bolt import ChardetStr, struct_pack, structs_cache
+from ..brec import ZERO_FID, AutoFixedString, FormId, MelGroup, MelRecord, \
+    MelString, MobObjects, ModReader, MreRecord, RecHeader, RecordHeader, \
+    ShortFidWriteContext, unpack_header
 from ..game.oblivion.records import MreTes4
 from ..game.skyrim.records import MreDobj
 from ..paths import GPath
@@ -56,6 +57,39 @@ def test_edit_plugin_header(monkeypatch, tmp_path):
     edits = {b'Bob\0': b'Al\0', b'A.esp\0': b'B.esp\0'}
     for _sub_sig, sub_data in subrecords:
         assert edits.get(sub_data, sub_data) in out.getvalue()
+
+class TestPluginStrings:
+    _japanese = 'アーケイの祝福を受けた剣'
+
+    @pytest.mark.parametrize('encoding, raw, uni_str, dumped', [
+        ('cp1252', b'\xc9p\xe9e dor\xe9e', 'Épée dorée', None), # as we read it
+        ('utf-8', b'\xc9p\xe9e dor\xe9e', 'Épée dorée',
+         b'\xc3\x89p\xc3\xa9e dor\xc3\xa9e'),
+        # cp1252 can't encode this, better keep the bytes than mangle them
+        ('cp1252', _japanese.encode('cp932'), _japanese, None),
+        # some texts mix encodings
+        ('cp1252', b'It\x92s\n\xe2\x80\x9cYou\xe2\x80\x9d', 'It’s\n“You”',
+         b'It\x92s\n\x93You\x94'),
+        (None, b'It\x92s\n\xe2\x80\x9cYou\xe2\x80\x9d', 'It’s\n“You”', None),
+    ])
+    def test_reencode(self, monkeypatch, encoding, raw, uni_str, dumped):
+        """Dump the strings in pluginEncoding if we can, else as we read them.
+        It must make no difference if we had to decode them or not."""
+        monkeypatch.setattr(paths, 'pluginEncoding', encoding)
+        mel_full = MelString(b'FULL', 'full')
+        mel_obj = MelGroup('test_group', mel_full).mel_object_type()
+        with ModReader('test.esp', io.BytesIO(raw)) as ins:
+            mel_full.load_mel(mel_obj, ins, b'FULL', len(raw))
+        for do_decode in (False, True):
+            if do_decode: assert mel_obj.full == uni_str
+            assert mel_full.pack_subrecord_data(mel_obj) == (dumped or raw)
+
+    def test_fixed_string(self, monkeypatch):
+        """Don't guess the encoding of a string we have encoded."""
+        monkeypatch.setattr(paths, 'pluginEncoding', 'cp1252')
+        fixed_str = AutoFixedString(ChardetStr.from_unicode('José'), 8)
+        assert fixed_str.dump() == b'Jos\xe9\x00\x00\x00\x00'
+
 class TestPluginHeader:
     @pytest.fixture
     def plugin_header(self):
