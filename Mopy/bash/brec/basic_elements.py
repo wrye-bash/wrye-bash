@@ -38,16 +38,21 @@ from ..paths import decoder, encoder, encode_complex_string
 #------------------------------------------------------------------------------
 class _MelObjectType(SlottedType):
     """Metaclass responsible for adding comparison attributes to its
-    instances. It leaves out the ignored_attrs and those with a compare
-    action, as AttrsCompare iterates these separately."""
+    instances. It will filter out internal state (attributes whose names
+    start with '_') and padding (names containing 'unused') - undecoded
+    data ('unknown') is compared, the game may well read it. It also leaves
+    out the ignored_attrs and those with a compare action, as AttrsCompare
+    iterates these separately."""
 
     def __new__(cls, name, bases, classdict):
         new = super(_MelObjectType, cls).__new__(cls, name, bases, classdict)
+        # if nothing is left compare them all - else all instances are equal
+        comp_attrs = [c for c in new.__slots__ if not c.startswith('_') and
+                      'unused' not in c] or new.__slots__
         # getattr - those hold for the types MelGroup derives from a base too
         skip = {*getattr(new, 'ignored_attrs', ()),
                 *getattr(new, 'compare_actions', ())}
-        new.compare_attrs = frozenset(c for c in new.__slots__ if
-                                      c not in skip)
+        new.compare_attrs = frozenset(c for c in comp_attrs if c not in skip)
         return new
 
 class MelObject(GetAttrer, metaclass=_MelObjectType):

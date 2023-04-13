@@ -41,7 +41,7 @@ from .bass import dirs, inisettings
 from .bolt import DefaultFNDict, attrgetter_cache, deprint, dict_sort, \
     int_or_none, setattr_deep, sig_to_str, str_or_none, str_to_sig, \
     classproperty
-from .brec import FormId, RecordType, attr_csv_struct, null3
+from .brec import FormId, RecordType, attr_csv_struct
 from .exception import ModError
 from .mod_files import LoadFactory, ModFile
 from .paths import FName
@@ -1180,13 +1180,6 @@ class _UsesEffectsMixin(_HandleAliases):
         for att, val in newStats.items():
             old_val = __attrgetters[att](record)
             if att == u'eid': old_eid = old_val
-            if att == 'effects':
-                # To avoid creating stupid noop edits due to the one unused
-                # field inside the SEFF struct, set the record's unused1 to
-                # three null bytes before comparing
-                for eff in old_val:
-                    if (se := eff.scriptEffect).has_mel_data():
-                        se.unused1 = null3
             if old_val != val:
                 imported = True
                 setattr_deep(record, att, val)
