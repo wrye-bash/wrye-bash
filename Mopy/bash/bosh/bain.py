@@ -37,8 +37,9 @@ from itertools import chain, groupby
 from operator import attrgetter, itemgetter
 from zlib import crc32
 
-from . import DataStore, InstallerConverter, ModInfos, common_image_exts, \
-    best_ini_files, data_tracking_stores
+from . import DataStore, ModInfos, common_image_exts, best_ini_files, \
+    data_tracking_stores
+from .converters import InstallerConverter
 from .. import archives, bass, bolt, bush, env
 from ..archives import compress7z, defaultExt, extract7z, list_archive, \
     readExts
@@ -136,8 +137,8 @@ class _DirFiles(dict):
 class Installer(ListInfo):
     """Object representing an installer archive, its user configuration, and
     its installation state."""
-    #--Member data - do *not* add 'fn_key' in persistent
-    persistent = ('order', 'group', 'ftime', 'fsize', 'crc',
+    #--Member data
+    persistent = ('fn_key', 'order', 'group', 'ftime', 'fsize', 'crc',
         'fileSizeCrcs', 'bain_type', 'is_active', 'subNames', 'subActives',
         'dirty_sizeCrc', 'comments', 'extras_dict', 'packageDoc', 'packagePic',
         'src_sizeCrcDate', 'hasExtraData', 'skipVoices', 'espmNots', 'isSolid',
@@ -415,7 +416,8 @@ class Installer(ListInfo):
 
     def __reduce__(self):
         """Used by pickler to save object state."""
-        raise NotImplementedError(f'{type(self)} must define __reduce__')
+        return type(self), (self.fn_key,), (f'{self.fn_key}', *(
+            getattr(self, a) for a in self.persistent[1:]))
 
     def __setstate__(self,values):
         """Used by unpickler to recreate object."""
@@ -429,7 +431,7 @@ class Installer(ListInfo):
         self.fn_key = '' # reset self.fn_key to '' to remove self in _load_dat
 
     def __setstate(self,values):
-        for a, v in zip(self.persistent, values[1:]):
+        for a, v in zip(self.persistent, values, strict=True):
             setattr(self, a, v)
         rescan = False
         ##:(734) This is a whole load of backwards compat code - should be
@@ -1185,8 +1187,8 @@ class _InstallerPackage(Installer, AFileInfo):
         if load_cache: # load from disc, useful when adding a new installer
             AFile.__init__(self, self._file_key, **kwargs)
         if copy_from:
-            atts = (*Installer.persistent, *Installer.volatile) # drop fn_key
-            for att in atts:
+            atts = Installer.persistent[1:] # drop fn_key
+            for att in *atts, *Installer.volatile:
                 setattr(self, att, copy.copy(getattr(copy_from, att)))
 
     def _reset_cache(self, stat_tuple=None, *, __os_sep=os_sep,
@@ -1542,11 +1544,6 @@ class InstallerMarker(Installer):
         super()._set_defaults()
         self.ftime = time.time()
 
-    def __reduce__(self):
-        from . import InstallerMarker as boshInstallerMarker
-        return boshInstallerMarker, (self.fn_key,), ('%s' % self.fn_key,
-            *(getattr(self, a) for a in self.persistent))
-
     @property
     def num_of_files(self): return -1
 
@@ -1587,11 +1584,6 @@ class InstallerArchive(_InstallerPackage):
             sSolid = _('Non-solid')
         return _('Size: %(package_size)s (%(package_solid)s)') % {
             'package_size': self.size_string(), 'package_solid': sSolid}
-
-    def __reduce__(self):
-        from . import InstallerArchive as boshInstallerArchive
-        return boshInstallerArchive, (self.fn_key,), (f'{self.fn_key}',
-                *(getattr(self, a) for a in self.persistent))
 
     #--File Operations --------------------------------------------------------
     def _fs_refresh(self, progress, stat_tuple, **kwargs):
@@ -1757,11 +1749,6 @@ class InstallerProject(_InstallerPackage):
 
     def info_status(self, *, idata):
         return f'{super().info_status(idata=idata)}.dir'
-
-    def __reduce__(self):
-        from . import InstallerProject as boshInstallerProject
-        return boshInstallerProject, (self.fn_key,), ('%s' % self.fn_key,
-            *(getattr(self, a) for a in self.persistent))
 
     # AFile API - InstallerProject is a folder not a file, special handling
     def do_update(self, *, force_update=False, **kwargs):
@@ -1969,8 +1956,6 @@ class InstallersData(DataStore):
         #--Volatile
         self.ci_underrides_sizeCrc = bolt.LowerDict() # underridden files
         self.hasChanged = False
-        # Need to delay the main bosh import until here
-        from . import InstallerArchive, InstallerProject, InstallerMarker
         self._inst_types = [InstallerArchive, InstallerProject,
                             InstallerMarker]
 
@@ -2102,6 +2087,10 @@ class InstallersData(DataStore):
     def _load_dat(self, progress=None):
         progress = progress or bolt.Progress()
         progress(0, _('Loading Data…'))
+        #734: that's what happens when you pickle non builtins :shrug:
+        for clz in self._inst_types:
+            setattr(sys.modules['bash.bosh'], clz.__name__, clz)
+            clz.__module__ = 'bash.bosh'
         self.dictFile.load()
         pickl_data = self.dictFile.pickled_data
         pickl_data.pop('crc_installer', None) # remove unused dict

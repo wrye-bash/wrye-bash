@@ -74,7 +74,7 @@ from ..bolt import RefrIn, RefrData, SubProgress, attrgetter_cache, deprint, \
     dict_sort, forward_compat_path_to_fn, round_size, str_to_sig, \
     to_unix_newlines, top_level_files
 from ..bosh import DataStore, ModInfo, omods, read_dir_tags, read_loot_tags, \
-    save_tags_to_dir
+    save_tags_to_dir, bain
 from ..exception import BoltError, CancelError, SkipError
 from ..gui import CENTER, BusyCursor, Button, CancelButton, CenteredSplash, \
     CheckListBox, Color, CopyOrMovePopup, DateAndTimeDialog, DropDown, \
@@ -117,7 +117,7 @@ class Installers_Link(ItemLink):
         return self.window.panel
 
     def _askFilename(self, message, filename, *, base_dir=None, no_file=False,
-                     inst_type=bosh.InstallerArchive, disallow_overwrite=False,
+                     inst_type=bain.InstallerArchive, disallow_overwrite=False,
                      check_exists=True, use_default_ext=True,allowed_exts=None,
                      __7z=archives.defaultExt) -> FName | None:
         if not (result := self._askText(message, title=self._dialog_title,
@@ -2883,7 +2883,7 @@ class InstallersPanel(BashTab):
     def __init__(self,parent):
         """Initialize."""
         BashFrame.iPanel = self
-        self.listData = bosh.bain.Installer.instData = bosh.bain.InstallersData()
+        self.listData = bain.Installer.instData = bain.InstallersData()
         super(InstallersPanel, self).__init__(parent)
         #--Refreshing
         self._data_dir_scanned = False
@@ -2971,7 +2971,7 @@ class InstallersPanel(BashTab):
             for i, fn_omod in enumerate(omds):
                 if fn_omod in omods.failedOmods: continue
                 progress(i, fn_omod)
-                pr_name = bosh.InstallerProject.unique_name(fn_omod.fn_body,
+                pr_name = bain.InstallerProject.unique_name(fn_omod.fn_body,
                                                             check_exists=True)
                 outDir = dirInstallersJoin(pr_name)
                 try:

@@ -40,7 +40,6 @@ from os import DirEntry
 
 # bosh-local imports - maybe work towards dropping (some of) these?
 from . import bsa_files, converters, cosaves
-from .converters import InstallerConverter
 from .cosaves import PluggyCosave, xSECosave, ACosave
 from .save_headers import get_save_header_type
 from .. import archives, bass, bolt, bush, env, load_order
@@ -2051,6 +2050,7 @@ class _AFileInfos(DataStore):
                      altered: set[Path] = frozenset()):
         """Note that all of these parameters need to be absolute paths!"""
         if self._bain_notify: # unhiding moves files from outside Data
+            from .bain import InstallersData # circular import - see #701
             data_dir = os.path.join(bass.dirs['mods'].cs, '')
             InstallersData.notify_external(*({p for p in ps if p.cs.startswith(
                 data_dir)} for ps in (del_set, altered)))
@@ -3692,24 +3692,6 @@ class ScreenInfos(_AFileInfos):
 
     def save_pickle(self): pass
 
-#------------------------------------------------------------------------------
-# Hack below needed as older Converters.dat expect bosh.InstallerConverter
-# See InstallerConverter.__reduce__()
-# noinspection PyRedeclaration
-class InstallerConverter(InstallerConverter): pass
-
-##: This hides a circular dependency (__init__ -> bain -> __init__)
-from .bain import Installer, InstallerArchive, InstallerMarker, \
-    InstallerProject, InstallersData
-
-# Same hack for Installers.dat...
-# noinspection PyRedeclaration
-class InstallerArchive(InstallerArchive): pass
-# noinspection PyRedeclaration
-class InstallerMarker(InstallerMarker): pass
-# noinspection PyRedeclaration
-class InstallerProject(InstallerProject): pass
-
 # Initialization --------------------------------------------------------------
 def initBosh(game_info):
     # Setup loot_parser, needs to be done after the dirs are initialized
@@ -3742,6 +3724,7 @@ def initBosh(game_info):
     load_order.initialize_load_order_files(dirs)
     if env.os_name != 'nt':
         archives.exe7z = bass.inisettings['Command7z']
+    from .bain import Installer
     Installer.init_bain_dirs()
     from ..patcher.config_patchers import init_patcher_types
     init_patcher_types(game_info)

@@ -27,6 +27,7 @@ from __future__ import annotations
 import io
 import os
 import pickle
+import sys
 from collections import defaultdict
 from itertools import chain
 
@@ -61,6 +62,9 @@ class ConvertersData(DataDict):
         self.bcfPath_sizeCrcDate = {}
 
     def load(self):
+        #734: older Converters.dat pickle and expect bosh.InstallerConverter
+        sys.modules['bash.bosh'].InstallerConverter = InstallerConverter
+        InstallerConverter.__module__ = 'bash.bosh'
         self.converterFile.load()
         convertData = self.converterFile.pickled_data
         self.bcfCRC_converter = convertData.get(u'bcfCRC_converter', {})
@@ -260,12 +264,6 @@ class InstallerConverter(object):
         for a, v in zip(self._persistBCF + self._persistDAT +
                         self._addedPersistDAT, values):
             setattr(self, a, v)
-
-    def __reduce__(self):
-        from . import InstallerConverter as boshInstallerConverter
-        return boshInstallerConverter, (), tuple(
-            getattr(self, a) for a in
-            self._persistBCF + self._persistDAT + self._addedPersistDAT)
 
     def load(self, fullLoad=False):
         """Load BCF.dat. Called once when a BCF is first installed, during a
