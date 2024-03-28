@@ -184,46 +184,26 @@ BTN_NO                          = 5104
 GOOD_EXITS                      = (BTN_OK, BTN_YES)
 
 # Internals ===================================================================
-__folderIcon = None # cached here
 def _get_default_app_icon(idex, target):
-    # Use the default icon for that file type
-    try:
-        if target.is_dir():
-            global __folderIcon
-            if __folderIcon:
-                filedata = __folderIcon
-            else:
-                # Special handling of the Folder icon
-                folderkey = winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, 'Folder')
-                iconkey = winreg.OpenKey(folderkey, 'DefaultIcon')
-                filedata = winreg.EnumValue(iconkey, 0)
-                # filedata == ('', '%SystemRoot%\\System32\\shell32.dll,3', 2)
-                filedata = filedata[1]
-                __folderIcon = filedata
-        else:
-            file_association = winreg.QueryValue(winreg.HKEY_CLASSES_ROOT,
-                                                 target.cext)
-            pathKey = winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, # raises FNFE
-                                     f'{file_association}\\DefaultIcon')
-            filedata = winreg.EnumValue(pathKey, 0)[1]
-            winreg.CloseKey(pathKey)
-        if not os.path.isabs(filedata) or not os.path.isfile(filedata):
-            filedata, idex = filedata.split(',')
-            filedata = os.path.expandvars(filedata)
-            if not os.path.isabs(filedata):
-                # Get the correct path to the dll
-                for dir_ in os.environ['PATH'].split(';'):
-                    test = os.path.join(dir_, filedata)
-                    if os.path.exists(test):
-                        filedata = test
-                        break
-    except FileNotFoundError:
-        _deprint(f'Error finding icon for {target}')
-    except (OSError, ValueError): # no comma in filedata, or more than one
-        _deprint(f'Error finding icon for {target}', traceback=True)
-    else:
-        return _GPath(filedata), idex
-    return undefinedPath, idex
+    """Return the icon Explorer shows for the type of target - the one of the
+    program the user chose to open it with - as (path, index)."""
+    icon_loc = ctypes.create_unicode_buffer(1024)
+    if windll.shlwapi.AssocQueryStringW(0, 15, # ASSOCSTR_DEFAULTICON
+            'Folder' if target.is_dir() else target.cext, None, icon_loc,
+            byref(c_ulong(len(icon_loc)))):
+        _deprint(f'No icon for the file type of {target}')
+        return undefinedPath, idex
+    icon_path, sep, icon_dex = icon_loc.value.rpartition(',')
+    if not (sep and (icon_dex := icon_dex.strip()).removeprefix(
+            '-').isdecimal()): # not 'path,index'
+        icon_path, icon_dex = icon_loc.value, idex
+    # maybe quoted or with %VARS% - '%1' is the file's own icon, none here
+    icon_path = win32api.ExpandEnvironmentStrings(icon_path.strip('"'))
+    if not os.path.isabs(icon_path): # a dll on the PATH, like shell32.dll
+        for dir_ in os.environ['PATH'].split(';'):
+            if os.path.isfile(test := os.path.join(dir_, icon_path)):
+                return _GPath(test), icon_dex
+    return _GPath(icon_path), icon_dex
 
 def _query_string_field_version(file_name, version_prefix):
     """
@@ -1054,6 +1034,21 @@ def get_local_app_data_path(_submod):
     return (_GPath(_get_known_path(_FOLDERID.LocalAppData)),
             _(u'Folder path retrieved via SHGetKnownFolderPath'))
 
+def get_app_icon(target: _Path, idex='0') -> _Path | None:
+    """Return the location of the icon Windows displays for target, as an
+    'icon file;index' Path that wx loads as an .ico (see _BmpFromIcoPath), or
+    None if there is no such file."""
+    if target.cext == '.exe':
+        if win32gui and win32gui.ExtractIconEx(target.s, -1):
+            # -1 queries num of icons embedded in the exe
+            icon_path = target
+        else: # generic exe icon, hardcoded and good to go
+            icon_path, idex = _GPath(os.path.expandvars(
+                r'%SystemRoot%\System32\shell32.dll')), '2'
+    else: # the icon of the file type (or of folders)
+        icon_path, idex = _get_default_app_icon(idex, target)
+    return _GPath(f'{icon_path.s};{idex}') if icon_path.exists() else None
+
 def init_app_links(apps_dir) -> list[tuple[_Path, list[_Path] | None, str]]:
     """Scan Mopy/Apps folder for shortcuts (.lnk files). Windows only !
 
@@ -1092,22 +1087,12 @@ def init_app_links(apps_dir) -> list[tuple[_Path, list[_Path] | None, str]]:
         if not custom_icon_paths[0].exists(): # try the shortcut specified icon
             win_icon_path, idex = win_icon_location.split(',')
             if win_icon_path == '':
-                if target.cext == u'.exe':
-                    if win32gui and win32gui.ExtractIconEx(target.s, -1):
-                        # -1 queries num of icons embedded in the exe
-                        win_icon_path = target
-                    else: # generic exe icon, hardcoded and good to go
-                        win_icon_path, idex = _GPath(os.path.expandvars(
-                            r'%SystemRoot%\System32\shell32.dll')), '2'
-                else:
-                    win_icon_path, idex = _get_default_app_icon(idex, target)
+                icon_location = get_app_icon(target, idex)
+            elif (win_icon_path := _GPath(win_icon_path)).exists():
+                icon_location = _GPath(f'{win_icon_path.s};{idex}')
             else:
-                win_icon_path = _GPath(win_icon_path)
-            if win_icon_path.exists():
-                g_path = _GPath(';'.join((win_icon_path.s, idex)))  ##: huh?
-                custom_icon_paths = [g_path] * 3
-            else:
-                custom_icon_paths = None
+                icon_location = None
+            custom_icon_paths = icon_location and [icon_location] * 3
         init_params.append((path, custom_icon_paths, shortcut_descr))
     return init_params
 
