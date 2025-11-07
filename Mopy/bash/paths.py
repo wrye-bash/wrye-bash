@@ -323,8 +323,8 @@ class FName(str):
     def fn_body(self):
         return FName(self[:-len(self.fn_ext)]) if self.fn_ext else self
 
-    def __reduce__(self):##: [backwards compat] drop in 312+ (GPath_no_norm -> str)
-        return GPath_no_norm, (str(self),)
+    def __reduce__(self): # convert to a plain string on saving
+        return str, (str(self),) # str is needed else infinite recursion
 
     def __deepcopy__(self, memodict={}):
         return self # immutable
@@ -395,8 +395,6 @@ def GPath_no_norm(str_or_uni: str) -> Path:
     all values passed into this method. Only str instances accepted!"""
     if str_or_uni in _gpaths: return _gpaths[str_or_uni]
     return _gpaths.setdefault(str_or_uni, Path(str_or_uni))
-
-GPath_no_norm.__module__ = 'bash.bolt' # used in pickling FName
 
 def GPathPurge():
     """Cleans out the _gpaths dictionary of any unused paths.Path objects.
