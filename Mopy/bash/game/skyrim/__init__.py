@@ -27,7 +27,7 @@ from ..patch_game import GameInfo, PatchGame
 from ..store_mixins import SteamMixin
 from ... import bolt
 from ...games_lo import TextfileGame
-from ...bolt import FName
+from ...paths import FName
 
 class ASkyrimGameInfo(PatchGame):
     """GameInfo override for TES V: Skyrim."""
@@ -43,7 +43,7 @@ class ASkyrimGameInfo(PatchGame):
     # Set to this because TESV.exe also exists for Enderal
     game_detect_includes = {'SkyrimLauncher.exe'}
     version_detect_file = u'TESV.exe'
-    master_file = bolt.FName(u'Skyrim.esm')
+    master_file = FName('Skyrim.esm')
     taglist_dir = u'Skyrim'
     loot_dir = u'Skyrim'
     loot_game_name = 'Skyrim'

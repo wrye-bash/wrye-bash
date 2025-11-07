@@ -44,7 +44,8 @@ from os.path import join as jo
 from . import archives, bolt, initialization
 from . import bass  # for settings (duh!)
 from .bass import AppVersion, dirs
-from .bolt import GPath, GPath_no_norm, deprint, top_level_files, empty_path
+from .bolt import deprint, top_level_files
+from .paths import GPath, GPath_no_norm, empty_path
 from .exception import BoltError, StateError
 from .wbtemp import TempDir
 

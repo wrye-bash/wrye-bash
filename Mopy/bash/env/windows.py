@@ -58,9 +58,9 @@ from .common import _find_legendary_games, _get_language_paths, \
     _AppLauncher, set_cwd, _parse_version_string
 from .common import file_operation as _default_file_operation
 # some hiding as pycharm is confused in __init__.py by the import *
-from ..bolt import GPath as _GPath, top_level_files, undefinedPath
-from ..bolt import GPath_no_norm as _GPath_no_norm
-from ..bolt import Path as _Path
+from ..bolt import top_level_files
+from ..paths import GPath as _GPath, GPath_no_norm as _GPath_no_norm, \
+    Path as _Path, undefinedPath
 from ..bolt import deprint as _deprint
 from ..bolt import unpack_int as _unpack_int
 from ..exception import CancelError, SkipError
@@ -97,7 +97,7 @@ def file_operation(operation: FileOperationType,
         - For FileOperationType.RENAME: destinations should be file names only,
           without directories.
         Destinations may be anythin supporting the os.PathLike interface: str,
-        bolt.Path, pathlib.Path, etc).
+        paths.Path, pathlib.Path, etc).
     :param allow_undo: If possible, preserve undo information so the operation
         can be undone. For deletions, this will attempt to use the recylce bin.
     :param ask_confirm: If False, responds to any OS dialog boxes with "Yes to

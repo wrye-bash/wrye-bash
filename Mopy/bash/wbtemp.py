@@ -44,6 +44,7 @@ from textwrap import wrap
 
 # *No other local imports!* This needs to be imported all over the place
 from . import bass
+from .paths import GPath_no_norm
 
 # Internals -------------------------------------------------------------------
 # The actual global .wbtemp folder we will be using
@@ -139,7 +140,6 @@ def new_temp_dir(*, temp_prefix='', temp_suffix='', base_dir='',
     ntd = tempfile.mkdtemp(dir=base_dir or _get_global_dir(),
         prefix=f'{temp_prefix}_' if temp_prefix else '', suffix=temp_suffix)
     _our_temp_dirs.add(PPath(ntd))
-    from .bolt import GPath_no_norm
     return GPath_no_norm(ntd) if bolt_path else ntd
 
 def cleanup_temp_dir(temp_dir: str | os.PathLike) -> None:
@@ -198,7 +198,6 @@ def new_temp_file(*, temp_prefix='', temp_suffix='.dat', base_dir='',
         prefix=f'{temp_prefix}_' if temp_prefix else '', suffix=temp_suffix)
     _our_temp_files.add(PPath(ntf))
     os.close(ntf_fd)
-    from .bolt import GPath_no_norm
     return GPath_no_norm(ntf) if bolt_path else ntf
 
 def cleanup_temp_file(temp_file: str | os.PathLike) -> None:

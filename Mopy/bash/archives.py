@@ -24,7 +24,8 @@ import os
 import re
 
 from . import bass
-from .bolt import FName, deprint, os_name, popen_common
+from .bolt import deprint
+from .paths import os_name, popen_common, FName
 from .exception import StateError
 from .wbtemp import TempFile
 

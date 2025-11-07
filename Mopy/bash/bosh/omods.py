@@ -27,10 +27,10 @@ import re
 import subprocess
 
 from .. import archives, bass, bolt, env
-from ..bolt import Path, decoder, encode, pack_byte, pack_byte_signed, \
-    pack_int_signed, popen_common, startupinfo, unpack_byte, \
-    unpack_int64_signed, unpack_int_signed, unpack_short
+from ..bolt import pack_byte, pack_byte_signed, pack_int_signed, \
+    unpack_byte, unpack_int64_signed, unpack_int_signed, unpack_short
 from ..exception import StateError
+from ..paths import decoder, encoder, popen_common, startupinfo, Path
 from ..wbtemp import TempDir, TempFile
 
 def _readNetString(open_file):
@@ -91,19 +91,19 @@ class OmodFile(object):
 
     def writeInfo(self, dest_path, filename, readme, scr_exists):
         with dest_path.open(u'wb') as out:
-            out.write(encode(filename))
+            out.write(encoder(filename))
             out.write(b'\n\n[basic info]\n')
             out.write(b'Name: ')
-            out.write(encode(filename[:-5]))
+            out.write(encoder(filename[:-5]))
             out.write(b'\nAuthor: ')
-            out.write(encode(self.omod_author))
+            out.write(encoder(self.omod_author))
             out.write(b'\nVersion:') ##: add version?
             out.write(b'\nContact: ')
-            out.write(encode(self.email))
+            out.write(encoder(self.email))
             out.write(b'\nWebsite: ')
-            out.write(encode(self.website))
+            out.write(encoder(self.website))
             out.write(b'\n\n')
-            out.write(encode(self.desc))
+            out.write(encoder(self.desc))
             out.write(b'\n\n')
             #fTime = time.gmtime(self.ftime) #-error
             #file.write(b'Date this omod was compiled: %s-%s-%s %s:%s:%s\n' % (fTime.tm_mon, fTime.tm_mday, fTime.tm_year, fTime.tm_hour, fTime.tm_min, fTime.tm_sec))

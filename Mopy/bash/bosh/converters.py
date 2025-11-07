@@ -32,8 +32,9 @@ from itertools import chain
 
 from .. import archives, bolt
 from ..archives import defaultExt, readExts
-from ..bolt import DataDict, Path, PickleDict, SubProgress, \
+from ..bolt import DataDict, PickleDict, SubProgress, \
     forward_compat_path_to_fn_list, top_level_files
+from ..paths import Path, clearReadOnly
 from ..env import convert_separators
 from ..exception import ArgumentError, StateError
 from ..wbtemp import TempDir, TempFile
@@ -547,7 +548,7 @@ class InstallerConverter(object):
             finally:
                 ##: Why are we doing this at all? We have a ton of extract7z
                 # calls, but only two do clearReadOnly afterwards
-                bolt.clearReadOnly(tmp_sub)  ##: do this once
+                clearReadOnly(tmp_sub)  ##: do this once
         #--Recursively unpack subArchives
         for sub_archive in subArchives:
             # it will also unpack the embedded BCF if any...

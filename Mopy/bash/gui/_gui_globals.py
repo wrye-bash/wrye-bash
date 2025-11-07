@@ -25,7 +25,7 @@ those at minimum."""
 from copy import copy
 from itertools import product
 
-from ..bolt import Path as _Path, empty_path
+from ..paths import Path as _Path, empty_path
 
 _gui_images = {} # todo defaultdict with fallback? mark final
 _image_resource_dir = empty_path

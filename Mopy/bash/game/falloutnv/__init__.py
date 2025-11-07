@@ -26,7 +26,8 @@ from os.path import join as _j
 from .. import WS_COMMON_FILES
 from ..fallout3 import AFallout3GameInfo
 from ..store_mixins import EGSMixin, GOGMixin, SteamMixin, WindowsStoreMixin
-from ...bolt import DefaultFNDict, FName, classproperty
+from ...bolt import DefaultFNDict, classproperty
+from ...paths import FName
 
 _GOG_IDS = [1454587428]
 

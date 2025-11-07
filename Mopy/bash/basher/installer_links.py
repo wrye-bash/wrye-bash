@@ -46,10 +46,11 @@ from .gui_fomod import InstallerFomod
 from .. import archives, balt, bass, bolt, bosh, bush, env
 from ..balt import AppendableLink, CheckLink, EnabledLink, OneItemLink, \
     UIList_Hide, Installer_Op
-from ..bolt import FName, LogFile, RefrIn, SubProgress, deprint, round_size
+from ..bolt import LogFile, RefrIn, SubProgress, deprint, round_size
 from ..bosh import InstallerConverter, converters
 from ..exception import CancelError, SkipError, StateError, XMLParsingError
 from ..gui import BusyCursor, copy_text_to_clipboard
+from ..paths import FName
 from ..wbtemp import cleanup_temp_dir
 
 __all__ = ['Installer_Duplicate',

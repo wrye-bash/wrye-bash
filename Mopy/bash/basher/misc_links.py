@@ -28,7 +28,8 @@ from .settings_dialog import SettingsDialog
 from .. import balt, bass, bosh, bush
 from ..balt import AppendableLink, CheckLink, ChoiceMenuLink, EnabledLink, \
     ItemLink, Link, OneItemLink, RadioLink, SeparatorLink
-from ..bolt import GPath, FName, RefrIn
+from ..bolt import RefrIn
+from ..paths import FName, GPath
 from ..gui import AutoSize, BusyCursor, ImgFromPath
 
 __all__ = [u'ColumnsMenu', u'Master_ChangeTo', u'Master_Disable',

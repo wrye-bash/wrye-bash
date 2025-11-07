@@ -35,8 +35,8 @@ import wx.adv
 
 from . import bass, wrye_text  # bass for dirs - track
 from . import bolt
-from .bolt import FName, Path, RefrIn, deprint, readme_url, \
-    fast_cached_property, RefrData
+from .bolt import RefrIn, deprint, readme_url, RefrData
+from .paths import fast_cached_property, FName, Path
 from .env import BTN_NO, BTN_YES, TASK_DIALOG_AVAILABLE
 from .exception import CancelError, SkipError, StateError
 from .gui import BusyCursor, Button, CancelButton, CENTER, CheckListBox, \

@@ -33,9 +33,8 @@ from shutil import which
 from .common import _AppLauncher, _find_legendary_games, _LegacyWinAppInfo, \
     _parse_steam_manifests, set_cwd, _parse_version_string
 # some hiding as pycharm is confused in __init__.py by the import *
-from ..bolt import GPath as _GPath
-from ..bolt import GPath_no_norm as _GPath_no_norm
-from ..bolt import Path as _Path
+from ..paths import GPath as _GPath, GPath_no_norm as _GPath_no_norm, \
+    Path as _Path
 from ..bolt import deprint as _deprint
 from ..exception import EnvError
 

@@ -30,7 +30,8 @@ from .settings_dialog import SettingsDialog, launcher_settings, \
     save_user_launchers, user_launchers
 from .. import balt, bass, bolt, bosh, bush
 from ..balt import BoolLink, ItemLink, Link, SeparatorLink, BashStatusBar
-from ..bolt import deprint, os_name, undefinedPath
+from ..bolt import deprint, os_name
+from ..paths import undefinedPath
 from ..env import getJava, get_file_version, AppLauncher, get_registry_path, \
     ExeLauncher, get_app_icon, join_launcher_args, set_cwd, \
     split_launcher_args

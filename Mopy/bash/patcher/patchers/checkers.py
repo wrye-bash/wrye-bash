@@ -32,8 +32,9 @@ from itertools import chain
 from .base import is_templated
 from ..base import ScanPatcher
 from ... import bush
-from ...bolt import FName, dict_sort, sig_to_str
+from ...bolt import dict_sort, sig_to_str
 from ...brec import FormId
+from ...paths import FName
 
 class _Checker(ScanPatcher):
     """Common checkers code."""

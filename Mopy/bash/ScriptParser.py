@@ -66,7 +66,7 @@ from collections import defaultdict
 from string import digits, whitespace
 
 from . import bolt # no other Bash imports!
-from .bolt import FName
+from .paths import FName
 
 #--------------------------------------------------
 name_start = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_'

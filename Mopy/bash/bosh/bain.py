@@ -42,13 +42,13 @@ from . import DataStore, InstallerConverter, ModInfos, common_image_exts, \
 from .. import archives, bass, bolt, bush, env
 from ..archives import compress7z, defaultExt, extract7z, list_archive, \
     readExts
-from ..bolt import AFile, AFileInfo, CIstr, DefaultFNDict, FName, \
-    GPath_no_norm, ListInfo, Path, RefrData, RefrIn, SubProgress, \
-    copy_or_reflink2, deprint, dict_sort, forward_compat_path_to_fn, \
-    forward_compat_path_to_fn_list, round_size
+from ..bolt import AFile, AFileInfo, CIstr, DefaultFNDict, ListInfo, \
+    RefrData, RefrIn, SubProgress, deprint, dict_sort, \
+    forward_compat_path_to_fn, forward_compat_path_to_fn_list, round_size
 from ..exception import ArgumentError, BSAError, CancelError, \
     InstallerArchiveError, SkipError, StateError
 from ..ini_files import OBSEIniFile
+from ..paths import FName, GPath_no_norm, Path, clearReadOnly, copy_or_reflink2
 from ..wbtemp import TempFile, cleanup_temp_dir, new_temp_dir
 
 os_sep = os.path.sep ##: track
@@ -1652,7 +1652,7 @@ class InstallerArchive(_InstallerPackage):
             finally:
                 ##: Why are we doing this at all? We have a ton of extract7z
                 # calls, but only two do clearReadOnly afterwards
-                bolt.clearReadOnly(unpack_dir)
+                clearReadOnly(unpack_dir)
         return unpack_dir
 
     def _install_source_args(self, dest_src, progress):

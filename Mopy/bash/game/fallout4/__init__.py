@@ -28,7 +28,7 @@ from ..patch_game import PatchGame
 from ..store_mixins import GOGMixin, SteamMixin, WindowsStoreMixin
 from ... import bolt
 from ...games_lo import AsteriskGame
-from ...bolt import FName
+from ...paths import FName
 
 _GOG_IDS = [1998527297]
 
@@ -51,7 +51,7 @@ class AFallout4GameInfo(PatchGame):
     game_detect_excludes = (set(GOGMixin.get_unique_filenames(_GOG_IDS)) |
                             WS_COMMON_FILES | {'Fallout4VR.exe'})
     version_detect_file = u'Fallout4.exe'
-    master_file = bolt.FName(u'Fallout4.esm')
+    master_file = FName('Fallout4.esm')
     taglist_dir = u'Fallout4'
     loot_dir = u'Fallout4'
     loot_game_name = 'Fallout4'
