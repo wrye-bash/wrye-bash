@@ -21,9 +21,9 @@
 #
 # =============================================================================
 """This package contains the Oblivion specific patchers."""
-from ....bolt import FName
 from ....patcher.base import ScanPatcher
 from ....patcher.config_patchers import LeveledLists
+from ....paths import FName
 
 cobl_main = FName('Cobl Main.esm')
 

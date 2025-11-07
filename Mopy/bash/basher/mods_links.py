@@ -28,10 +28,11 @@ from .. import bush # for _Mods_ActivePluginsData, Mods_ActivePlugins
 from .. import balt, bass, bosh, exception, load_order
 from ..balt import AppendableLink, BoolLink, CheckLink, EnabledLink, \
     ItemLink, Link, MenuLink, MultiLink, SeparatorLink
-from ..bolt import FName, decoder, deprint, dict_sort, fast_cached_property
+from ..bolt import deprint, dict_sort
 from ..gui import BusyCursor, copy_text_to_clipboard, get_ctrl_down, \
     get_shift_down, showError
 from ..parsers import CsvParser
+from ..paths import decoder, fast_cached_property, FName
 
 __all__ = ['Mods_MastersFirst', 'Mods_ActivePlugins', 'Mods_ActiveFirst',
            'Mods_OblivionEsmMenu', 'Mods_CreateBlankBashedPatch',

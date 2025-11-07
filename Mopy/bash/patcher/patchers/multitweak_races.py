@@ -28,7 +28,8 @@ from collections import defaultdict
 from .base import CustomChoiceTweak, IndexingTweak, MultiTweaker, \
     MultiTweakItem
 from ... import bush, load_order
-from ...bolt import Path, attrgetter_cache
+from ...bolt import attrgetter_cache
+from ...paths import Path
 
 _vanilla_races = [u'argonian', u'breton', u'dremora', u'dark elf',
                   u'dark seducer', u'golden saint', u'high elf', u'imperial',

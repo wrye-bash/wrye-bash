@@ -39,10 +39,11 @@ from copy import deepcopy
 
 import yaml
 
-from .bolt import AFile, FName, FNDict, Path, deprint
+from .bolt import AFile, FNDict, deprint
 from .exception import BoltError, EvalError, LexerError, ParserError
 from .loot_conditions import Comparison, ConditionAnd, ConditionFunc, \
     ConditionNot, ConditionOr, _ACondition, is_regex
+from .paths import FName, Path
 # no other Bash imports - loot_conditions should also be guarded
 
 # Typing

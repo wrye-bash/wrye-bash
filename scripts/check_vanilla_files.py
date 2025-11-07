@@ -42,7 +42,7 @@ from pprint import pprint
 # Initialize translations before importing any Bash modules
 gettext.NullTranslations().install()
 import bash.bush as bush
-from bash.bolt import Path
+from bash.paths import Path
 
 def import_game_type(game_info_name):
     import pkgutil

@@ -29,9 +29,10 @@ from io import BytesIO
 from . import utils_constants
 from .utils_constants import FID, ZERO_FID, FormId, group_types, \
     int_unpacker, null1
-from .. import bolt, bush
-from ..bolt import decoder, sig_to_str, struct_pack, struct_unpack, \
-    structs_cache
+from .. import bush, paths
+from ..bolt import sig_to_str, struct_pack, struct_unpack, structs_cache, \
+    cstrip
+from ..paths import decoder, FName
 from ..exception import ModError, ModReadError, ModSizeError, StateError
 from ..game import ObjectIndexRange
 
@@ -355,12 +356,12 @@ class ModReader(_FormIdReadContext):
 
     def readString(self, size, *debug_strs):
         """Read string from file, stripping zero terminator."""
-        return u'\n'.join(decoder(x,bolt.pluginEncoding,avoidEncodings=(u'utf8',u'utf-8')) for x in
-                          bolt.cstrip(self.read(size, *debug_strs)).split(b'\n'))
+        return '\n'.join(decoder(x,paths.pluginEncoding,avoidEncodings=('utf8','utf-8')) for x in
+                         cstrip(self.read(size, *debug_strs)).split(b'\n'))
 
     def readStrings(self, size, *debug_strs):
         """Read strings from file, stripping zero terminator."""
-        return [decoder(x,bolt.pluginEncoding,avoidEncodings=(u'utf8',u'utf-8')) for x in
+        return [decoder(x,paths.pluginEncoding,avoidEncodings=('utf8','utf-8')) for x in
                 self.read(size, *debug_strs).rstrip(null1).split(null1)]
 
     def unpack(self, struct_unpacker, size, *debug_strs):
@@ -447,8 +448,8 @@ class FormIdWriteContext:
 class RemapWriteContext(FormIdWriteContext):
     """A write context that can resolve FormIDs from both a new and an old
     master list. Used when remapping masters."""
-    def __init__(self, pre_remap_masters: list[bolt.FName], out_path=None,
-            augmented_masters=None, plugin_header_ver=1.0):
+    def __init__(self, pre_remap_masters: list[FName], out_path=None,
+                 augmented_masters=None, plugin_header_ver=1.0):
         # Need the previous masters, but not the file itself
         if len(pre_remap_masters) != len(augmented_masters) - 1:
             raise ValueError('RemapWriteContext needs pre-remap masters that '

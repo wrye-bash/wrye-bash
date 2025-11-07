@@ -43,10 +43,10 @@ from .cosaves import PluggyCosave, xSECosave, ACosave
 from .save_headers import get_save_header_type
 from .. import archives, bass, bolt, bush, env, load_order
 from ..bass import dirs, inisettings
-from ..bolt import AFile, AFileInfo, DataDict, FName, FNDict, GPath, \
-    ListInfo, Path, RefrIn, RefrData, SubProgress, deprint, dict_sort, \
-    forward_compat_path_to_fn_list, os_name, struct_error, \
-    OrderedLowerDict, attrgetter_cache, top_level_files, classproperty
+from ..bolt import AFile, AFileInfo, DataDict, FNDict, ListInfo, \
+    OrderedLowerDict, RefrIn, RefrData, SubProgress, attrgetter_cache, \
+    deprint, dict_sort, forward_compat_path_to_fn_list, struct_error, \
+    top_level_files, classproperty
 from ..brec import FormIdReadContext, FormIdWriteContext, ModReader, \
     RecordHeader, RemapWriteContext, unpack_header
 from ..exception import BoltError, BSAError, CancelError, \
@@ -57,6 +57,7 @@ from ..ini_files import AIniInfo, GameIni, IniFileInfo, OBSEIniFile, \
 from ..load_order import LordDiff, LoadOrder
 from ..loot_parser import LOOTParser
 from ..mod_files import ModFile, ModHeaderReader
+from ..paths import os_name, FName, GPath, Path
 from ..plugin_types import MergeabilityCheck, PluginFlag, ST_ACTIVE, \
     ST_MERGED, ST_IMPORTED, ST_INACTIVE, active_keys
 from ..wbtemp import TempFile
@@ -731,7 +732,7 @@ class ModInfo(_WithMastersInfo):
             if has_tags_source else f'    {_("No tags")}'
         tags_list.append(res)
 
-    def tags_path(self) -> bolt.Path:
+    def tags_path(self) -> Path:
         return bass.dirs['tag_files'].join(f'{self.fn_key.fn_body}.txt')
 
     def setBashTagsDesc(self, keys, *, __re_bash_tags=re.compile(
@@ -2004,7 +2005,7 @@ class INIInfos(_AFileInfos):
             # will still be in here, but in English.  It wont get picked
             # up by the previous check, so we'll just delete any non-Path
             # objects.  That will take care of it.
-            if not isinstance(ini_path,bolt.Path) or not ini_path.is_file():
+            if not isinstance(ini_path, Path) or not ini_path.is_file():
                 if get_game_ini(ini_path):
                     continue # don't remove game inis even if missing
                 del _target_inis[ini_name]
@@ -2111,8 +2112,7 @@ class INIInfos(_AFileInfos):
         return self._ini
 
     @ini.setter
-    def ini(self, ini_path):
-        """:type ini_path: bolt.Path"""
+    def ini(self, ini_path: Path):
         if self._ini is not None and self._ini.abs_path == ini_path:
             return # nothing to do
         self._ini = BestIniFile(ini_path)

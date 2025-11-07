@@ -47,7 +47,7 @@ from .settings_dialog import save_user_launchers, user_launchers
 from .. import bass, bush
 from ..balt import BashStatusBar, MenuLink, SeparatorLink, UIList_Delete, \
     UIList_Hide, UIList_OpenItems, UIList_OpenStore, UIList_Rename
-from ..bolt import GPath, os_name
+from ..paths import GPath, os_name
 from ..env import init_app_links
 from ..game.patch_game import PatchGame
 from ..gui import ERROR_ICONS, GuiImage

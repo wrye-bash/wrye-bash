@@ -26,6 +26,7 @@ from .. import WS_COMMON_FILES, GameInfo
 from ..patch_game import PatchGame
 from ..store_mixins import DiscMixin, GOGMixin, SteamMixin, WindowsStoreMixin
 from ... import bolt
+from ...paths import FName
 
 _GOG_IDS = [
     1458058109, # Game
@@ -51,7 +52,7 @@ class AOblivionGameInfo(PatchGame):
     game_detect_excludes = (set(GOGMixin.get_unique_filenames(_GOG_IDS)) |
                             WS_COMMON_FILES | {'NehrimLauncher.exe'})
     version_detect_file = u'Oblivion.exe'
-    master_file = bolt.FName(u'Oblivion.esm')
+    master_file = FName('Oblivion.esm')
     taglist_dir = u'Oblivion'
     loot_dir = u'Oblivion'
     loot_game_name = 'Oblivion'

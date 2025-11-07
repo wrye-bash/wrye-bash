@@ -40,9 +40,10 @@ from functools import partial
 from itertools import chain
 
 from . import bass, bolt, env, exception
-from .bolt import AFile, FName, DelFile, Path, deprint, dict_sort
+from .bolt import AFile, DelFile, deprint, dict_sort
 from .ini_files import get_ini_type_and_encoding
 from .plugin_types import PluginFlag
+from .paths import FName, Path
 
 # Typing
 LoTuple = tuple[FName, ...]
@@ -644,7 +645,7 @@ class LoGame:
                 bolt.deprint(f' - Load order: {acti_lo.pop(0)}')
 
 def _mk_ini(ini_key, star, ini_fpath):
-    """Creates a new IniFile from the specified bolt.Path object."""
+    """Creates a new IniFile from the specified paths.Path object."""
     # We don't support OBSE INIs here, only regular IniFile objects
     ini_type, ini_encoding = get_ini_type_and_encoding(ini_fpath)
     class _IniLoFile(LoFile, ini_type):

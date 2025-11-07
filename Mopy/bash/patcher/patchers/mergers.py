@@ -31,9 +31,9 @@ from itertools import chain
 
 from ..base import ImportPatcher, ListPatcher
 from ... import bush, load_order
-from ...bolt import FName
 from ...exception import ModSigMismatchError, BPConfigError
 from ...parsers import ActorFactions, FactionRelations
+from ...paths import FName
 
 #------------------------------------------------------------------------------
 ##: additions are appended - ordered subrecords need them inserted in place

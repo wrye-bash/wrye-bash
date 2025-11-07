@@ -43,7 +43,7 @@ def get_meta_value(base_file_path, meta_key):
     """Returns the value corresponding to the given meta key from the meta file
     for the specified file. Gives helpful error messages if the file is
     missing, malformed, is missing the specified key, etc."""
-    base_file_path = f'{base_file_path}' # To support bolt.Path as well
+    base_file_path = f'{base_file_path}' # To support paths.Path as well
     meta_file = f'{base_file_path}.meta'
     try:
         parsed_meta = _meta_cache[base_file_path]
@@ -135,8 +135,8 @@ def _emulate_startup():
     _wx_app = _BaseApp()
     # bush needs _() to be available, so need to do to install NullTranslations
     from .. import localize
-    from .. import bass, bolt, bush
-    bass.dirs['mods'] = bolt.GPath('mods') # for Skyrim VR's ESL dll check
+    from .. import bass, bush, paths
+    bass.dirs['mods'] = paths.GPath('mods') # for Skyrim VR's ESL dll check
     # noinspection PyProtectedMember
     bush._supportedGames()
     from ..game.patch_game import PatchGame

@@ -45,11 +45,12 @@ import lz4.block
 import lz4.frame
 
 from .dds_files import DDSFile, mk_dxgi_fmt
-from ..bolt import AFile, FName, Flags, Progress, deprint, struct_calcsize, \
+from ..bolt import AFile, Flags, Progress, deprint, struct_calcsize, \
     struct_error, struct_unpack, structs_cache, unpack_byte, unpack_int
 from ..env import convert_separators
 from ..exception import BSACompressionError, BSADecodingError, \
     BSADecompressionError, BSADecompressionSizeError, BSAError, BSAFlagError
+from ..paths import FName
 
 _bsa_encoding = 'cp1252' # rumor has it that's the files/folders names encoding
 _bsa_path_sep = '\\'

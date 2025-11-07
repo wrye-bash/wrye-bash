@@ -23,8 +23,7 @@
 from .. import ObjectIndexRange
 from ..fallout4 import AFallout4GameInfo
 from ..store_mixins import SteamMixin
-from ... import bolt
-from ...bolt import FName
+from ...paths import FName
 
 class _AFallout4VRGameInfo(AFallout4GameInfo):
     """GameInfo override for Fallout 4 VR."""
@@ -40,7 +39,7 @@ class _AFallout4VRGameInfo(AFallout4GameInfo):
     game_detect_includes = {'Fallout4VR.exe'}
     game_detect_excludes = set()
     version_detect_file = u'Fallout4VR.exe'
-    master_file = bolt.FName(u'Fallout4.esm')
+    master_file = FName('Fallout4.esm')
     loot_dir = u'Fallout4VR'
     loot_game_name = 'Fallout4VR'
 

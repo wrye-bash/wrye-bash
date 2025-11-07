@@ -29,7 +29,7 @@ from ..patch_game import PatchGame
 from ..store_mixins import SteamMixin, WindowsStoreMixin
 from ... import bolt
 from ...games_lo import AsteriskGame
-from ...bolt import FName, fast_cached_property
+from ...paths import fast_cached_property, FName
 from ...plugin_types import AMasterFlag
 
 # https://github.com/loot/loot/issues/2198#issuecomment-4243115171
@@ -67,7 +67,7 @@ class _AStarfieldGameInfo(PatchGame):
     launch_exe = 'Starfield.exe'
     game_detect_includes = {'Starfield.exe'}
     version_detect_file = 'Starfield.exe'
-    master_file = bolt.FName('Starfield.esm')
+    master_file = FName('Starfield.esm')
     taglist_dir = 'Starfield'
     loot_dir = 'Starfield'
     loot_game_name = 'Starfield'

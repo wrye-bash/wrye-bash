@@ -22,7 +22,8 @@
 # =============================================================================
 from ..oblivion import AOblivionGameInfo
 from ..store_mixins import GOGMixin, SteamMixin
-from ...bolt import DefaultFNDict, FName
+from ...bolt import DefaultFNDict
+from ...paths import FName
 
 _GOG_IDS = [1497007810]
 

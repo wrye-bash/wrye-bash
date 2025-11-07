@@ -28,7 +28,7 @@ from collections import defaultdict
 from . import TabInfo
 from .constants import colorInfo, settingDefaults
 from .dialogs import UpdateNotification
-from .. import balt, barb, bass, bolt, bosh, bush, exception
+from .. import balt, barb, bass, bolt, bosh, bush, exception, paths
 from ..balt import BashStatusBar, Link, Resources, colors
 from ..bolt import deprint, dict_sort, readme_url, reverse_dict
 from ..env import is_uac, join_launcher_args, shellDelete, shellMove, \
@@ -1179,9 +1179,8 @@ class GeneralPage(_AScrollablePage):
         # Plugin Encoding
         if self._is_changed(u'plugin_encoding'):
             chosen_encoding = self._plugin_encoding.get_value()
-            internal_encoding = self._all_encodings[chosen_encoding]
-            bass.settings[u'bash.pluginEncoding'] = internal_encoding
-            bolt.pluginEncoding = internal_encoding
+            bass.settings['bash.pluginEncoding'] = paths.pluginEncoding = \
+                self._all_encodings[chosen_encoding]
             # Request a restart so that alrady loaded plugins can be reparsed
             self._request_restart(_('Plugin Encoding: %(chosen_encoding)s') % {
                 'chosen_encoding': chosen_encoding})

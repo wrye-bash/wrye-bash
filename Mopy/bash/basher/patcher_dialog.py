@@ -28,7 +28,8 @@ from datetime import timedelta
 from .dialogs import DeleteBPPartsEditor
 from .. import balt, bass, bolt, bush, env, wrye_text
 from ..balt import Resources
-from ..bolt import GPath_no_norm, RefrIn, SubProgress
+from ..bolt import RefrIn, SubProgress
+from ..paths import GPath_no_norm
 from ..exception import BoltError, BPConfigError, CancelError, SkipError
 from ..gui import BusyCursor, CancelButton, CheckListBox, DeselectAllButton, \
     DialogWindow, EventResult, FileOpen, HLayout, HorizontalLine, Label, \
@@ -50,7 +51,7 @@ def _export_config(patch_name, config, win, outDir):
         defaultDir=outDir, defaultFile=outFile, wildcard='*_Configuration.dat')
     if outPath:
         pd = bolt.PickleDict(outPath)
-        gkey = bolt.GPath_no_norm('Saved Bashed Patch Configuration (Python)')
+        gkey = GPath_no_norm('Saved Bashed Patch Configuration (Python)')
         pd.pickled_data[gkey] = {'bash.patch.configs': config}
         pd.save()
 

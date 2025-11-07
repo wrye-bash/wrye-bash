@@ -32,8 +32,9 @@ import wx.svg as _svg
 
 from ._gui_globals import get_image, get_image_dir
 from .base_components import Lazy, _AComponent, scaled
-from ..bolt import deprint, Path
+from ..bolt import deprint
 from ..exception import ArgumentError, GuiError
+from ..paths import Path
 
 ET.register_namespace('', 'http://www.w3.org/2000/svg')
 

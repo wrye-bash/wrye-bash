@@ -23,7 +23,7 @@
 from ..skyrim import ASkyrimGameInfo
 from ..store_mixins import SteamMixin
 from ...games_lo import TextfileGame
-from ...bolt import FName
+from ...paths import FName
 
 class AEnderalGameInfo(ASkyrimGameInfo):
     """GameInfo override for Enderal."""

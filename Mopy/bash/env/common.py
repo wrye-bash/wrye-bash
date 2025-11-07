@@ -43,17 +43,17 @@ from functools import partial
 from pathlib import Path as PPath ##: To be obsoleted when we refactor Path
 from typing import TypeVar, Any
 
-from .. import bolt, bass # bass for _AppLauncher.find_launcher
-from ..bolt import deprint, undefinedPath
-from ..bolt import Path as _Path
-from ..bolt import GPath as _GPath
+from .. import bass # for _AppLauncher.find_launcher
+from ..bolt import deprint
+from ..paths import GPath as _GPath, Path as _Path, decoder, os_name, \
+    copy_or_reflink2, undefinedPath
 from ..wbtemp import TempDir
 
 try:
     from send2trash import send2trash, TrashPermissionError
 except ImportError:
     # Don't log on Windows, we use IFileOperation there
-    if bolt.os_name != 'nt':
+    if os_name != 'nt':
         deprint('send2trash missing, recycling will not be possible')
     send2trash = TrashPermissionError = None
 
@@ -101,7 +101,7 @@ def _parse_vdf(vdf_path: _StrPath, *, vdf_root: str) -> dict | None:
             # Checked all the VDFs shipped by Steam. Some are ASCII, some are
             # UTF-8, some are UTF-8 with BOM and some are binary data. Let's go
             # with this for now and hope this file will never be binary
-            vdf_data = bolt.decoder(ins.read())
+            vdf_data = decoder(ins.read())
     except OSError:
         # Be silent about this, often just means someone transferred a Steam
         # library to another location/computer and some games haven't been
@@ -345,7 +345,7 @@ def __copy_or_move(sources_dests: dict[_Path, _Path | Iterable[_Path]],
                         shutil.move(src_path, to_path)
                     else:
                         copy_op = partial(shutil.copytree,
-                            copy_function=bolt.copy_or_reflink2)
+                            copy_function=copy_or_reflink2)
                         _retry(copy_op, src_path, to_path)
                     operation_results[from_path_s] = to_path_s
             elif src_path.is_file():
@@ -359,7 +359,7 @@ def __copy_or_move(sources_dests: dict[_Path, _Path | Iterable[_Path]],
                         if not ask_confirm(parent, msg, _('Overwrite file?')):
                             continue
                 # Perform the copy/move
-                _retry(shutil.move if should_move else bolt.copy_or_reflink2,
+                _retry(shutil.move if should_move else copy_or_reflink2,
                        src_path, to_path)
                 operation_results[from_path_s] = to_path_s
             else:
@@ -391,7 +391,7 @@ def file_operation(operation: FileOperationType,
         - For FileOperationType.RENAME: destinations should be file names only,
           without directories.
         Destinations may be anything supporting the os.PathLike interface: str,
-        bolt.Path, pathlib.Path, etc).  Parent directories for moves and copies
+        paths.Path, pathlib.Path, etc). Parent directories for moves and copies
         will be created for you, without prompting.
     :param allow_undo: If possible, preserve undo information so the operation
         can be undone. For deletions, this will attempt to use the recylce bin.

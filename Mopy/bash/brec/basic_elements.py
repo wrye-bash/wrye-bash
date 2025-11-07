@@ -30,9 +30,10 @@ from typing import BinaryIO
 from . import utils_constants
 from .utils_constants import FID, ZERO_FID, FixedString, get_structs, \
     int_unpacker, null1
-from .. import bolt, bush, exception
-from ..bolt import Rounder, attrgetter_cache, decoder, encode, sig_to_str, \
+from .. import bolt, bush, exception, paths
+from ..bolt import Rounder, attrgetter_cache, sig_to_str, \
     struct_calcsize, struct_error, structs_cache
+from ..paths import decoder, encoder, encode_complex_string
 
 #------------------------------------------------------------------------------
 class MelObject(object):
@@ -578,7 +579,7 @@ class MelSimpleGroups(MelGroups):
 #------------------------------------------------------------------------------
 class MelString(MelBase):
     """Represents a mod record string element."""
-    encoding: str | None = None # None -> default to bolt.pluginEncoding
+    encoding: str | None = None # None -> default to paths.pluginEncoding
 
     ##: minSize seems unused
     def __init__(self, mel_sig: bytes, attr: str, *,
@@ -594,8 +595,8 @@ class MelString(MelBase):
     def packSub(self, out: BinaryIO, string_val: str):
         """Write out a string subrecord, properly encoding it beforehand and
         respecting maxSize, minSize and encoding if they are set."""
-        byte_string = bolt.encode_complex_string(string_val, self.maxSize,
-            self.minSize, self.encoding)
+        byte_string = encode_complex_string(string_val, self.maxSize,
+                                            self.minSize, self.encoding)
         # Null terminator is accounted for in _dump_bytes
         super().packSub(out, byte_string)
 
@@ -605,7 +606,7 @@ class MelString(MelBase):
 
 #------------------------------------------------------------------------------
 class MelUnicode(MelString):
-    """Like MelString, but instead of using bolt.pluginEncoding to read the
+    """Like MelString, but instead of using paths.pluginEncoding to read the
        string, it tries the encoding specified in the constructor instead"""
 
     def __init__(self, mel_sig: bytes, attr: str, maxSize=None, *,
@@ -646,7 +647,7 @@ class MelStrings(MelString):
             # Don't dump out a pointless terminator when we have zero strings
             return
         str_data = null1.join( # TODO use encode_complex_string?
-            encode(x, firstEncoding=bolt.pluginEncoding) for x in strings)
+            encoder(x, firstEncoding=paths.pluginEncoding) for x in strings)
         if not str_data:
             # Similarly, don't dump out a pointless terminator just because the
             # plugin we read it from had a pointless terminator

@@ -25,8 +25,8 @@ from os.path import join as _j
 from .. import GameInfo
 from ..oblivion import AOblivionGameInfo
 from ..store_mixins import SteamMixin
-from ...bolt import FName
 from ...games_lo import TextfileGame
+from ...paths import FName
 from ...plugin_types import NoMasterFlag
 
 class _AOblivionReGameInfo(AOblivionGameInfo):

@@ -39,8 +39,9 @@ from .images import GuiImage
 from .layouts import VLayout
 from .text_components import TextArea
 from .. import env
-from ..bolt import decoder, deprint, redirect_stdout_to_deprint
+from ..bolt import deprint, redirect_stdout_to_deprint
 from ..exception import StateError
+from ..paths import decoder
 
 # Try to import html2 webview, may not be available everywhere
 try:
@@ -289,7 +290,7 @@ class DocumentViewer(_AComponent):
         viewer - or, for a PDF, the file is not one - load text_fallback,
         else the file as text.
 
-        :param file_path: A bolt.Path instance or a unicode string."""
+        :param file_path: A paths.Path instance or a unicode string."""
         viewer = self._viewers.get(viewer_mode)
         if viewer_mode is ViewerMode.PDF:
             with open(file_path, 'rb') as ins:

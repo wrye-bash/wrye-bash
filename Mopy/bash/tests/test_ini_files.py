@@ -25,9 +25,10 @@
 import codecs
 import os
 
-from ..bolt import FName, FNDict, GPath
+from ..bolt import FNDict
 from ..game.starfield import SteamStarfieldGameInfo
 from ..ini_files import GameIni, IniFileInfo, OBSEIniFile
+from ..paths import FName, GPath
 
 def test_parse_ini_line():
     res = IniFileInfo.parse_ini_line('key=value')

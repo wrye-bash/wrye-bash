@@ -31,11 +31,12 @@ from configparser import ConfigParser, MissingSectionHeaderError
 # Local - make sure that all imports here are carefully done in bash.py first
 from . import bass
 from .bass import dirs, get_path_from_ini
-from .bolt import GPath, decoder, deprint, os_name, top_level_dirs
+from .bolt import deprint, top_level_dirs
 from .env import get_legacy_ws_game_info, get_local_app_data_path, \
     get_personal_path, shellMakeDirs, is_case_sensitive, \
     get_case_sensitivity_advice
 from .exception import BoltError, NonExistentDriveError
+from .paths import os_name, decoder, GPath
 # no other Bash imports!
 
 def _get_ini_option(ini_parser, option_key) -> str | None:

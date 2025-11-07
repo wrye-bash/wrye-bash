@@ -26,7 +26,8 @@ from .. import WS_COMMON_FILES, ObjectIndexRange
 from ..skyrim import ASkyrimGameInfo
 from ..store_mixins import EGSMixin, GOGMixin, SteamMixin, WindowsStoreMixin
 from ...games_lo import AsteriskGame
-from ...bolt import classproperty, FName
+from ...bolt import classproperty
+from ...paths import FName
 
 _GOG_IDS = [
     1801825368, # Game
