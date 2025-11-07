@@ -487,23 +487,6 @@ class Installer(ListInfo):
     # executables - global but if not skipped need additional processing
     _executables_ext = {'.dll', '.dlx', '.asi', '.jar'}
     _executables_process = {}
-    _goodDlls = _badDlls = None
-    @staticmethod
-    def goodDlls(force_recalc=False):
-        if force_recalc:
-            Installer._goodDlls.clear()
-            dlls = {k: [[FName(str(str(a))), b, c] for a, b, c in v] for k, v
-                    in bass.settings['bash.installers.goodDlls'].items()}
-            Installer._goodDlls.update(dlls)
-        return Installer._goodDlls
-    @staticmethod
-    def badDlls(force_recalc=False):
-        if force_recalc:
-            Installer._badDlls.clear()
-            dlls = {k: [[FName(str(str(a))), b, c] for a, b, c in v] for k, v
-                    in bass.settings['bash.installers.badDlls'].items()}
-            Installer._badDlls.update(dlls)
-        return Installer._badDlls
     # while checking for skips process some installer attributes
     _attributes_process = {}
 
@@ -695,27 +678,22 @@ class Installer(ListInfo):
 
     @staticmethod
     def _init_executables_skips(ask_yes):
-        if force_recalc := (Installer._goodDlls is Installer._badDlls is None):
-            Installer._goodDlls = defaultdict(list)
-            Installer._badDlls = defaultdict(list)
-        goodDlls = Installer.goodDlls(force_recalc)
-        badDlls = Installer.badDlls(force_recalc)
         def __skipExecutable(checkOBSE, fileLower, full, archiveRoot, dll_size,
                              crc, exeDir):
             if not fileLower.startswith(exeDir): return True
-            if fileLower in badDlls and [archiveRoot, dll_size, crc] in \
-                    badDlls[fileLower]: return True
-            if not checkOBSE or fileLower in goodDlls and [archiveRoot,
-                dll_size, crc] in goodDlls[fileLower]: return False
+            badDlls = bass.settings['bash.installers.badDlls']
+            goodDlls = bass.settings['bash.installers.goodDlls']
+            dll_version = [archiveRoot, dll_size, crc]
+            if dll_version in badDlls.get(fileLower, ()): return True
+            if not checkOBSE or dll_version in goodDlls.get(fileLower, ()):
+                return False
             message = Installer._dllMsg(fileLower, full, archiveRoot,
                                         badDlls, goodDlls)
             ##: was balt.Link.Frame <=> None?
             if not ask_yes(None, message, _('Executable Binary Warning')):
-                badDlls[fileLower].append([archiveRoot, dll_size, crc])
-                bass.settings[u'bash.installers.badDlls'] = Installer._badDlls
+                badDlls.setdefault(fileLower, []).append(dll_version)
                 return True
-            goodDlls[fileLower].append([archiveRoot, dll_size, crc])
-            bass.settings[u'bash.installers.goodDlls'] = Installer._goodDlls
+            goodDlls.setdefault(fileLower, []).append(dll_version)
             return False
         if bush.game.Se.se_abbrev:
             _obse = partial(__skipExecutable,

@@ -1373,9 +1373,6 @@ class TrustedBinariesPage(_AFixedPage):
             source_dict=good_dlls_dict)
         merge_versions(dll_source=bad_removed, target_dict=good_dlls_dict,
             source_dict=bad_dlls_dict)
-        # Force BAIN to update its good/bad caches
-        bosh.bain.Installer.badDlls(force_recalc=True)
-        bosh.bain.Installer.goodDlls(force_recalc=True)
         self._mark_changed(self, False)
 
     def _populate_binaries(self):

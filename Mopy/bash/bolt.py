@@ -44,7 +44,8 @@ from operator import attrgetter
 from typing import ClassVar, Self, TypeVar, get_type_hints
 # only allowed internal imports - paths used to be part of bolt
 from . import exception
-from .paths import decoder, os_name, FName, GPath, GPath_no_norm, Path
+from .paths import decoder, os_name, FName, GPath, Path
+from .paths import GPath_no_norm #734: unpickles old FNames
 from .wbtemp import TempFile
 
 # structure aliases, mainly introduced to reduce uses of 'pack' and 'unpack'
