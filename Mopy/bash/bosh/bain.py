@@ -2906,7 +2906,7 @@ class InstallersData(DataStore):
             bp_doc = modInfos[bpatch].get_table_prop('doc')
             if bp_doc: # path is absolute, convert to relative to the Data/ dir
                 try:
-                    bp_doc = bp_doc.relpath(bass.dirs[u'mods'])
+                    bp_doc = bp_doc.relpath(bass.dirs['mods'])
                 except ValueError:
                     # https://github.com/python/cpython/issues/51444
                     # bp_doc on a different drive, will be skipped anyway

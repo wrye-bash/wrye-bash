@@ -432,8 +432,7 @@ class Path(os.PathLike):
     def getNorm(str_or_path: str | bytes | Path) -> str:
         """Return the normpath for specified basename/Path object."""
         if isinstance(str_or_path, Path): return str_or_path._s
-        elif not str_or_path: return u'' # and not maybe b''
-        elif isinstance(str_or_path, bytes): str_or_path = decoder(str_or_path)
+        elif not str_or_path: return ''
         return os.path.normpath(str_or_path)
 
     @staticmethod
@@ -657,10 +656,10 @@ class Path(os.PathLike):
     #--New Paths, subpaths
     def __add__(self,other):
         # you can't add to None: ValueError - that's good
-        return GPath(self._s + Path.getNorm(other))
+        return GPath(self._s + (other if isinstance(other, str) else other.s))
     def join(*args: str | os.PathLike[str]) -> Path:
-        norms = [Path.getNorm(x) for x in args] # join(..,None,..) -> TypeError
-        return GPath(os.path.join(*norms))
+        # join(.., None, ...) -> TypeError
+        return GPath(os.path.join(*map(Path.getNorm, args)))
 
     def ilist(self) -> Iterator[FName] | list[FName]:
         """For directory: Return list of files - bit weird this returns
@@ -682,8 +681,8 @@ class Path(os.PathLike):
                 yield (GPath(root_dir), ##: leaves the leading path separator?
                     [*map(GPath_no_norm, dirs)], [*map(GPath_no_norm, files)])
 
-    def relpath(self,path): # os.path.relpath(p,[s]): AttributeError if s==None
-        return GPath(os.path.relpath(self._s,Path.getNorm(path)))
+    def relpath(self, path): # only accept Path
+        return GPath(os.path.relpath(self._s, path.s))
 
     def drive(self):
         """Returns the drive part of the path string."""

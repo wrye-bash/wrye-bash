@@ -646,7 +646,7 @@ class WryeParser(PreParser):
                 if self.bArchive:
                     # Archive
                     for file_, _size, _crc in self.installer.fileSizeCrcs:
-                        rel = GPath(file_).relpath(subpackage)
+                        rel = GPath(file_).relpath(GPath(subpackage))
                         if not rel.s.startswith('..'):
                             List.append(rel.s)
                 else:
