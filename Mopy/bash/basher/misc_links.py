@@ -109,7 +109,7 @@ class Screen_ConvertTo(EnabledLink):
                 for index, fileName in enumerate(self.convertable):
                     progress(index, fileName)
                     srcPath = bosh.screen_infos[fileName].abs_path
-                    destPath = srcPath.root + self._ext # Path __add__ !
+                    destPath = srcPath.root + self._ext # Path.__add__ !
                     if srcPath == destPath or destPath.exists(): continue
                     bmp = ImgFromPath.from_path(srcPath.s,
                         quality=bass.settings['bash.screens.jpgQuality'])
