@@ -602,6 +602,11 @@ class Path(os.PathLike):
         """Returns a copy of this path with .bak appended to the end."""
         return self + '.bak' # Path.__add__ !
 
+    @property
+    def ghost(self):
+        """Returns a copy of this path with .ghost appended to the end."""
+        return self + '.ghost' # Path.__add__ !
+
     #--size, atime
     @property
     def psize(self):

@@ -513,12 +513,11 @@ class ModInfo(_WithMastersInfo):
         # None otherwise
         self.str_bsas_sorted = None
         if itsa_ghost is None:
-            if fullpath.cs[-6:] == '.ghost':
+            if itsa_ghost := fullpath.cs[-6:] == '.ghost':
                 fullpath = fullpath.root
-                itsa_ghost = True
             else:
                 itsa_ghost = not fullpath.is_file() and os.path.isfile(
-                    f'{fullpath}.ghost')
+                    fullpath.ghost)
         self.is_ghost = itsa_ghost
         self.act_st = None # cache active/merged/imported/inactive status
         super().__init__(fullpath, load_cache=load_cache, **kwargs)
@@ -680,8 +679,7 @@ class ModInfo(_WithMastersInfo):
     @FileInfo.abs_path.getter
     def abs_path(self):
         """Return joined dir and name, adding .ghost if the file is ghosted."""
-        return (self._file_key + '.ghost' # Path.__add__
-                ) if self.is_ghost else self._file_key
+        return self._file_key.ghost if self.is_ghost else self._file_key
 
     def setGhost(self, ghostify):
         """Set file to/from ghost mode. Return True if ghost status changed."""
@@ -690,12 +688,11 @@ class ModInfo(_WithMastersInfo):
             ghostify and self.fn_key == bush.game.master_file):
             return False
         # Current status != what we want, so change it
-        ghost = (normal := self._file_key) + '.ghost' # Path.__add__ !
+        normal, ghost = self._file_key, self._file_key.ghost
         # Determine source and target, then perform the move
-        ghost_source = normal if ghostify else ghost
-        ghost_target = ghost if ghostify else normal
+        src, targ = (normal, ghost) if ghostify else (ghost, normal)
         try:
-            ghost_source.moveTo(ghost_target)
+            src.moveTo(targ)
         except:
             deprint(f'Failed to {"" if ghostify else "un"}ghost file '
                     f'{normal if ghostify else ghost}', traceback=True)
@@ -704,7 +701,7 @@ class ModInfo(_WithMastersInfo):
         # reset cache info as un/ghosting should not make do_update return True
         self._reset_cache((self.fsize, self.ftime, self.ctime))
         # This is necessary if BAIN externally tracked the (un)ghosted file
-        self._store()._notify_bain({ghost_source}, altered={ghost_target})
+        self._store()._notify_bain({src}, altered={targ})
         return True
 
     #--Bash Tags --------------------------------------------------------------
@@ -1082,7 +1079,7 @@ class ModInfo(_WithMastersInfo):
         renaming = rename_dir is None # rename, not the rest of rename_op uses
         mod_infos = self._store()
         if rename_dir == (st_dir := mod_infos.store_dir) or renaming:
-            new_ghost = old_new_paths[0][1] + '.ghost' # Path.__add__!
+            new_ghost = old_new_paths[0][1].ghost
             ghost_dest = (mod_inf := mod_infos.get( # restoring backup
                 self.fn_key)) and mod_inf.is_ghost
             if self.is_ghost or ghost_dest: # add ghost extension to dest path
@@ -1091,7 +1088,7 @@ class ModInfo(_WithMastersInfo):
                 # Add ghosts - the file may exist in both states (bug, or user
                 # mistake) in this case the file is marked as normal but let's
                 # rename the ghost too - else will appear and frighten the user
-                old_new_paths.append((self.abs_path + '.ghost', new_ghost))
+                old_new_paths.append((self.abs_path.ghost, new_ghost))
             if self.info_dir == st_dir: # renaming or duplicating in store dir
                 # Note that if duplicating over an existing mod and we haven't
                 # got a tags file, the other mods tags file will be removed in
@@ -1854,8 +1851,8 @@ class _AFileInfos(DataStore):
                 elif self is modInfos: # modInfos needs be set here!
                     if (isg := kwargs.get('itsa_ghost')) is None:
                         isg = not cor_path.is_file() and os.path.isfile(
-                            f'{cor_path}.ghost')
-                    if isg: cor_path = cor_path + '.ghost'  # Path.__add__ !
+                            cor_path.ghost)
+                    if isg: cor_path = cor_path.ghost
                 self.corrupted[fn] = cor = _Corrupted(cor_path, er, fn, **kwargs)
                 cor_path = cor.abs_path
             deprint(f'Failed to load {fn} from {cor_path}: {er}', traceback=True)
@@ -2272,7 +2269,7 @@ class ModInfos(_AFileInfos):
         self.mergeScanned = [] #--Files that have been scanned for mergeability.
         masterpath = dirs['mods'].join(bush.game.master_file)
         if (master_missing := not masterpath.is_file()) and (
-                ghost := masterpath + '.ghost').is_file():  # Path.__add__ !
+                ghost := masterpath.ghost).is_file():
             ghost.moveTo(masterpath)
             deprint(f'Unghosted master file - was: {ghost}')
         elif master_missing:
@@ -2377,9 +2374,9 @@ class ModInfos(_AFileInfos):
     # _AFileInfos overrides that are used in refresh - ghosts ahead
     @classmethod
     def check_filename(cls, fname, *, _inodes=None, **kwargs):
-        if itsa_ghost := fname[-6:].lower() == '.ghost':
-            fname = fname[:-6]
         fname = FName(fname)
+        if itsa_ghost := fname.fn_ext == '.ghost':
+            fname = fname.fn_body
         if _inodes and fname in _inodes:
             ##: we need to propagate this warning once refresh dust settles
             deprint(f'File {fname} and its ghost exist. The ghost will be '
