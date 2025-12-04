@@ -226,11 +226,10 @@ class Installer(ListInfo):
     def getGhosted():
         """Returns map of real to ghosted files in mods directory."""
         dataDir = bass.dirs[u'mods']
-        inodes = [*dataDir.ilist()] ##: will cache all of those as FName use glob?
-        ghosts = [x.fn_body for x in inodes if x.fn_ext == u'.ghost']
-        limbo = set(ghosts) & set(inodes) # they exist in both states
-        return bolt.LowerDict(
-            (x, x + u'.ghost') for x in ghosts if x not in limbo)
+        inodes = {*dataDir.ilist()} ##: will cache all of those as FName use glob?
+        ghosts = {unghosted for x in inodes if x != (unghosted := x.unghost())}
+        limbo = ghosts & inodes  # they exist in both states
+        return bolt.LowerDict((x, x + '.ghost') for x in ghosts - limbo)
 
     @staticmethod
     def calc_crcs(to_calc, rootName, new_sizeCrcDate, progress):

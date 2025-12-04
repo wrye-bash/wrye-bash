@@ -88,8 +88,7 @@ def _process_path(file_path: str) -> Path:
 def _iter_dir(parent_dir):
     """Takes a path and returns an iterator of the filenames (as strings) of
     files in that folder. .ghost extensions will be chopped off."""
-    return (f.fn_body if f.fn_ext == '.ghost' else f
-            for f in parent_dir.ilist())
+    return (f.unghost() for f in parent_dir.ilist())
 
 # Misc API
 def is_regex(string_to_check: str) -> bool:

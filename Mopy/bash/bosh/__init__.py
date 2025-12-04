@@ -513,8 +513,9 @@ class ModInfo(_WithMastersInfo):
         # None otherwise
         self.str_bsas_sorted = None
         if itsa_ghost is None:
-            if itsa_ghost := fullpath.cs[-6:] == '.ghost':
-                fullpath = fullpath.root
+            path_dir, fn = fullpath.headTail
+            if itsa_ghost := (fn.s != (fn := FName(fn).unghost())):
+                fullpath = path_dir.join(fn)
             else:
                 itsa_ghost = not fullpath.is_file() and os.path.isfile(
                     fullpath.ghost)
@@ -1746,7 +1747,7 @@ class DataStore(DataDict):
         inst_dupl = isinstance(insert_after, int) ##: moveArchives must be moved
         for inf, (rename_paths, new_name, infdir) in paths_per_file.items():
             set_ghost = (ap := getattr(inf, 'abs_path', None)) and \
-                        all_rename_paths[ap].cext == '.ghost'
+                all_rename_paths[ap].cext == '.ghost'
             rd_ren |= RefrData(renames={(old_key := inf.fn_key): new_name},
                 to_del={old_key} if not copy_inf and self.pop(
                     old_key, None) else set(), # pop if not unhiding/restoring
@@ -2374,11 +2375,9 @@ class ModInfos(_AFileInfos):
     # _AFileInfos overrides that are used in refresh - ghosts ahead
     @classmethod
     def check_filename(cls, fname, *, _inodes=None, **kwargs):
-        fname = FName(fname)
-        if itsa_ghost := fname.fn_ext == '.ghost':
-            fname = fname.fn_body
+        itsa_ghost = fname != (fname := FName(fname).unghost())
         if _inodes and fname in _inodes:
-            ##: we need to propagate this warning once refresh dust settles
+            ##:(701) we need to propagate this warning
             deprint(f'File {fname} and its ghost exist. The ghost will be '
                     f'ignored but this may lead to undefined behavior - please '
                     f'remove one or the other')

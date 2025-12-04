@@ -76,12 +76,11 @@ class LoFile(AFile):
                     # Oblivion/Skyrim saves the plugins.txt file in cp1252
                     # format. It wont accept filenames in any other encoding
                     try:
-                        mod_fn = FName(modname.decode(encoding='cp1252'))
+                        mod_fn = FName(modname.decode(encoding='cp1252')
+                            ).unghost() # Vortex keeps the .ghost extension
                     except UnicodeError:
                         bolt.deprint(f'{modname!r} failed to properly decode')
                         continue
-                    if mod_fn.fn_ext == '.ghost':
-                        mod_fn = mod_fn.fn_body # Vortex keeps the .ghost ext
                     if mod_fn in existing:
                         ##:(743) we keep the first load order/active state
                         # encountered - test with game

@@ -323,6 +323,9 @@ class FName(str):
     def fn_body(self):
         return FName(self[:-len(self.fn_ext)]) if self.fn_ext else self
 
+    def unghost(self):
+        return self.fn_body if self.fn_ext == '.ghost' else self
+
     def __reduce__(self): # convert to a plain string on saving
         return str, (str(self),) # str is needed else infinite recursion
 
