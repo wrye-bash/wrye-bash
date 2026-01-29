@@ -36,9 +36,7 @@ ERROR_ICONS = []
 
 def init_image_resources(images_dir: _Path):
     global _image_resource_dir, _color_checks, _installer_icons
-    # CI Hack we could move to caller or add a param
-    _image_resource_dir = images_dir if images_dir.is_dir() else \
-        _Path.getcwd().join('Mopy', 'bash', 'images')
+    _image_resource_dir = images_dir
     from .images import GuiImage
     def _icc(fname, bm_px_size=16):
         """Creates an Image wrapper.

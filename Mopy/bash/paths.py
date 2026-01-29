@@ -439,10 +439,6 @@ class Path(os.PathLike):
         return os.path.normpath(str_or_path)
 
     @staticmethod
-    def getcwd():
-        return GPath_no_norm(os.getcwd())
-
-    @staticmethod
     def has_invalid_chars(path_str):
         ma_invalid_chars = Path.invalid_chars_re.match(path_str)
         if not ma_invalid_chars: return None
