@@ -640,6 +640,7 @@ def _main(opts, detected, restore_):
         bolt.deprint('Wrye Bash appears to be running on Wine')
     global basher # share this instance with _close_dialog_windows
     from . import basher
+    bosh.initSettings(bush_game, basher.askYes)
     atexit.register(exit_cleanup)
     basher.InitSettings()
     # Status bar buttons (initialized in InitStatusBar) use images
