@@ -381,11 +381,14 @@ def test_cosave_in_use():
     """If we can't write a cosave don't write the save either - the two would
     not agree, and a second try would swap two masters back in the save."""
     def _in_use(): raise PermissionError
-    save_info = SimpleNamespace(abs_path=GPath(__file__), header=None,
-        _co_saves={PluggyCosave: SimpleNamespace(write_cosave_safe=_in_use)})
     a, b = FName('A.esp'), FName('B.esp')
+    save_info = object.__new__(SaveInfo)
+    save_info.abs_path, save_info.ftime = GPath(__file__), 0
+    save_info.masterNames = (a, b)
+    save_info._co_saves = {
+        PluggyCosave: SimpleNamespace(write_cosave_safe=_in_use)}
     with pytest.raises(PermissionError): # AttributeError if we use the header
-        SaveInfo.write_masters(save_info, {a: b, b: a})
+        save_info.header_out(new_masters=[b, a])
 
 _bad_sos = (struct.pack('<I2H5I', 1, 21, 4, 1, 1, 0x534F53, 1, 0) + b'ATAD' +
             struct.pack('<2I', 4, 9) + b'300004 x ') # x plugins
