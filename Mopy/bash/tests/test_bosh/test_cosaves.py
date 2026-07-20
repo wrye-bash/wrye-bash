@@ -388,7 +388,7 @@ def test_cosave_in_use():
     save_info._co_saves = {
         PluggyCosave: SimpleNamespace(write_cosave_safe=_in_use)}
     with pytest.raises(PermissionError): # AttributeError if we use the header
-        save_info.header_out(new_masters=[b, a])
+        save_info._dump_info(None, new_masters=[b, a])
 
 _bad_sos = (struct.pack('<I2H5I', 1, 21, 4, 1, 1, 0x534F53, 1, 0) + b'ATAD' +
             struct.pack('<2I', 4, 9) + b'300004 x ') # x plugins
