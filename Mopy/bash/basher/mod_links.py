@@ -31,7 +31,6 @@ from functools import partial
 from itertools import chain
 from typing import ClassVar
 
-from .constants import settingDefaults
 from .dialogs import DeactivateBeforePatchEditor, ExportScriptsDialog, \
     ListDependentDialog, MasterErrorsDialog, retry_plugin_save
 from .files_links import File_Duplicate, File_Redate, RestoreInfo
@@ -53,6 +52,7 @@ from ..parsers import ActorFactions, ActorLevels, CsvParser, EditorIds, \
 from ..patcher.patch_files import PatchFile
 from ..paths import FName, GPathPurge
 from ..plugin_types import MergeabilityCheck, PluginFlag
+from ..settings_defaults import DEFAULT_GROUPS
 
 __all__ = [u'Mod_FullLoad', u'Mod_CreateDummyMasters', u'Mod_OrderByName',
            u'Mod_Groups', u'Mod_Ratings', u'Mod_Details', u'Mod_ShowReadme',
@@ -602,7 +602,7 @@ class Mod_Groups(_Mod_Labels):
         if not balt.askContinue(self.listEditor, msg,
                                 'bash.groups.reset.continue',
                                 _('Reset Groups')): return
-        self.SetItemsTo(list(settingDefaults['bash.mods.groups']))
+        self.SetItemsTo(list(DEFAULT_GROUPS))
 
     def SetItemsTo(self, items):
         led = self.listEditor._listEditorData
