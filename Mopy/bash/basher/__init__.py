@@ -3287,7 +3287,7 @@ class BashNotebook(DnDNotebook):
                     raise
                 deprint(f"Error constructing '{title}' panel.",
                         traceback=True)
-                settings['bash.tabs.order'][page] = False
+                # settings['bash.tabs.order'][page] = False
                 # The panel that raised is left at our top left - destroy it
                 nb = self._native_widget
                 for w in [w for w in nb.GetChildren() if nb.FindPage(w) < 0]:
