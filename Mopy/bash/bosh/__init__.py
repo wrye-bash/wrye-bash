@@ -47,9 +47,8 @@ from .. import archives, bass, bolt, bush, env, load_order, paths
 from ..bass import dirs, inisettings
 from ..bolt import AFile, AFileInfo, DataDict, FNDict, ListInfo, \
     OrderedLowerDict, RefrIn, RefrData, SubProgress, attrgetter_cache, \
-    deprint, dict_sort, forward_compat_path_to_fn, \
-    forward_compat_path_to_fn_list, struct_error, top_level_files, \
-    classproperty
+    deprint, dict_sort, forward_compat_path_to_fn_list, struct_error, \
+    top_level_files, classproperty
 from ..brec import FormIdReadContext, FormIdWriteContext, ModReader, \
     RecordHeader, RemapWriteContext, unpack_header
 from ..exception import BoltError, BSAError, CancelError, \
@@ -63,6 +62,7 @@ from ..mod_files import ModFile, ModHeaderReader
 from ..paths import FName, GPath, Path
 from ..plugin_types import MergeabilityCheck, PluginFlag, ST_ACTIVE, \
     ST_MERGED, ST_IMPORTED, ST_INACTIVE, active_keys
+from ..settings_defaults import get_default_settings
 
 # Singletons, Constants -------------------------------------------------------
 _ListInf = AFile | ListInfo | None| FName
@@ -3758,7 +3758,7 @@ def initSettings(bush_game, ask_yes=None, *, _dat='BashSettings.dat',
     def _load(dat_file=_dat):
     # bolt.PickleDict.load() handles EOFError, ValueError falling back to bak
         return bolt.Settings( # calls PickleDict.load() and copies loaded data
-            bolt.PickleDict(dirs[u'saveBase'].join(dat_file)))
+            bolt.PickleDict(dirs[u'saveBase'].join(dat_file)), def_settings)
     _dat = dirs[u'saveBase'].join(_dat)
     _bak = dirs[u'saveBase'].join(_bak)
     def _loadBakOrEmpty(delBackup=False, ignoreBackup=False):
@@ -3772,6 +3772,7 @@ def initSettings(bush_game, ask_yes=None, *, _dat='BashSettings.dat',
         if ignoreBackup: env.move_to(GPath(f'{_bak}.ignore'), _bak)
         return loaded
     #--Set bass.settings ------------------------------------------------------
+    def_settings = get_default_settings(bush_game)
     try:
         bass.settings = _load()
     except pickle.UnpicklingError as err:
@@ -3811,23 +3812,6 @@ def initSettings(bush_game, ask_yes=None, *, _dat='BashSettings.dat',
                 bass.settings = _loadBakOrEmpty(ignoreBackup=True)
             else:
                 raise
-    from ..settings_defaults import get_default_settings, DEFAULT_COLORS
-    def_settings = get_default_settings(bush_game)
-    bass.settings.loadDefaults(def_settings)
-    bass.settings['bash.mods.renames'] = forward_compat_path_to_fn(
-        bass.settings['bash.mods.renames'], fn_value=True)
-    # The colors dictionary only gets copied into settings if it is missing
-    # entirely, copy new entries if needed
-    for color_key, color_val in DEFAULT_COLORS.items():
-        bass.settings['bash.colors'].setdefault(color_key, color_val)
-    # Import/Export DLL permissions was broken and stored DLLs with a ':'
-    # appended, simply drop those here (worst case some people will have to
-    # re-confirm that they want to install a DLL)
-    for key_suffix in ('goodDlls', 'badDlls'):
-        dict_key = f'bash.installers.{key_suffix}'
-        bass.settings[dict_key] = { # the archives load as str or old Paths
-            k: [[FName(str(str(a))), b, c] for a, b, c in v] for k, v
-            in bass.settings[dict_key].items() if not k.endswith(':')}
     paths.pluginEncoding = bass.settings['bash.pluginEncoding']
 
 def init_stores(progress):
