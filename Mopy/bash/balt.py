@@ -2110,11 +2110,11 @@ class BashStatusBar(DnDStatusBar):
         if unhide_ids: # add_buttons put every link in the order
             self._sort_buttons(_settings['bash.statusbar.order'])
         for link_uid in hide_ids:
-            try:
-                self._visible_buttons[link_uid].visible = False
-                del self._visible_buttons[link_uid]
-                self.all_sb_links[link_uid].hide_set().add(link_uid)
-            except KeyError: pass # should not happen
+            # also for links without a button (allow_create returned False),
+            # so they stay hidden should they get one - see replace_button
+            self.all_sb_links[link_uid].hide_set().add(link_uid)
+            if button_link := self._visible_buttons.pop(link_uid, None):
+                button_link.visible = False
         self._set_fields_size()
         self._draw_buttons()
 

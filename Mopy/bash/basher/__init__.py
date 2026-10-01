@@ -3601,7 +3601,7 @@ class BashFrame(WindowFrame):
         msg = _('Wrye Bash no longer reads the tool paths in %(bash_ini)s, '
                 'nor the shortcuts in %(apps_dir)s. The ones below have been '
                 'imported into its settings - from now on, manage them in the '
-                'Launchers page of the settings dialog. Absolute tool paths '
+                'Status Bar page of the settings dialog. Absolute tool paths '
                 'that do not exist were skipped, and shortcuts whose target '
                 'is missing are hidden.') % {
             'bash_ini': 'bash.ini', 'apps_dir': bass.dirs['mopy'].join('Apps')}

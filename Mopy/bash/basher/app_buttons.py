@@ -75,8 +75,7 @@ class StatusBarButton(Lazy, WithDragEvents, ClickableImage):
         super().__init__()
         self.canHide = canHide
         self.mainMenu = self._init_menu(Links())
-        ##: Is this comment still true (re uniqueness)?
-        # the _tip must be set and be as unique as uid - see SettingsDialog
+        # the _tip must be set - the Status Bar page labels the buttons by it
         self._tip = button_tip or getattr(self.__class__, '_tip', uid)
         self.uid = uid
 
@@ -127,6 +126,10 @@ class StatusBarButton(Lazy, WithDragEvents, ClickableImage):
         icon_size_ = BashStatusBar.icon_size - 8 or bass.settings[
             'bash.statusbar.iconSize']
         return get_image(self.imageKey % icon_size_)
+
+    def list_image(self):
+        """Return the 16 px image of this button, as of its current state."""
+        return get_image(self.imageKey % 16)
 
     def DoPopupMenu(self):
         if self.mainMenu:
@@ -191,6 +194,9 @@ class AppButton(AppLauncher, StatusBarButton):
         iconSize = BashStatusBar.icon_size - 8 or bass.settings[ # 16, 24, 32
             'bash.statusbar.iconSize']
         return self.images[(iconSize // 8) - 2]  # 0, 1, 2
+
+    def list_image(self):
+        return self.images[0]
 
     @property
     def sb_button_tip(self):
