@@ -34,7 +34,7 @@ from wx.lib.mixins.listctrl import ListCtrlAutoWidthMixin
 
 from . import EventHandler, Font
 from .base_components import Color, WithCharEvents, WithMouseEvents, \
-    _auto_size_to_wx, scaled
+    _AComponent, _auto_size_to_wx, scaled
 from .. import bolt, env
 
 class ListCtrl(_wx.ListCtrl):
@@ -45,7 +45,18 @@ class ListCtrl(_wx.ListCtrl):
         super().__init__(parent, style=style)
         if env.on_wine(): self.SetBackgroundStyle(_wx.BG_STYLE_ERASE)
 
-class _DragListCtrl(ListCtrl, ListCtrlAutoWidthMixin):
+class _AutoWidthListCtrl(ListCtrl, ListCtrlAutoWidthMixin):
+    """A list control whose last column fills the available width."""
+    def __init__(self, parent, style=0):
+        ListCtrl.__init__(self, parent, style=style)
+        ListCtrlAutoWidthMixin.__init__(self)
+
+    def _doResize(self):
+        # The mixin guards against its endless update bug by a height in px,
+        # which a scaled scrollbar exceeds - it's the empty lists that spin
+        if self and self.GetSize().height >= scaled(32): super()._doResize()
+
+class _DragListCtrl(_AutoWidthListCtrl):
     """List control extended with the wxPython auto-width mixin class.
 
     Also extended to support drag-and-drop.  To define custom drag-and-drop
@@ -92,8 +103,7 @@ class _DragListCtrl(ListCtrl, ListCtrlAutoWidthMixin):
     def __init__(self, parent, fnDndAllow, style=0, dndFiles=False,
                  dndList=False, fnDropFiles=None, fnDropIndexes=None,
                  dndOnlyMoveContinuousGroup=True):
-        ListCtrl.__init__(self, parent, style=style)
-        ListCtrlAutoWidthMixin.__init__(self)
+        super().__init__(parent, style=style)
         if dndFiles or dndList:
             self.SetDropTarget(_DragListCtrl.DropFileOrList(self, dndFiles, dndList))
             if dndList:
@@ -103,11 +113,6 @@ class _DragListCtrl(ListCtrl, ListCtrlAutoWidthMixin):
         self.fnDropIndexes = fnDropIndexes
         self.fnDndAllow = fnDndAllow
         self._header_offset: int | None = None # see GetItemRect
-
-    def _doResize(self):
-        # The mixin guards against its endless update bug by a height in px,
-        # which a scaled scrollbar exceeds - it's the empty lists that spin
-        if self and self.GetSize().height >= scaled(32): super()._doResize()
 
     def GetItemRect(self, index, code=_wx.LIST_RECT_BOUNDS):
         """Unlike HitTest and mouse events, wxGTK counts the header in the y of
@@ -475,3 +480,59 @@ class ListItemFormat:
     def text_key(self, val: str):
         self._text_key = max(val, self._text_key,
                              key=self._parent_lc.text_key_priority.__getitem__)
+
+#------------------------------------------------------------------------------
+class ImageListBox(_AComponent):
+    """A single selection list of labels with a small image on their left -
+    a header-less report list control with a single column. The items are
+    identified by keys, so their labels need not be unique.
+
+    Events:
+      - on_item_selected(item_key: str): Posted when the user selects an
+        item.
+    on_select_none is called once no item is selected after one was
+    deselected - by the user clicking below the items, for instance."""
+    _native_widget: _AutoWidthListCtrl
+
+    def __init__(self, parent, *, image_size=16, on_select=None,
+                 on_select_none=None):
+        super().__init__(parent, style=_wx.LC_REPORT | _wx.LC_NO_HEADER |
+                                       _wx.LC_SINGLE_SEL)
+        self._image_size = image_size
+        self._native_widget.InsertColumn(0, '')
+        self._item_keys: list[str] = []
+        self._image_list = None # see set_items
+        self.on_item_selected = self._evt_handler(_wx.EVT_LIST_ITEM_SELECTED,
+            lambda event: [self._item_keys[event.GetIndex()]])
+        if on_select:
+            self.on_item_selected.subscribe(on_select)
+        if on_select_none: # selecting an item deselects the old one first,
+            def _check(native=self._native_widget): # so check once wx is done
+                if native and native.GetFirstSelected() == -1:
+                    on_select_none()
+            self._evt_handler(_wx.EVT_LIST_ITEM_DESELECTED).subscribe(
+                lambda: _wx.CallAfter(_check))
+
+    def set_items(self, items):
+        """Replace the items with the specified (key, label, image) ones -
+        image is a GuiImage of a wx.BitmapBundle. This clears the
+        selection."""
+        native = self._native_widget
+        native.DeleteAllItems()
+        img_size = scaled(self._image_size)
+        # SetImageList does not take ownership of the image list (unlike
+        # AssignImageList), so keep a reference to it
+        self._image_list = _wx.ImageList(img_size, img_size)
+        native.SetImageList(self._image_list, _wx.IMAGE_LIST_SMALL)
+        self._item_keys = []
+        for item_dex, (item_key, item_label, item_image) in enumerate(items):
+            # all the images of a wx.ImageList must have its size
+            native.InsertItem(item_dex, item_label, self._image_list.Add(
+                self._resolve(item_image).GetBitmap((img_size, img_size))))
+            self._item_keys.append(item_key)
+
+    def select_none(self):
+        """Clear the selection - posts no on_item_selected event."""
+        native = self._native_widget
+        if (sel_dex := native.GetFirstSelected()) != -1:
+            native.Select(sel_dex, on=False)

@@ -90,7 +90,7 @@ def InitStatusBar():
         game_class.Xe.full_name for game_class in PatchGame.supported_games())
     xe_images = _png_list('tools/tes4edit%s.png')
     def _tool_args(app_key, app_path_data, clazz=AppButton, **kwargs):
-        app_launcher, app_name, path_kwargs, *cli_args = app_path_data
+        app_launcher, appname, path_kwargs, *cli_args = app_path_data
         uid = kwargs.setdefault('uid', app_key)
         ##:(734:570) the paths of the tools no former install recorded - the
         # absolute ones that exist, the relative ones as written: relative to
@@ -109,7 +109,7 @@ def InitStatusBar():
         if cli_args: # for tools defined in constants.py and TES4View/Trans
             kwargs['cli_args'] = (*kwargs.get('cli_args', ()), *cli_args)
         return clazz.app_button_factory(app_launcher, path_kwargs, list_img,
-                                        app_name, **kwargs)
+                                        appname, **kwargs)
     all_links.append(TESCSButton(_png_list(f'tools/{imn}') if (
         imn := bush.game.Ck.image_name) else ERROR_ICONS))
     # Launchers of tools ------------------------------------------------------
