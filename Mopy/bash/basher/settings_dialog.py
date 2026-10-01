@@ -20,6 +20,7 @@
 #  https://github.com/wrye-bash
 #
 # =============================================================================
+import json
 import os
 import pathlib
 import webbrowser
@@ -635,32 +636,34 @@ class StatusBarPage(_AScrollablePage):
         if hidden_icons_changed:
             # Compare old and new hidden, then hide the newly hidden buttons
             # and unhide the newly visible ones
-            old_hidden = bass.settings[u'bash.statusbar.hide']
+            old_hidden = {uid for uid, li in BashStatusBar.all_sb_links.items(
+                ) if uid in li.hide_set()}
             new_hidden = self._get_chosen_hidden_icons()
             hidden_added = new_hidden - old_hidden
             hidden_removed = old_hidden - new_hidden
             if hidden_added or hidden_removed:
                 Link.Frame.statusBar.toggle_buttons_visible(
                     hide_ids=hidden_added, unhide_ids=hidden_removed)
+                save_user_launchers()
         super(StatusBarPage, self).on_apply()
 
     def _on_move_btn(self):
         """Mark our setting as changed if the hidden icons list no longer
         matches the list of icons that are currently hidden."""
         self._mark_setting_changed(u'hidden_icons',
-             self._get_chosen_hidden_icons() != bass.settings[
-                 u'bash.statusbar.hide'])
+             self._get_chosen_hidden_icons() != {uid for uid, li in
+                 BashStatusBar.all_sb_links.items() if uid in li.hide_set()})
 
     def _populate_icon_lists(self):
         """Clears and repopulates the two icon lists."""
         self._tip_to_links.clear()
-        hide = bass.settings[u'bash.statusbar.hide']
         hidden = []
         visible = []
         for link_uid, link in BashStatusBar.all_sb_links.items():
             if not link.allow_create() or not link.canHide: continue
             # Get a title for the hidden button
-            target_link_list = hidden if link_uid in hide else visible
+            target_link_list = hidden if link_uid in link.hide_set() else \
+                visible
             target_link_list.append(tip_ := link.sb_button_tip)
             self._tip_to_links[tip_] = link
         self._icon_lists.left_items = visible
@@ -1511,13 +1514,50 @@ class TrustedBinariesPage(_AFixedPage):
                     bush.game.Sp.sp_abbrev)
 
 # Launchers -------------------------------------------------------------------
-def launcher_settings() -> dict[str, dict[str, str]]:
-    """Return the launcher settings of this platform, as {uid: {key: value}}
-    - the values the user changed for the predefined launchers, any other uid
-    is a launcher the user added. The paths picked on Windows make no sense
-    on Linux and vice versa, should the two share the settings file."""
-    # mutating it is enough for bolt.Settings.save to store it
-    return bass.settings['bash.launchers'].setdefault(bolt.os_name, {})
+_user_launchers = {}
+def user_launchers() -> dict:
+    """Return the per-user launcher settings, from launchers.json beside
+    boot-settings.toml, which every game and install reads: {'predefined'|
+    'custom': {uid: {key: value}}, 'hidden': {uid}} - the values the user
+    changed for the predefined launchers, the custom launchers of every game
+    and the global launchers hidden in every game. The keys this version
+    does not know are kept."""
+    if not _user_launchers:
+        _user_launchers.update(predefined={}, custom={}, hidden=())
+        json_path = bass.dirs['user_config'].join('launchers.json')
+        try: # utf-8-sig: text editors may add a BOM
+            with open(json_path.s, encoding='utf-8-sig') as ins:
+                _user_launchers.update(json.load(ins))
+        except FileNotFoundError: pass
+        except ValueError: # moved aside, not overwritten - as BashSettings
+            cor_path = json_path + f' ({bolt.timestamp()}).corrupted'
+            deprint(f'Unable to load {json_path} (moved to '
+                    f'"{cor_path.tail}")', traceback=True)
+            json_path.moveTo(cor_path)
+        _user_launchers['hidden'] = {*_user_launchers['hidden']}
+    return _user_launchers
+
+def save_user_launchers():
+    """Write the per-user launcher settings out - on every change, so that a
+    crash does not lose them."""
+    (conf_dir := bass.dirs['user_config']).makedirs()
+    with open(tmp_json := conf_dir.join('launchers.json.tmp').s, 'w',
+              encoding='utf-8') as out:
+        json.dump(user_launchers() | {'hidden': sorted(
+            user_launchers()['hidden'])}, out, indent=1)
+    os.replace(tmp_json, conf_dir.join('launchers.json').s)
+
+def launcher_settings(uid, custom=True) -> dict[str, dict[str, str]]:
+    """Return where the settings of the launcher uid are kept, as {uid: {key:
+    value}} - per user, but for the custom launchers of this game only, which
+    BashSettings keeps per platform: the paths picked on Windows make no
+    sense on Linux and vice versa, should the two share My Games. A new
+    custom launcher is one of every game."""
+    # mutating them is enough for bolt.Settings.save or save_user_launchers
+    game_set = bass.settings['bash.launchers.custom'].setdefault(
+        bolt.os_name, {})
+    return game_set if custom and uid in game_set else user_launchers()[
+        'custom' if custom else 'predefined']
 
 class LaunchersPage(_AFixedPage):
     """Add, edit and remove the status bar launchers."""
@@ -1615,8 +1655,8 @@ class LaunchersPage(_AFixedPage):
         # search for it - the ones not created by app_button_factory (the
         # game's and the CK) can't be edited at all, nor have a record
         fields = self._launcher_fields(launcher, launcher_set := (
-            launcher_settings().get(selected_str, {}) if launcher.recreate
-            else {}))
+            launcher_settings(selected_str, launcher.is_custom).get(
+                selected_str, {}) if launcher.recreate else {}))
         self._set_textfields(selected_str, fields['path'], fields['args'],
             edit_name=launcher.is_custom,
             edit_path=launcher.is_custom or launcher.searched,
@@ -1633,19 +1673,21 @@ class LaunchersPage(_AFixedPage):
         entered = {k: txt.text_content.strip() for k, txt in (
             ('path', self._launcher_path.text_field),
             ('args', self._launcher_args_txt))}
-        launchers = launcher_settings()
         # naming a new launcher after a predefined one (the filters may hide
         # it) edits that one - its fields left empty, but the path, are kept
         homonym = BashStatusBar.all_sb_links.get(launcher_name)
         if (selected := self._selected_launcher) is None and getattr(homonym,
                 'searched', False):
             selected = launcher_name
-            entered = self._launcher_fields(homonym, launchers.get(selected,
-                {})) | {k: v for k, v in entered.items() if v or k == 'path'}
+            entered = self._launcher_fields(homonym, launcher_settings(
+                selected, False).get(selected, {})) | {k: v for k, v in
+                entered.items() if v or k == 'path'}
         if selected is None: # a new one
             launcher, shown = None, {}
+            launchers = launcher_settings(launcher_name)
         else:
             launcher = BashStatusBar.all_sb_links[selected]
+            launchers = launcher_settings(selected, launcher.is_custom)
             shown = self._launcher_fields(launcher,
                                           launchers.get(selected, {}))
         if not (launcher_name and entered['path']):
@@ -1685,14 +1727,16 @@ class LaunchersPage(_AFixedPage):
             Link.Frame.statusBar.replace_button(selected, new_launcher)
         else:
             Link.Frame.statusBar.add_buttons(new_launcher)
+        save_user_launchers()
         self._cleanup()
         self._populate_launcher_listbox()
 
     def _remove_or_reset(self):
         selected = self._selected_launcher
         if not (launcher := BashStatusBar.all_sb_links[selected]).is_custom:
-            del launcher_settings()[selected] # reset
+            del launcher_settings(selected, False)[selected] # reset
             Link.Frame.statusBar.replace_button(selected, launcher.recreate())
+            save_user_launchers()
             self._handle_launcher_selected(None, selected)
             return
         # remove
@@ -1700,8 +1744,9 @@ class LaunchersPage(_AFixedPage):
                       default_is_yes=False):
             # user canceled in confirm dialog
             return
-        del launcher_settings()[selected]
+        del launcher_settings(selected)[selected]
         Link.Frame.statusBar.remove_buttons(selected)
+        save_user_launchers()
         self._cleanup()
         self._populate_launcher_listbox()
 

@@ -1952,10 +1952,10 @@ class BashStatusBar(DnDStatusBar):
         # when bash is run for the first time those are empty - set here
         order = _settings['bash.statusbar.order']
         hide = _settings['bash.statusbar.hide']
-        # filter for non-existent ids and reorder the dict according to order
-        hidden = {lid for lid in hide if lid in self.all_sb_links}
-        hide.clear()
-        hide.update(hidden)
+        # drop the ids of the buttons gone or hidden in every game (see
+        # StatusBarButton.hide_set) and reorder the dict according to order
+        hide &= {lid for lid in hide if (li := self.all_sb_links.get(lid)) and
+                 li.hide_set() is hide}
         saved_order = {lid: li for lid in order if
                        (li := self.all_sb_links.get(lid))}
         # append new buttons and reorder all_sb_links - on the class, which the
@@ -1980,7 +1980,7 @@ class BashStatusBar(DnDStatusBar):
             self.all_sb_links[link.uid] = link
             if link.uid not in order: # _sort_buttons sorts by the order
                 order.append(link.uid)
-            if link.uid in _settings['bash.statusbar.hide']: # Hidden?
+            if link.uid in link.hide_set(): # Hidden?
                 continue
             # Add it, if allow_create allows it
             if link.native_init(self, **self._drag_handlers):
@@ -1995,10 +1995,10 @@ class BashStatusBar(DnDStatusBar):
         order = _settings['bash.statusbar.order']
         for uid in uids:
             self._visible_buttons.pop(uid, None)
-            self.all_sb_links.pop(uid).native_destroy()
+            (link := self.all_sb_links.pop(uid)).native_destroy()
             if uid in order:
                 order.remove(uid)
-            _settings['bash.statusbar.hide'].discard(uid)
+            link.hide_set().discard(uid)
         self._set_fields_size()
         self._draw_buttons()
 
@@ -2006,13 +2006,12 @@ class BashStatusBar(DnDStatusBar):
         """Replace the link with the specified uid with link, keeping its
         position and whether it is hidden."""
         order = _settings['bash.statusbar.order']
-        hide = _settings['bash.statusbar.hide']
         dex = order.index(old_uid)
-        was_hidden = old_uid in hide
+        was_hidden = old_uid in self.all_sb_links[old_uid].hide_set()
         self.remove_buttons(old_uid)
         order.insert(dex, link.uid)
         if was_hidden:
-            hide.add(link.uid)
+            link.hide_set().add(link.uid)
         self.add_buttons(link)
 
     def set_sb_text(self, status_text, field_dex, *, show_panel=False):
@@ -2099,10 +2098,8 @@ class BashStatusBar(DnDStatusBar):
 
     def toggle_buttons_visible(self, hide_ids=(), unhide_ids=()):
         """Toggle the visibility of the specified buttons."""
-        hidden_buttons = _settings['bash.statusbar.hide']
         for link_uid in unhide_ids:
-            hidden_buttons.discard(link_uid)
-            link = self.all_sb_links[link_uid]
+            (link := self.all_sb_links[link_uid]).hide_set().discard(link_uid)
             if not link.native_init(self, recreate=False,
                                     **self._drag_handlers):
                 if not link.allow_create():
@@ -2116,7 +2113,7 @@ class BashStatusBar(DnDStatusBar):
             try:
                 self._visible_buttons[link_uid].visible = False
                 del self._visible_buttons[link_uid]
-                hidden_buttons.add(link_uid)
+                self.all_sb_links[link_uid].hide_set().add(link_uid)
             except KeyError: pass # should not happen
         self._set_fields_size()
         self._draw_buttons()

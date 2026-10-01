@@ -98,6 +98,7 @@ def _parse_boot_settings(curr_os: str):
                     '~/Library/Application Support'))
             case _: return # Impossible, checked above
     boot_settings_path = user_config_dir.join(wcd_name, 'boot-settings.toml')
+    bass.dirs['user_config'] = boot_settings_path.head # launchers.json too
     from . import ini_files
     bs_file = ini_files.TomlFile(boot_settings_path, ini_encoding='utf-8')
     for bs_section_key, bs_section in bass.boot_settings_defaults.items():
@@ -420,10 +421,9 @@ def _parse_bash_ini(bash_ini_path):
                     value = value.strip()
                 bass.inisettings[ini_settings_key] = value
             elif ci_section == 'Tool Options':
-                ##:(570) provisional - we want to stop specifying tool paths
-                # in the ini but we need some UI for that.
-                # Stash all settings in here in case they match tool path keys.
-                # Those are queried in lower case
+                ##:(734:570) only read to import the tool paths into the
+                # launcher settings once, see InitStatusBar - stash them all in
+                # case they match tool path keys, queried in lower case
                 bass.inisettings[ini_dict_key_lo] = value
 
 # Main ------------------------------------------------------------------------
