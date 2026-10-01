@@ -120,7 +120,6 @@ class _AStarfieldGameInfo(PatchGame):
         return _FormID
 
     class Ck(GameInfo.Ck):
-        ck_abbrev = 'CK'
         long_name = 'Creation Kit'
         exe = 'CreationKit.exe'
         image_name = 'creationkit%s.png' # TODO(SF) update icon
