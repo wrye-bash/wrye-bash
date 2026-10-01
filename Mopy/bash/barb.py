@@ -78,6 +78,8 @@ def _init_settings_files(bak_name, mg_name, root_prefix, mods_folder_name):
            u'Converters.dat', u'Installers.dat', },
         (dirs[u'saveBase'], jo(u'My Games', mg_name)): {
             u'BashProfiles.dat', u'BashSettings.dat', u'BashLoadOrders.dat'},
+        # per user - restoring a game's backup restores every game's launchers
+        (dirs['user_config'], 'WryeBash'): {'launchers.json'},
         # backup all files in Mopy\bash\l10n, Data\Bash Patches\,
         # Data\BashTags\ and Data\INI Tweaks\
         (dirs[u'l10n'], jo(bak_name, u'Mopy', u'bash', u'l10n')): {},

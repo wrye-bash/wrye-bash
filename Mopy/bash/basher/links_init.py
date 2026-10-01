@@ -42,11 +42,12 @@ from .misc_links import *
 from .mod_links import *
 from .mods_links import *
 from .saves_links import *
-from .settings_dialog import launcher_settings
+from .settings_dialog import save_user_launchers, user_launchers
 # Rest of internal imports
 from .. import bass, bush
 from ..balt import BashStatusBar, MenuLink, SeparatorLink, UIList_Delete, \
     UIList_Hide, UIList_OpenItems, UIList_OpenStore, UIList_Rename
+from ..bolt import GPath, os_name
 from ..env import init_app_links
 from ..game.patch_game import PatchGame
 from ..gui import ERROR_ICONS, GuiImage
@@ -54,10 +55,35 @@ from ..gui import ERROR_ICONS, GuiImage
 _is_oblivion = bush.game.fsName == 'Oblivion'
 _is_skyrim = bush.game.fsName == 'Skyrim'
 _j = os.path.join
+#734:570 the tool paths and shortcuts InitStatusBar imported - see
+# BashFrame._warn_imported_launchers
+imported_launchers: list[str] = []
 
 #------------------------------------------------------------------------------
 def InitStatusBar():
     """Initialize status bar buttons."""
+    user_set = user_launchers()
+    #734:570 on the first boot of an install import the tool paths of its
+    # bash.ini and the shortcuts of its Mopy/Apps into the launcher settings
+    # - unless a nightly, which kept every launcher setting per game, did so
+    # for this game: then convert those, once per game (keep till rc1) - the
+    # records of the predefined launchers go per user, the first game's win
+    in_game = (mopy := bass.dirs['mopy']).head == bass.dirs['app']
+    def _game_relative(path_str): #734:570 an install in a game folder
+        # keeps the paths inside it relative, for the copies of the folder
+        if in_game and (p := GPath(path_str)).cs.startswith(
+                bass.dirs['app'].cs + os.sep):
+            return p.relpath(bass.dirs['app']).s
+        return path_str
+    nightly_set = bass.settings.pop('bash.launchers', {}).get(os_name)
+    if in_game and nightly_set: # the paths of a nightly's launchers too
+        nightly_set = {uid: {k: _game_relative(v) if k in (
+            'path', 'start_in', 'icon') else v for k, v in rec.items()} for
+            uid, rec in nightly_set.items()}
+    user_set['predefined'] = (nightly_set or {}) | user_set['predefined']
+    if first_boot := mopy.cs not in user_set.setdefault('imported', []):
+        user_set['imported'].append(mopy.cs)
+    import_launchers = first_boot and nightly_set is None
     __fp = GuiImage.from_path
     def _png_list(template):
         return [__fp(template % i, iconSize=i) for i in (16, 24, 32)]
@@ -76,6 +102,14 @@ def InitStatusBar():
     def _tool_args(app_key, app_path_data, clazz=AppButton, **kwargs):
         app_launcher, app_name, path_kwargs, *cli_args = app_path_data
         uid = kwargs.setdefault('uid', app_key)
+        #734:570 the paths of the tools no former install recorded - the
+        # absolute ones that exist, the relative ones as written: relative to
+        # the folder of each game, see app_button_factory
+        if import_launchers and uid not in user_set['predefined'] and (
+                ini_path := bass.inisettings.get(app_key.lower())) and (
+                not os.path.isabs(ini_path) or os.path.exists(ini_path)):
+            user_set['predefined'][uid] = {'path': _game_relative(ini_path)}
+            imported_launchers.append(f's{app_key}={ini_path}')
         if app_key in {'Steam', 'LOOT'}:
             list_img = _svg_list(_j('tools', f'{app_key.lower()}.svg'))
         elif app_key[:-4] in all_xes: # chop off 'Path'
@@ -84,8 +118,8 @@ def InitStatusBar():
             list_img = _png_list(_j('tools', f'{app_key.lower()}%s.png'))
         if cli_args: # for tools defined in constants.py and TES4View/Trans
             kwargs['cli_args'] = (*kwargs.get('cli_args', ()), *cli_args)
-        return clazz.app_button_factory(app_key, app_launcher, path_kwargs,
-                                        list_img, app_name, **kwargs)
+        return clazz.app_button_factory(app_launcher, path_kwargs, list_img,
+                                        app_name, **kwargs)
     all_links.append(TESCSButton(_png_list(f'tools/{imn}') if (
         imn := bush.game.Ck.image_name) else ERROR_ICONS))
     # Launchers of tools ------------------------------------------------------
@@ -131,30 +165,52 @@ def InitStatusBar():
     all_links.extend(_tool_args(*at, display_launcher=bass.inisettings[
         'ShowAudioToolLaunchers']) for at in audio_tools.items())
     all_links.extend(_tool_args(*mt) for mt in misc_tools.items())
-    #--Custom Apps
-    for pth, img_path, shortcut_desc in init_app_links(
-            bass.dirs['mopy'].join('Apps')):
-        if img_path is None:
-            imgs = ERROR_ICONS # use the 'x' icon
-        else:
-            imgs = [__fp(p, GuiImage.img_types['.ico'], x) for x, p in
-                    zip((16, 24, 32), img_path)]
-        #target.stail would keep the id on renaming the .lnk but this is unique
-        app_key = pth.stail.lower()
-        all_links.append(LnkButton(pth, imgs, shortcut_desc, app_key,
-                                   canHide=False))
     #--Custom Launchers - the uids of the launcher settings that are not
-    # predefined (the ones with no path are leftovers of dropped ones)
-    predefined = {li.uid for li in all_links}
+    # predefined (the ones with no path are leftovers of dropped ones) -
+    # the final couple of buttons go last, but are predefined too
+    final_couple = [DocBrowserButton('DocBrowser'),
+        PluginCheckerButton('ModChecker'),
+        SettingsButton('Settings', canHide=False),
+        HelpButton('Help', canHide=False), RestartButton('Restart')]
+    predefined = {li.uid for li in chain(all_links, final_couple)}
+    # this game's custom launchers win over the ones of every game
+    game_set = bass.settings['bash.launchers.custom'].setdefault(os_name, {})
+    #734:570 a nightly's custom launchers go where the Apps shortcuts
+    # would - but this game's variant of a launcher of every game stays here
+    for uid, nightly_rec in (nightly_set or {}).items():
+        if uid not in predefined:
+            del user_set['predefined'][uid]
+            if in_game or user_set['custom'].setdefault(uid, nightly_rec
+                    ) != nightly_rec:
+                game_set.setdefault(uid, nightly_rec)
+    if import_launchers: #734:570 the Apps shortcuts become custom ones -
+        # of this game for an install in its folder, else of every game
+        apps_set, apps_hide = (game_set, bass.settings['bash.statusbar.hide']
+            ) if in_game else (user_set['custom'], user_set['hidden'])
+        order = bass.settings['bash.statusbar.order']
+        for lnk, target, *lnk_data in init_app_links(mopy.join('Apps')):
+            if (launcher_name := lnk.sbody) in predefined:
+                launcher_name = f'{launcher_name} ({lnk.stail})'
+            if launcher_name in user_set['custom'] | game_set: continue # taken
+            apps_set[launcher_name] = {k: v for k, v in zip(('path', 'args'),
+                (target.s, *lnk_data)) if v}
+            if not target.exists(): # 315 did not show them
+                apps_hide.add(launcher_name)
+            # keep the position of the shortcut's button, its uid was the
+            # lowercase file name
+            if (lnk_uid := lnk.stail.lower()) in order:
+                order[order.index(lnk_uid)] = launcher_name
+            imported_launchers.append(lnk.s)
     all_links.extend(AppButton.app_button_factory(uid=launcher_uid) for
-        launcher_uid, launcher_set in launcher_settings().items() if
-        launcher_uid not in predefined and 'path' in launcher_set)
-    #--Final couple
-    all_links.append(DocBrowserButton('DocBrowser'))
-    all_links.append(PluginCheckerButton('ModChecker'))
-    all_links.append(SettingsButton('Settings', canHide=False))
-    all_links.append(HelpButton('Help', canHide=False))
-    all_links.append(RestartButton('Restart'))
+        launcher_uid, launcher_set in (user_set['custom'] | game_set).items()
+        if launcher_uid not in predefined and 'path' in launcher_set)
+    #734:570 the global launchers hidden in this game are hidden in every
+    # game - BashStatusBar then drops them from this game's, so once per game
+    moved = {li.uid for li in all_links if li.is_global} & bass.settings[
+        'bash.statusbar.hide']
+    user_set['hidden'] |= moved
+    if first_boot or nightly_set is not None or moved: save_user_launchers()
+    all_links.extend(final_couple)
     BashStatusBar.all_sb_links = {li.uid: li for li in all_links}
 
 #------------------------------------------------------------------------------

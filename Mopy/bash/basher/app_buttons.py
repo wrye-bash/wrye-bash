@@ -26,13 +26,14 @@ import webbrowser
 from functools import partial
 
 from .frames import DocBrowser, PluginChecker
-from .settings_dialog import SettingsDialog, launcher_settings
+from .settings_dialog import SettingsDialog, launcher_settings, \
+    save_user_launchers, user_launchers
 from .. import balt, bass, bolt, bosh, bush
 from ..balt import BoolLink, ItemLink, Link, SeparatorLink, BashStatusBar
 from ..bolt import GPath, deprint, os_name, undefinedPath
 from ..env import getJava, get_file_version, AppLauncher, get_registry_path, \
-    ExeLauncher, LnkLauncher, get_app_icon, join_launcher_args, \
-    set_cwd, split_launcher_args
+    ExeLauncher, get_app_icon, join_launcher_args, set_cwd, \
+    split_launcher_args
 from ..gui import ClickableImage, ERROR_ICONS, EventResult, get_key_down, \
     get_shift_down, Lazy, Links, WithDragEvents, get_image, showError, \
     GuiImage
@@ -42,7 +43,7 @@ from ..gui.base_components import _AComponent
 __all__ = ['ObseButton', 'AutoQuitButton', 'GameButton', 'TESCSButton',
            'AppXEdit', 'AppBOSS', 'HelpButton', 'AppLOOT', 'DocBrowserButton',
            'PluginCheckerButton', 'SettingsButton', 'RestartButton',
-           'AppButton', 'LnkButton', 'StatusBarButton']
+           'AppButton', 'StatusBarButton']
 
 #------------------------------------------------------------------------------
 # StatusBar Buttons -----------------------------------------------------------
@@ -62,6 +63,7 @@ class StatusBarButton(Lazy, WithDragEvents, ClickableImage):
     """Launch an application."""
     _tip: str
     imageKey = '' ##: this must be set - ideally provide an env dependent fallback
+    is_global = False # a launcher of every game - see hide_set
 
     def __init__(self, uid: str, canHide=True, button_tip=''):
         """Create a new StatusBarButton.
@@ -95,6 +97,13 @@ class StatusBarButton(Lazy, WithDragEvents, ClickableImage):
 
     @property
     def sb_button_tip(self): return self._tip
+
+    def hide_set(self) -> set[str]:
+        """Return the set this button's uid is kept in when hidden - the
+        global launchers hidden in every game, or the buttons hidden in this
+        one."""
+        return user_launchers()['hidden'] if self.is_global else bass.settings[
+            'bash.statusbar.hide']
 
     def _init_menu(self, bt_links):
         if self.canHide:
@@ -154,6 +163,7 @@ class _StatusBar_Hide(ItemLink):
 
     def Execute(self):
         Link.Frame.statusBar.toggle_buttons_visible([self.window.uid])
+        save_user_launchers()
 
 #------------------------------------------------------------------------------
 # App Links -------------------------------------------------------------------
@@ -223,25 +233,31 @@ class AppButton(AppLauncher, StatusBarButton):
         return self.app_path
 
     @classmethod
-    def app_button_factory(cls, app_key=None, app_launcher=None,
-                           path_kwargs=None, images=None, appname=None,
-                           **kwargs):
+    def app_button_factory(cls, app_launcher=None, path_kwargs=None,
+                           images=None, appname=None, **kwargs):
         """Create a launcher with its launcher settings applied - path_kwargs
         is where to search for app_launcher, or None for a custom launcher,
         whose path is in its settings. images None means the icons of the
         launched file, appname None the uid."""
-        recreate = partial(cls.app_button_factory, app_key, app_launcher,
-                           path_kwargs, images, appname, **kwargs)
-        launcher_set = launcher_settings().get(kwargs['uid'], {})
+        recreate = partial(cls.app_button_factory, app_launcher, path_kwargs,
+                           images, appname, **kwargs)
+        records = launcher_settings(kwargs['uid'], path_kwargs is None)
+        launcher_set = records.get(kwargs['uid'], {})
+        # the custom launchers kept per user and the predefined ones that
+        # apply to every game are global - see StatusBarButton.hide_set
+        every_game = records is user_launchers()['custom'] if (
+            path_kwargs is None) else 'display_launcher' not in kwargs
         searched = False
         if path_kwargs is None: # displayed even if missing, with the 'x' icon
             exe_path = GPath(launcher_set['path']) # the user may type anything
         elif searched := kwargs.setdefault('display_launcher', True):
-            if user_path := launcher_set.get('path'):
-                is_present = (exe_path := GPath(user_path)).exists()
+            if user_path := launcher_set.get('path'): # a relative one, as
+                # bash.ini allowed, is relative to the folder of the game
+                is_present = (exe_path := bass.dirs['app'].join(
+                    user_path)).exists()
             else:
                 exe_path, is_present = cls.find_launcher(app_launcher,
-                    app_key, **path_kwargs)
+                                                         **path_kwargs)
             # App_Button is initialized once on boot, if the path doesn't exist
             # at this time then it will be detected on next launch of Bash
             kwargs['display_launcher'] &= is_present
@@ -260,6 +276,7 @@ class AppButton(AppLauncher, StatusBarButton):
                                 **kwargs)
         app_button.searched = searched
         app_button.is_custom = path_kwargs is None
+        app_button.is_global = every_game
         app_button.recreate = recreate
         return app_button
 
@@ -293,18 +310,6 @@ class _JavaButton(AppButton):
         # Windows Popen would requote the arguments the user typed
         subprocess.Popen(join_launcher_args(cli) if os_name == 'nt' else cli,
                          executable=self._java.s, close_fds=True)
-
-class LnkButton(LnkLauncher, AppButton):
-    def __init__(self, launcher_path, images, shortcut_desc, *args, **kwargs):
-        super().__init__(launcher_path, images, launcher_path.sbody, *args,
-            **kwargs)
-        self._shortcut_desc = shortcut_desc
-
-    @property
-    def sb_button_tip(self):
-        if self._shortcut_desc is not None:
-            return self._shortcut_desc
-        return super().sb_button_tip
 
 def _launcher_icons(exe_path):
     """Return the icons of a custom launcher - the ones the OS displays for
@@ -399,10 +404,10 @@ class _AAppLOManager(_ExeButton):
     _registry_keys = () # find the path for those in the registry
 
     @classmethod
-    def find_launcher(cls, app_exe, *args, **kwargs):
+    def find_launcher(cls, app_exe, **kwargs):
         # Check game folder for a copy first
         launcher, is_present = super().find_launcher(app_exe, root_dirs='app',
-                                                     *args, **kwargs)
+                                                     **kwargs)
         if not is_present:
             # Detect globally installed program (into Program Files)
             path_in_registry = get_registry_path(*cls._registry_keys,
