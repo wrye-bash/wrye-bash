@@ -30,7 +30,7 @@ from .settings_dialog import SettingsDialog, launcher_settings, \
     save_user_launchers, user_launchers
 from .. import balt, bass, bolt, bosh, bush
 from ..balt import BoolLink, ItemLink, Link, SeparatorLink, BashStatusBar
-from ..bolt import GPath, deprint, os_name, undefinedPath
+from ..bolt import deprint, os_name, undefinedPath
 from ..env import getJava, get_file_version, AppLauncher, get_registry_path, \
     ExeLauncher, get_app_icon, join_launcher_args, set_cwd, \
     split_launcher_args
@@ -254,11 +254,11 @@ class AppButton(AppLauncher, StatusBarButton):
         every_game = records is user_launchers()['custom'] if (
             path_kwargs is None) else 'display_launcher' not in kwargs
         searched = False
+        # relative paths, as bash.ini allowed, are relative to the game folder
         if path_kwargs is None: # displayed even if missing, with the 'x' icon
-            exe_path = GPath(launcher_set['path']) # the user may type anything
+            exe_path = bass.dirs['app'].join(launcher_set['path'])
         elif searched := kwargs.setdefault('display_launcher', True):
-            if user_path := launcher_set.get('path'): # a relative one, as
-                # bash.ini allowed, is relative to the folder of the game
+            if user_path := launcher_set.get('path'):
                 is_present = (exe_path := bass.dirs['app'].join(
                     user_path)).exists()
             else:
@@ -274,8 +274,8 @@ class AppButton(AppLauncher, StatusBarButton):
             except ValueError: # the page refuses those, but let's not abort
                 deprint(f'Invalid arguments for launcher {kwargs["uid"]}: '
                         f'{launcher_set["args"]}', traceback=True)
-        if images is None:
-            images = _launcher_icons(exe_path)
+        if images is None or launcher_set.get('icon'):
+            images = _launcher_icons(exe_path, launcher_set.get('icon', ''))
         button_cls = {'.exe': _ExeButton, '.jar': _JavaButton}.get(
             exe_path.cext, cls) if cls is AppButton else cls
         app_button = button_cls(exe_path, images, appname or kwargs['uid'],
@@ -285,7 +285,7 @@ class AppButton(AppLauncher, StatusBarButton):
         app_button.is_global = every_game
         app_button.recreate = recreate
         if start_in := launcher_set.get('start_in'):
-            app_button.start_in = GPath(start_in)
+            app_button.start_in = bass.dirs['app'].join(start_in)
         return app_button
 
 class _ExeButton(ExeLauncher, AppButton):
@@ -319,15 +319,41 @@ class _JavaButton(AppButton):
         subprocess.Popen(join_launcher_args(cli) if os_name == 'nt' else cli,
                          executable=self._java.s, close_fds=True)
 
-def _launcher_icons(exe_path):
-    """Return the icons of a custom launcher - the ones the OS displays for
-    its file, else the 'x' icon."""
+def _launcher_icons(exe_path, icon):
+    """Return the icons of a custom launcher - the ones of its icon if it
+    exists, else the ones the OS displays for its file, else the 'x' icon."""
     if not exe_path.exists():
         return ERROR_ICONS
-    if icon_location := get_app_icon(exe_path): # Windows
-        return [GuiImage.from_path(icon_location, GuiImage.img_types['.ico'],
-                                   s) for s in (16, 24, 32)]
+    icon_path, icon_dex = split_icon_location(icon)
+    # relative to the game folder too - GuiImage resolves against bash/images
+    icon_path = icon_path and bass.dirs['app'].join(icon_path)
+    if not (icon_path and icon_path.is_file()):
+        icon_path, icon_dex = exe_path, 0 # no icon, or a missing one
+    elif icon_path.cext in GuiImage.img_types: # an image, not an exe or dll
+        return _read_icons(icon_path, None)
+    if icon_location := get_app_icon(icon_path, icon_dex): # Windows
+        return _read_icons(icon_location, GuiImage.img_types['.ico'])
     return ERROR_ICONS
+
+def _read_icons(icon_path, img_type):
+    """Return the icons of icon_path, or the 'x' icon if wx can't read them -
+    they would break the status bar, and the boot."""
+    try:
+        icons = [GuiImage.from_path(icon_path, img_type, s) for s in (
+            16, 24, 32)]
+        for icon in icons: # an ico, exe or dll has an image per size
+            icon._native_widget
+        return icons
+    except Exception:
+        deprint(f'Failed to read the icon {icon_path}', traceback=True)
+        return ERROR_ICONS
+
+def split_icon_location(icon: str) -> tuple[str, int]:
+    """Split the icon of a custom launcher - a path, or 'path,index' for the
+    icons of an exe or dll, as in Windows shortcuts."""
+    icon_path, sep, icon_dex = icon.rpartition(',')
+    return (icon_path, int(icon_dex)) if sep and icon_dex.removeprefix(
+        '-').isdecimal() else (icon, 0)
 
 #------------------------------------------------------------------------------
 class _Mods_xEditExpert(BoolLink):
