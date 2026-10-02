@@ -12012,12 +12012,13 @@ iScreenShotIndex=0</code></td>
     <a href="#settings-appearance-status-bar">Status Bar page</a> of the
     Settings menu: click <q>New</q>, enter a name and the path of the file to
     launch - an exe, a jar, or any other file or folder, which is opened with
-    its default application - and its command line arguments and the folder to
-    start it in, if any, then click <q>Save</q>. A custom launcher gets the
-    icon of its exe, or of its file type if Windows registers one - off
-    Windows, or if neither has one, the <q>x</q> icon, which it also gets if
-    its file is missing. The launchers that come with Wrye Bash can be changed
-    there too, and reset to their defaults.
+    its default application - and its command line arguments, the folder to
+    start it in and its icon, if any, then click <q>Save</q>. Without an icon a
+    custom launcher gets the one of its file, if it holds icons like an exe,
+    else the one Windows shows for its file type - off Windows, or if neither
+    has one, the <q>x</q> icon, which it also gets if its file is missing, icon
+    or not. The launchers that
+    come with Wrye Bash can be changed there too, and reset to their defaults.
 <p>The launchers you add, and the changes to the ones that come with Wrye
     Bash, apply to every game. Hiding a launcher of every game, like Blender,
     hides it in every game - the launchers and buttons of a game, like xEdit
@@ -12446,6 +12447,13 @@ iScreenShotIndex=0</code></td>
             <td>Start in</td>
             <td>The folder to start the application in - the folder of the
                 launched file if empty.</td>
+        </tr>
+        <tr>
+            <td>Icon path</td>
+            <td>The icon of the launcher - an image, or a file holding icons,
+                like an exe, dll or icl, optionally followed by a comma and the
+                index of the icon, as in Windows shortcuts. Off Windows only
+                images work. Empty means the usual icon of the launcher.</td>
         </tr>
         <tr>
             <td>Hide on the status bar</td>

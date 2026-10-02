@@ -183,7 +183,7 @@ def InitStatusBar():
                 launcher_name = f'{launcher_name} ({lnk.stail})'
             if launcher_name in user_set['custom'] | game_set: continue # taken
             apps_set[launcher_name] = {k: v for k, v in zip(('path', 'args',
-                'start_in'), (target.s, *lnk_data)) if v}
+                'start_in', 'icon'), (target.s, *lnk_data)) if v}
             if not target.exists(): # 315 did not show them
                 apps_hide.add(launcher_name)
             # keep the position of the shortcut's button, its uid was the
