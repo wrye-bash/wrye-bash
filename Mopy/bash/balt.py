@@ -2102,9 +2102,7 @@ class BashStatusBar(DnDStatusBar):
             (link := self.all_sb_links[link_uid]).hide_set().discard(link_uid)
             if not link.native_init(self, recreate=False,
                                     **self._drag_handlers):
-                if not link.allow_create():
-                    deprint(f'requested to create non existent button {link}')
-                    continue
+                if not link.allow_create(): continue # not found
                 link.visible = True  # button was already created and hidden
             self._visible_buttons[link_uid] = link
         if unhide_ids: # add_buttons put every link in the order
