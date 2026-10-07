@@ -73,7 +73,19 @@ def InitStatusBar():
     user_set['predefined'] = (nightly_set or {}) | user_set['predefined']
     if first_boot := mopy.cs not in user_set.setdefault('imported', []):
         user_set['imported'].append(mopy.cs)
-    import_launchers = first_boot and nightly_set is None
+    if import_launchers := first_boot and nightly_set is None: ##:(734:570)
+        # and hide the launchers bash.ini hid, in every game
+        hide = user_set['hidden']
+        shown = {g: bass.inisettings.get(f'show{g.lower()}toollaunchers',
+            'true').lower() in ('1', 'yes', 'true', 'on') for g in (
+            'Modeling', 'Texture', 'Audio')}
+        for group, tools in (('Modeling', modeling_tools_buttons),
+                ('Texture', texture_tool_buttons), ('Audio', audio_tools)):
+            if not shown[group]:
+                hide.update(tools)
+                imported_launchers.append(f'bShow{group}ToolLaunchers=False')
+        if not (shown['Modeling'] or shown['Texture']):
+            hide.add(nifskope[0])
     __fp = GuiImage.from_path
     def _png_list(template):
         return [__fp(template % i, iconSize=i) for i in (16, 24, 32)]
@@ -144,17 +156,9 @@ def InitStatusBar():
     all_links.extend(_tool_args(*tool, display_launcher=bool(dipl), clazz=cls)
         for tool, cls, dipl in zip(loot_bosh.items(), (AppLOOT, AppBOSS), (
             bush.game.loot_game_name, bush.game.boss_game_name)))
-    show_model = bass.inisettings['ShowModelingToolLaunchers']
-    all_links.extend(_tool_args(*mt, display_launcher=show_model) for mt in
-                     modeling_tools_buttons.items())
-    show_texture = bass.inisettings['ShowTextureToolLaunchers']
-    all_links.append(_tool_args(*nifskope, # Nifskope
-                                display_launcher=show_model or show_texture))
-    all_links.extend(_tool_args(*tt, display_launcher=show_texture) for tt in
-                     texture_tool_buttons.items())
-    all_links.extend(_tool_args(*at, display_launcher=bass.inisettings[
-        'ShowAudioToolLaunchers']) for at in audio_tools.items())
-    all_links.extend(_tool_args(*mt) for mt in misc_tools.items())
+    all_links.extend(_tool_args(*tool) for tool in chain(
+        modeling_tools_buttons.items(), [nifskope],
+        texture_tool_buttons.items(), audio_tools.items(), misc_tools.items()))
     #--Custom Launchers - the uids of the launcher settings that are not
     # predefined (the ones with no path are leftovers of dropped ones) -
     # the final couple of buttons go last, but are predefined too
