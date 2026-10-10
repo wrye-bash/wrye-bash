@@ -76,7 +76,7 @@ def _init_settings_files(bak_name, mg_name, root_prefix, mods_folder_name):
            u'Table.dat', },
         (dirs[u'bainData'],
          jo(root_prefix + u' Mods', u'Bash Installers', u'Bash')): {
-           u'Converters.dat', u'Installers.dat', },
+           u'Converters.dat', u'Installers.dat', u'RootInstallers.dat', },
         (dirs[u'saveBase'], jo(u'My Games', mg_name)): {
             u'BashProfiles.dat', u'BashSettings.dat', u'BashLoadOrders.dat'},
         # per user - restoring a game's backup restores every game's launchers
