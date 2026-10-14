@@ -26,18 +26,17 @@ import time
 from datetime import timedelta
 
 from .dialogs import DeleteBPPartsEditor, retry_plugin_save
-from .. import balt, bass, bolt, bush, env, wrye_text
+from .. import balt, bass, bolt, bush, wrye_text
 from ..balt import Resources
 from ..bolt import RefrIn, SubProgress
 from ..paths import GPath_no_norm
-from ..exception import BoltError, BPConfigError, CancelError, SkipError
+from ..exception import BoltError, BPConfigError, CancelError
 from ..gui import BusyCursor, CancelButton, CheckListBox, DeselectAllButton, \
     DialogWindow, EventResult, FileOpen, HLayout, HorizontalLine, Label, \
     LayoutOptions, OkButton, OpenButton, RevertButton, RevertToSavedButton, \
     SaveAsButton, SelectAllButton, Stretch, VLayout, showError, \
     showWarning, FileSave
 from ..patcher.patch_files import PatchFile
-from ..wbtemp import TempDir
 
 # Final list of gui patcher classes, populated in InitPatchers based on game
 gpatcher_types = [] #--All gui patchers classes for this game
@@ -237,33 +236,28 @@ class PatchDialog(DialogWindow):
             data_docs_dir = minfos.store_dir.join('Docs')
             readme = data_docs_dir.join(patch_name.fn_body + '.txt')
             docsDir = bass.dirs[u'mopy'].join(u'Docs')
-            with TempDir(temp_prefix='Docs', bolt_path=True) as tmp_readme_dir:
-                temp_readme = tmp_readme_dir.join(patch_name.fn_body + '.txt')
-                #--Write log/readme to temp dir first
-                with temp_readme.open_bom('w') as file:
+            def _write_readme(readme_path):
+                #--Write log/readme
+                with readme_path.open_bom('w') as file:
                     file.write(logValue)
                 #--Convert log/readme to wtxt
-                wrye_text.genHtml(temp_readme, None, docsDir)
-                #--Try moving temp log/readme to Docs dir
+                wrye_text.genHtml(readme_path, None, docsDir)
+            try:
+                # Write the log/readme straight to the Docs dir if we can -
+                # moving it there via shellMove can leave it without any
+                # permissions when running through MO2 (see #759). Delete the
+                # old ones first, they may be broken in that way
+                data_docs_dir.makedirs()
+                readme.remove()
+                (readme.root + '.html').remove()
+                _write_readme(readme)
+            except PermissionError: # can't write to Data\Docs - try My Games
+                readme = bass.dirs['saveBase'].join(readme.stail)
                 try:
-                    env.shellMove({tmp_readme_dir: data_docs_dir},
-                        parent=self)
-                except (CancelError, SkipError):
-                    # User didn't allow UAC, move to My Games directory instead
-                    temp_readme_html = temp_readme.root + '.html'
-                    readme_moves = {
-                        temp_readme: bass.dirs['saveBase'].join(
-                            temp_readme.stail),
-                        temp_readme_html: bass.dirs['saveBase'].join(
-                            temp_readme_html.stail)
-                    }
-                    env.shellMove(readme_moves, parent=self)
-                    readme = bass.dirs['saveBase'].join(readme.stail)
+                    _write_readme(readme)
+                except OSError: # showing the log below fails and says so
+                    bolt.deprint(f'Failed to write {readme}', traceback=True)
             readme_html = readme.root + '.html' # Path __add__!
-            shown_log = readme_html if balt.web_viewer_available() else readme
-            balt.playSound(self.parent, bass.inisettings['SoundSuccess'])
-            balt.show_log(self.parent, shown_log, patch_name, wrye_log=True,
-                          asDialog=True)
             # We have to parse the new infos first, since the masters may
             # differ. Most people probably don't keep BAIN packages of BPs,
             # but *I* do, so...
@@ -281,6 +275,20 @@ class PatchDialog(DialogWindow):
             # We have to parse the new infos first since the masters may differ
             # note this won't activate the new masters, the caller has to do it
             self._bp_rdata |= minfos.refresh(rinf, force_update=True)
+            #--Show the log last - the BP is built and saved, so failing to
+            # read the log (see #759) must not skip the refresh above or
+            # make the build look like it failed
+            shown_log = readme_html if balt.web_viewer_available() else readme
+            balt.playSound(self.parent, bass.inisettings['SoundSuccess'])
+            try:
+                balt.show_log(self.parent, shown_log, patch_name,
+                              wrye_log=True, asDialog=True)
+            except OSError as e:
+                bolt.deprint(f'Failed to show the log of {patch_name}:',
+                             traceback=True)
+                msg = _('%(patch_name)s was built successfully, but its log '
+                        'could not be shown.') % {'patch_name': patch_name}
+                showError(self, f'{msg}\n\n{e}', _('Bashed Patch Error'))
         except CancelError:
             pass
         except BPConfigError as e: # User configured BP incorrectly
