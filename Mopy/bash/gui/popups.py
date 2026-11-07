@@ -562,7 +562,7 @@ def _vista_dialog(parent, message, title, checkBoxTxt=None, vista_buttons=None,
             dialog.set_check_box(checkBoxTxt[0],checkBoxTxt[1])
     button, radio, checkbox = dialog.show(commandLinks)
     for id_, btn_text in vista_buttons:
-        # + is used in ask_uac_restart, the default button is in capitals
+        # + adds the elevation shield, the default button is in capitals
         if btn_text.removeprefix('+').lower() == str(button).lower():
             return id_ in GOOD_EXITS, checkbox if checkBoxTxt else None
     return False, checkbox
