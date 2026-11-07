@@ -3004,46 +3004,34 @@ class InstallersPanel(BashTab):
                     bosh.omods.failedOmods.add(fn_omod)
                     omodMoves.add(omod_path)
             # Cleanup
-            dialog_title = _(u'OMOD Extraction - Cleanup Error')
-            # Delete extracted omods
-            def _del(files): env.shellDelete(files, parent=self)
-            try:
-                _del(omodRemoves)
-            except (CancelError, SkipError):
-                while askYes(self, _(
-                        'Wrye Bash needs Administrator Privileges to delete '
-                        'OMODs that have already been extracted.') +
-                        '\n\n' + _('Try again?'), dialog_title):
+            def _retry(op, paths, msg):
+                """Run op on paths until it goes through or the user gives up
+                - return the paths left then."""
+                while True:
                     try:
-                        omodRemoves = [x for x in omodRemoves if x.exists()]
-                        _del(omodRemoves)
-                    except (CancelError, SkipError):
-                        continue
-                    break
-                else:
-                    # User decided not to give permission.  Add omod to
-                    # 'failedOmods' so we know not to try to extract them again
-                    for omod_path in omodRemoves:
-                        if omod_path.exists():
-                            bosh.omods.failedOmods.add(FName(omod_path.stail))
+                        op(paths)
+                        return []
+                    except (CancelError, OSError): # NonExistentDriveError too
+                        if not (paths := [p for p in paths if p.exists()]):
+                            return paths # nothing left to retry
+                        if not askYes(self, f'{msg}\n\n' + _('Try again?'),
+                                      _('OMOD Extraction - Cleanup Error')):
+                            return paths
+            # Delete extracted omods - the ones left are marked failed, so
+            # that we don't try to extract them again
+            bosh.omods.failedOmods.update(FName(p.stail) for p in _retry(
+                partial(env.shellDelete, parent=self), omodRemoves,
+                _('Wrye Bash could not delete the OMODs that have already '
+                  'been extracted.')))
             # Move bad omods
+            failed_dir = dirInstallersJoin('Bash', 'Failed OMODs')
             def _move_omods(failed: Iterable[Path]):
-                env.shellMove({omod: dirInstallersJoin(
-                    'Bash', 'Failed OMODs', omod.tail) for omod in failed},
-                    parent=self)
-            try:
-                env.shellMakeDirs([dirInstallersJoin('Bash', 'Failed OMODs')])
-                _move_omods(omodMoves)
-            except (CancelError, SkipError):
-                while askYes(self, _(
-                        'Wrye Bash needs Administrator Privileges to move '
-                        'failed OMODs out of the Bash Installers directory.') +
-                        '\n\n' + _('Try again?'), dialog_title):
-                    try:
-                        omodMoves = [x for x in omodMoves if x.exists()]
-                        _move_omods(omodMoves)
-                    except (CancelError, SkipError):
-                        continue
+                env.make_dirs([failed_dir])
+                env.shellMove({omod: failed_dir.join(omod.tail)
+                               for omod in failed}, parent=self)
+            if omodMoves:
+                _retry(_move_omods, omodMoves, _('Wrye Bash could not move '
+                    'the failed OMODs out of the Bash Installers folder.'))
         if omod_projects:
             deprint(f'Extending projects: {omod_projects}')
         return RefrIn.from_added(
