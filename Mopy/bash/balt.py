@@ -1497,7 +1497,10 @@ class ItemLink(Link):
     # noinspection PyUnusedLocal
     def __Execute(self, __event):
         """Eat up wx event - code outside balt should not use it."""
-        self.Execute()
+        try:
+            self.Execute()
+        except CancelError: # the user cancelled - not an error
+            pass
         return EventResult.FINISH
 
     def Execute(self):
