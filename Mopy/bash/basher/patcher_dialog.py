@@ -25,7 +25,7 @@ import re
 import time
 from datetime import timedelta
 
-from .dialogs import DeleteBPPartsEditor
+from .dialogs import DeleteBPPartsEditor, retry_plugin_save
 from .. import balt, bass, bolt, bush, env, wrye_text
 from ..balt import Resources
 from ..bolt import RefrIn, SubProgress
@@ -34,7 +34,7 @@ from ..exception import BoltError, BPConfigError, CancelError, SkipError
 from ..gui import BusyCursor, CancelButton, CheckListBox, DeselectAllButton, \
     DialogWindow, EventResult, FileOpen, HLayout, HorizontalLine, Label, \
     LayoutOptions, OkButton, OpenButton, RevertButton, RevertToSavedButton, \
-    SaveAsButton, SelectAllButton, Stretch, VLayout, showError, askYes, \
+    SaveAsButton, SelectAllButton, Stretch, VLayout, showError, \
     showWarning, FileSave
 from ..patcher.patch_files import PatchFile
 from ..wbtemp import TempDir
@@ -219,7 +219,8 @@ class PatchDialog(DialogWindow):
             progress.setCancel(False, f"{patch_name}\n{_('Saving…')}")
             progress(0.9)
             for bp_file in bp_files_to_save:
-                self._save_pbash(bp_file, patch_name)
+                retry_plugin_save(self, bp_file.safeSave,
+                    bp_file.fileInfo.fn_key, _('Bashed Patch - Save Error'))
             #--Done
             progress.Destroy()
             progress = None
@@ -298,34 +299,6 @@ class PatchDialog(DialogWindow):
         balt.playSound(self.parent, bass.inisettings['SoundError'])
         bolt.deprint('Exception during Bashed Patch building:', traceback=True)
         showError(self, e_msg, _('Bashed Patch Error'))
-
-    def _save_pbash(self, patchFile, patch_name):
-        while True:
-            try:
-                # FIXME will keep displaying a bogus UAC prompt if file is
-                # locked - aborting bogus UAC dialog raises SkipError() in
-                # shellMove, not sure if ever a Windows or Cancel are raised
-                patchFile.safeSave()
-                return
-            except (CancelError, SkipError, PermissionError):
-                ##: Ugly warts below (see also FIXME above)
-                m = [_('Wrye Bash encountered an error when saving '
-                       '%(patch_name)s.'),
-                     '', '',
-                     _('Either Wrye Bash needs Administrator Privileges to '
-                       'save the file, or the file is in use by another '
-                       'process such as %(xedit_name)s.'),
-                     '',
-                     _('Please close any program that is accessing '
-                       '%(patch_name)s, and provide Administrator Privileges '
-                       'if prompted to do so.'),
-                     '', '',
-                     _('Try again?')]
-                msg = '\n'.join(m) % {'patch_name': patch_name,
-                                      'xedit_name': bush.game.Xe.full_name}
-                if askYes(self, msg, _('Bashed Patch - Save Error')):
-                    continue
-                raise # will raise the SkipError which is correctly processed
 
     def __config(self):
         config = {u'ImportedMods': set()}

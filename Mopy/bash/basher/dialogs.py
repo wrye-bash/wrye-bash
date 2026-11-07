@@ -36,11 +36,33 @@ from ..gui import BOTTOM, CENTER, RIGHT, AMultiListEditor, CancelButton, \
     MLEList, MaybeModalDialogWindow, OkButton, Picture, RadioButton, \
     SearchBar, SelectAllButton, Spacer, Stretch, TextAlignment, TextField, \
     Tree, TreeNode, VBoxedLayout, VLayout, WrappingLabel, bell, get_image, \
-    showError, showOk, ImageList
+    showError, showOk, ImageList, askYes
 from ..parsers import CsvParser
 from ..paths import FName, GPath
 from ..update_checker import LatestVersion
 from ..wbtemp import TempDir, cleanup_temp_file, new_temp_file
+
+def retry_plugin_save(parent, save, plugin_name, title=''):
+    """Return what save, which saves plugin_name, returns - asking to try
+    again while it raises a PermissionError: the plugin is open in another
+    program, such as xEdit, or the Data folder is not writable. Raise a
+    CancelError if the user gives up."""
+    while True:
+        try:
+            return save()
+        except PermissionError as e:
+            msg = _('Wrye Bash could not save %(plugin_name)s. Either it is '
+                    'in use by another program, such as %(xedit_name)s, or '
+                    'Wrye Bash is not allowed to write to the %(data_folder)s '
+                    'folder.') % {
+                'plugin_name': plugin_name,
+                'xedit_name': bush.game.Xe.full_name,
+                'data_folder': bush.game.mods_dir_name}
+            retry = _('Close any program that is using %(plugin_name)s and '
+                      'try again?') % {'plugin_name': plugin_name}
+            if not askYes(parent, f'{msg}\n\n{e}\n\n{retry}',
+                          title or _('Save Error')):
+                raise exception.CancelError() from e
 
 class ImportFaceDialog(DialogWindow):
     """Dialog for importing faces."""
