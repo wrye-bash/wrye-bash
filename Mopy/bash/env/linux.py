@@ -39,7 +39,6 @@ from .common import _AppLauncher, _find_legendary_games, _LegacyWinAppInfo, \
 from ..paths import GPath as _GPath, GPath_no_norm as _GPath_no_norm, \
     Path as _Path
 from ..bolt import deprint as _deprint
-from ..exception import EnvError
 
 # Reflinks --------------------------------------------------------------------
 try: # https://en.wikipedia.org/wiki/Data_deduplication#reflink
@@ -90,9 +89,8 @@ if not _STRINGS:
     _deprint('strings not found, EXE version reading will not work. Try '
              'installing binutils')
 
-# TaskDialog is Windows-specific, so stub all this out (and raise if TaskDialog
-# is used, see below)
-TASK_DIALOG_AVAILABLE = False
+# TaskDialog is Windows-specific, so stub all this out
+TaskDialog = None
 
 BTN_OK = BTN_CANCEL = BTN_YES = BTN_NO = None
 GOOD_EXITS = (BTN_OK, BTN_YES)
@@ -392,11 +390,6 @@ def get_case_sensitivity_advice():
               "those utilities are outdated and have known issues."))
 
 # API - Classes ===============================================================
-class TaskDialog(object):
-    def __init__(self, title, heading, content, tsk_buttons=(),
-                 main_icon=None, parenthwnd=None, footer=None):
-        raise EnvError(u'TaskDialog')
-
 def split_launcher_args(launcher_args: str) -> list[str]:
     return shlex.split(launcher_args) # raises a ValueError on unclosed quotes
 
