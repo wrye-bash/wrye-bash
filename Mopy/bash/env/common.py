@@ -38,6 +38,7 @@ import json
 import os
 import shutil
 import subprocess
+import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
@@ -49,7 +50,6 @@ from .. import bass # for _AppLauncher.find_launcher
 from ..bolt import deprint
 from ..exception import StateError
 from ..paths import GPath as _GPath, Path as _Path, decoder, undefinedPath
-from ..wbtemp import TempDir
 
 os_name = os.name ##:(600) usages belong to env
 startupinfo = subprocess.STARTUPINFO( # hide the windows of commands we run
@@ -504,12 +504,23 @@ def file_operation(operation: FileOperationType,
                           move=(operation is FileOperationType.MOVE))
 
 def is_case_sensitive(test_path):
-    """Check if the specified path is case-sensitive."""
-    with TempDir(base_dir=test_path) as temp_ci_test:
-        ci_test_path = PPath(temp_ci_test)
-        (ci_test_path / '.wb_case_test').touch()
-        (ci_test_path / '.Wb_CaSe_TeSt').touch()
+    """Check if the specified path is case-sensitive. This creates a folder
+    in test_path, so it raises if we can't write there."""
+    # Not a TempDir: on Windows, before Python 3.13.13/3.14.4 mkdtemp retries
+    # a PermissionError os.TMP_MAX (INT_MAX) times - hangs (CPython gh-66305).
+    # Keep the names short, as the probe paths must fit in MAX_PATH: these
+    # leave Data as many characters as TempDir did
+    ci_test_path = PPath(test_path, f'.wbci{uuid.uuid4().hex[:5]}')
+    ci_test_path.mkdir()
+    try:
+        (ci_test_path / 'ci').touch()
+        (ci_test_path / 'CI').touch()
         return len(list(ci_test_path.iterdir())) == 2
+    finally:
+        try:
+            shutil.rmtree(ci_test_path)
+        except OSError:
+            deprint(f'Failed to remove {ci_test_path}', traceback=True)
 
 # App launchers ---------------------------------------------------------------
 def set_cwd(func):
