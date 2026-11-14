@@ -257,6 +257,7 @@ class ModFile(object):
             #  permissions dialog is displayed (should display file in use)
             env.shellMove({tmp_plugin: self.fileInfo.abs_path})
         self.fileInfo.extras.clear()
+        self.fileInfo.set_table_prop('crc_mtime', None) # recalculate the crc
 
     def save(self,outPath=None):
         """Save data to file.

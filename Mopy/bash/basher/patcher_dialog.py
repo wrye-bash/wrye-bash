@@ -272,7 +272,7 @@ class PatchDialog(DialogWindow):
             # differ. Most people probably don't keep BAIN packages of BPs,
             # but *I* do, so...
             it = (bp_file.fileInfo.fn_key for bp_file in bp_files_to_save)
-            att_vals = {'doc': readme_html, 'crc': None, 'mergeInfo': None,
+            att_vals = {'doc': readme_html, 'mergeInfo': None,
                         'bp_split_parent': None}
             attrs = {next(it): att_vals}
             # Store a raw string here to avoid the FName.__reduce__ stuff - new
