@@ -918,13 +918,13 @@ class Installer_CopyConflicts(_SingleInstallable):
                     if srcFull.exists():
                         progress(curFile, f'{self._selected_item}\n' + _(
                             'Copying files…') + '\n' + src)
-                        srcFull.copyTo(destFull)
+                        env.copy_to(srcFull, destFull)
                         curFile += 1
             else:
                 unpack_dir = inst.unpackToTemp(curConflicts,
                     SubProgress(progress, curFile, curFile + len(curConflicts),
                                 len(curConflicts)))
-                unpack_dir.moveTo(ijoin(fn_conflicts_dir, g_path))
+                env.move_to(unpack_dir, ijoin(fn_conflicts_dir, g_path))
                 cleanup_temp_dir(unpack_dir) # Mark as cleaned up internally
                 curFile += len(curConflicts)
             return curFile

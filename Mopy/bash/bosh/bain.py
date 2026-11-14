@@ -48,7 +48,7 @@ from ..bolt import AFile, AFileInfo, CIstr, DefaultFNDict, ListInfo, \
 from ..exception import ArgumentError, BSAError, CancelError, \
     InstallerArchiveError, SkipError, StateError
 from ..ini_files import OBSEIniFile
-from ..paths import FName, GPath_no_norm, Path, clearReadOnly, copy_or_reflink2
+from ..paths import FName, GPath_no_norm, Path, clearReadOnly
 from ..wbtemp import TempFile, cleanup_temp_dir, new_temp_dir
 
 os_sep = os.path.sep ##: track
@@ -1365,7 +1365,7 @@ class _InstallerPackage(Installer, AFileInfo):
                 full_dest.remove()
                 del_numb += 1
             else:
-                full_src.copyTo(full_dest)
+                env.copy_to(full_src, full_dest)
                 upt_numb += 1
         if upt_numb or del_numb:
             # Remove empty directories from project directory
@@ -1686,7 +1686,7 @@ class InstallerArchive(_InstallerPackage):
             srcFull = tempDirJoin(file_)
             destFull = destDirJoin(file_)
             try:
-                srcFull.moveTo(destFull) # will try and clean read only flag
+                env.move_to(srcFull, destFull)
                 count += 1
             except StateError: # Path does not exist
                 pass
@@ -1787,7 +1787,7 @@ class InstallerProject(_InstallerPackage):
     def fs_copy(self, dest_path, **kwargs):
         # does not preserve mtimes so next do_update will return True?
         shutil.copytree(self.abs_path.s, dest_path.s, ##: are .s needed?
-                        copy_function=copy_or_reflink2)
+                        copy_function=env.copy_or_reflink2)
 
     def _file_changed(self, stat_tuple):
         """Check if the total size and/or max mod time changed, then check
@@ -2299,7 +2299,7 @@ class InstallersData(DataStore):
                 SubProgress(progress, i, i + 0.5))
             srcBcfFile = unpack_dir.join(installer.hasBCF)
             bcfFile = bass.dirs['converters'].join(f'temp-{srcBcfFile.stail}')
-            srcBcfFile.moveTo(bcfFile)
+            env.move_to(srcBcfFile, bcfFile)
             cleanup_temp_dir(unpack_dir)
             #--Create the converter, apply it
             converter = InstallerConverter.from_path(bcfFile)
@@ -2636,7 +2636,7 @@ class InstallersData(DataStore):
                       f'[{installer.fn_key}]{iniAbsDataPath.cext}'
             baseName = bass.dirs[u'ini_tweaks'].join(co_path)
             tweakPath = self.__tweakPath(baseName)
-            iniAbsDataPath.copyTo(tweakPath)
+            env.copy_to(iniAbsDataPath, tweakPath)
             tweaksCreated.add((tweakPath, iniAbsDataPath))
 
     @staticmethod
@@ -2937,7 +2937,7 @@ class InstallersData(DataStore):
             else:
                 full_path = bass.dirs['mods'].join(ci_rel_path)
             try:
-                full_path.moveTo(destDir.join(ci_rel_path)) # will drop .ghost
+                env.move_to(full_path, destDir.join(ci_rel_path)) # unghosts
                 if store_inf:
                     store_del[store].add(store_inf)
                 self.data_sizeCrcDate.pop(ci_rel_path, None)
@@ -2973,7 +2973,7 @@ class InstallersData(DataStore):
         for i, ci_rel_path in enumerate(ci_files):
             subprogress(i, ci_rel_path)
             try:
-                srcJoin(ci_rel_path).copyTo(dstJoin(ci_rel_path))
+                env.copy_to(srcJoin(ci_rel_path), dstJoin(ci_rel_path))
             except FileNotFoundError: # modInfos MUST BE UPDATED
                 if minf := modinfos.get(str(ci_rel_path)): # try the ghost
                     minf.fs_copy(dstJoin(ci_rel_path))

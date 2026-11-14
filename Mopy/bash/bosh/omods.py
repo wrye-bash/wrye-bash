@@ -197,10 +197,10 @@ class OmodFile(object):
                 with ocdDir.join(u'readme.rtf').open(u'wb') as output:
                     output.write(_readNetString(ins))
         progress(0.49, prog_pref + u'\nscreenshot')
-        try: extractDir.join(u'image').moveTo(ocdDir.join(u'screenshot'))
+        try: env.move_to(extractDir.join(u'image'), ocdDir.join(u'screenshot'))
         except StateError: pass # image file does not exist
         progress(0.5, prog_pref + u'\nconfig')
-        extractDir.join(u'config').moveTo(ocdDir.join(u'config'))
+        env.move_to(extractDir.join(u'config'), ocdDir.join(u'config'))
         # Extract the files
         if self.compType == 0:
             extract = self.extractFiles7z

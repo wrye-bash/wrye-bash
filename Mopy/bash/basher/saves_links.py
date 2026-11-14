@@ -31,7 +31,7 @@ from itertools import chain
 from typing import ClassVar
 
 from .dialogs import ImportFaceDialog
-from .. import balt, bass, bolt, bosh, bush, initialization, load_order
+from .. import balt, bass, bolt, bosh, bush, env, initialization, load_order
 from ..balt import AppendableLink, CheckLink, ChoiceLink, EnabledLink, \
     ItemLink, Link, OneItemLink, SeparatorLink
 from ..bolt import RefrIn, SubProgress, RefrData
@@ -104,7 +104,7 @@ class Saves_ProfilesData(balt.ListEditorData):
         if not self._validate_prof_name(newName): return
         #--Rename
         oldDir, newDir = map(self.baseSaves.join, (oldName, newName))
-        oldDir.moveTo(newDir)
+        env.move_to(oldDir, newDir)
         oldSaves, newSaves = map(_win_join, (oldName, newName))
         if bosh.saveInfos.localSave == oldSaves:
             # this will clear and refresh SaveInfos - we could be smarter as

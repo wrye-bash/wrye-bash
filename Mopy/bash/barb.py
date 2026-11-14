@@ -41,7 +41,7 @@ import pickle
 import tempfile
 from os.path import join as jo
 
-from . import archives, bolt, initialization
+from . import archives, bolt, env, initialization
 from . import bass  # for settings (duh!)
 from .bass import AppVersion, dirs
 from .bolt import deprint, top_level_files
@@ -162,7 +162,7 @@ class BackupSettings(object):
         # copy all files to ~tmp backup dir
         for tpath, fpath in self.files.items():
             deprint(f'{tpath} <-- {fpath}')
-            fpath.copyTo(temp_dir.join(tpath))
+            env.copy_to(fpath, temp_dir.join(tpath))
         # dump the version info and file listing
         with temp_dir.join(u'backup.dat').open(u'wb') as out:
             # Bash version the settings were saved with, if this is newer
@@ -268,7 +268,7 @@ class RestoreSettings(object):
         old_bash_ini = dirs[u'mopy'].join(u'bash.ini')
         self._timestamped_old = f'{old_bash_ini.sroot}({bolt.timestamp()}).ini'
         try:
-            old_bash_ini.moveTo(self._timestamped_old)
+            env.move_to(old_bash_ini, self._timestamped_old)
             deprint(f'Existing bash.ini moved to {self._timestamped_old}')
         except StateError: # does not exist
             self._timestamped_old = None
@@ -276,7 +276,7 @@ class RestoreSettings(object):
         def _restore_file(dest_dir_, back_path_, *end_path):
             dest = dest_dir_.join(*end_path)
             deprint(f'{back_path_.join(*end_path)} --> {dest}')
-            full_back_path.join(*end_path).copyTo(dest)
+            env.copy_to(full_back_path.join(*end_path), dest)
         restore_paths = list(_init_settings_files(
             bak_name, mg_name, root_prefix, mods_folder_name))
         for destdir, back_path in restore_paths:
@@ -370,7 +370,7 @@ class RestoreSettings(object):
             return # we did not move bash.ini
         if self._timestamped_old is not None:
             bolt.deprint(u'Restoring bash.ini')
-            GPath(self._timestamped_old).copyTo(u'bash.ini')
+            env.copy_to(GPath(self._timestamped_old), u'bash.ini')
         elif self._bash_ini_path:
             # remove bash.ini as it is the one from the backup
             GPath(u'bash.ini').remove()

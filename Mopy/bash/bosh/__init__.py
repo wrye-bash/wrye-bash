@@ -693,7 +693,7 @@ class ModInfo(_WithMastersInfo):
         # Determine source and target, then perform the move
         src, targ = (normal, ghost) if ghostify else (ghost, normal)
         try:
-            src.moveTo(targ)
+            env.move_to(src, targ)
         except:
             deprint(f'Failed to {"" if ghostify else "un"}ghost file '
                     f'{normal if ghostify else ghost}', traceback=True)
@@ -1519,7 +1519,7 @@ def _check_renamed(paths_per_file):
             continue
         deprint(f'Renaming {inf} to {new_name} failed', traceback=True)
         del paths_per_file[inf]
-        # When using moveTo I would get "WindowsError:[Error 32]The process
+        # When using move_to I would get "WindowsError:[Error 32]The process
         # cannot access ..." -  the code below was reverting the changes.
         # With shellMove I mostly get CancelError so below not needed -
         # except if a save is locked and user presses Skip - so cosaves are
@@ -1527,7 +1527,7 @@ def _check_renamed(paths_per_file):
         for old, new in rename_paths:
             if (nex := new.exists()) and not (oex := old.exists()):
                 # some cosave move failed, restore files
-                new.moveTo(old, check_exist=False)  # just checked
+                env.move_to(new, old, check_exist=False)  # just checked
             elif nex and oex:
                 # move copies then deletes, so the delete part failed
                 new.remove()
@@ -2271,7 +2271,7 @@ class ModInfos(_AFileInfos):
         masterpath = dirs['mods'].join(bush.game.master_file)
         if (master_missing := not masterpath.is_file()) and (
                 ghost := masterpath.ghost).is_file():
-            ghost.moveTo(masterpath)
+            env.move_to(ghost, masterpath)
             deprint(f'Unghosted master file - was: {ghost}')
         elif master_missing:
             raise FileError(bush.game.master_file,
@@ -3551,10 +3551,10 @@ def initSettings(ask_yes, readOnly=False, _dat='BashSettings.dat',
         if delBackup: _bak.remove()
         # bolt machinery will automatically load the backup - bypass it if
         # user did, by temporarily renaming the .bak file
-        if ignoreBackup: _bak.moveTo(f'{_bak}.ignore')
+        if ignoreBackup: env.move_to(_bak, f'{_bak}.ignore')
         # load the .bak file, or an empty settings dict saved to disc at exit
         loaded = _load()
-        if ignoreBackup: GPath(f'{_bak}.ignore').moveTo(_bak)
+        if ignoreBackup: env.move_to(GPath(f'{_bak}.ignore'), _bak)
         return loaded
     #--Set bass.settings ------------------------------------------------------
     try:

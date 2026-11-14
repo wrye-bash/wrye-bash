@@ -23,7 +23,7 @@
 # =============================================================================
 """Houses Path, our file path class, along with FName and the encoding and
 file system helpers they need. A very top level module - at module level it
-imports only exception from Wrye Bash, so that even bass can import it."""
+imports nothing from Wrye Bash, so that even bass can import it."""
 from __future__ import annotations
 
 import io
@@ -38,8 +38,6 @@ import webbrowser
 from typing import Iterator, overload
 from zlib import crc32
 
-from . import exception
-
 try:
     import chardet
 except ImportError:
@@ -51,50 +49,6 @@ os_name = os.name ##:(600) usages belong to env
 if os_name =='nt':
     startupinfo = subprocess.STARTUPINFO()
     startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-
-# Reflinks --------------------------------------------------------------------
-try:
-    from reflink import reflink, ReflinkImpossibleError
-except ImportError:
-    # Optional, no reflink copies will be possible if missing
-    reflink = ReflinkImpossibleError = None
-
-if reflink is not None:
-    def _copy_or_reflink(a: str | os.PathLike, b: str | os.PathLike):
-        """Behaves like shutil.copyfile, but uses a reflink if possible. See
-        https://en.wikipedia.org/wiki/Data_deduplication#reflink for more
-        information."""
-        a, b = os.fspath(a), os.fspath(b)  # reflink needs strings
-        try:
-            reflink(a, b)
-        except (OSError, ReflinkImpossibleError, NotImplementedError):
-            shutil.copyfile(a, b)
-
-    def copy_or_reflink2(a: str | os.PathLike, b: str | os.PathLike):
-        """Behaves like shutil.copy2, but uses a reflink if possible. See
-        https://en.wikipedia.org/wiki/Data_deduplication#reflink for more
-        information."""
-        a, b = os.fspath(a), os.fspath(b)  # reflink needs strings
-        try:
-            # Don't alter b itself in case we need to fall back to copy2
-            if os.path.isdir(final_b := b):
-                final_b = os.path.join(final_b, os.path.basename(a))
-            reflink(a, final_b)
-            shutil.copystat(a, final_b)
-        except (OSError, ReflinkImpossibleError, NotImplementedError):
-            shutil.copy2(a, b)
-else:
-    def _copy_or_reflink(a: str | os.PathLike, b: str | os.PathLike):
-        """Behaves like shutil.copyfile, but uses a reflink if possible. See
-        https://en.wikipedia.org/wiki/Data_deduplication#reflink for more
-        information."""
-        shutil.copyfile(a, b)
-
-    def copy_or_reflink2(a: str | os.PathLike, b: str | os.PathLike):
-        """Behaves like shutil.copy2, but uses a reflink if possible. See
-        https://en.wikipedia.org/wiki/Data_deduplication#reflink for more
-        information."""
-        shutil.copy2(a, b)
 
 # Unicode ---------------------------------------------------------------------
 #--decode unicode strings
@@ -787,41 +741,6 @@ class Path(os.PathLike):
                 os.startfile(self._s)
             else: ##: TTT linux - WIP move this switch to env launch_file
                 subprocess.call(['xdg-open', f'{self._s}'])
-    def copyTo(self, dest_path, set_time=None):
-        """Copy self to dest_path make dirs if necessary and preserve ftime."""
-        dest_path = GPath(dest_path)
-        if self.is_dir():
-            ##: Does not preserve mtimes - is that a problem?
-            shutil.copytree(self._s, dest_path._s,
-                copy_function=copy_or_reflink2)
-            return
-        try:
-            _copy_or_reflink(self._s, dest_path._s)
-            dest_path.mtime = set_time or self.mtime
-        except FileNotFoundError:
-            if not (dest_par := dest_path.shead) or os.path.exists(dest_par):
-                raise
-            os.makedirs(dest_par)
-            self.copyTo(dest_path, set_time)
-    def moveTo(self, destName, *, check_exist=True):
-        if check_exist and not self.exists():
-            raise exception.StateError(f'{self._s} cannot be moved because it '
-                                       f'does not exist.')
-        destPath = GPath(destName)
-        if destPath._cs == self._cs: return
-        if destPath.exists(): ##: needed for dirs? (files will just replace)
-            destPath.remove()
-        try:
-            shutil.move(self._s,destPath._s)
-        except FileNotFoundError:
-            if not (dest_par := destPath.shead) or os.path.exists(dest_par):
-                raise
-            os.makedirs(dest_par)
-            shutil.move(self._s,destPath._s)
-        except OSError:
-            self.clearRO()
-            shutil.move(self._s,destPath._s)
-
     #--Hash/Compare, based on the _cs attribute so case insensitive. NB: Paths
     # directly compare to str|Path|None and will blow for anything else
     def __hash__(self):

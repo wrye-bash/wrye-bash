@@ -28,7 +28,7 @@ from collections import defaultdict
 from . import TabInfo
 from .constants import colorInfo, settingDefaults
 from .dialogs import UpdateNotification
-from .. import balt, barb, bass, bolt, bosh, bush, exception, paths
+from .. import balt, barb, bass, bolt, bosh, bush, env, exception, paths
 from ..balt import BashStatusBar, Link, Resources, colors
 from ..bolt import deprint, dict_sort, readme_url, reverse_dict
 from ..env import is_uac, join_launcher_args, shellDelete, shellMove, \
@@ -1411,7 +1411,7 @@ def user_launchers() -> dict:
             cor_path = json_path + f' ({bolt.timestamp()}).corrupted'
             deprint(f'Unable to load {json_path} (moved to '
                     f'"{cor_path.tail}")', traceback=True)
-            json_path.moveTo(cor_path)
+            env.move_to(json_path, cor_path)
         _user_launchers['hidden'] = {*_user_launchers['hidden']}
     return _user_launchers
 

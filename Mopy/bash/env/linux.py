@@ -25,11 +25,13 @@
 import functools
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 from collections import deque
 from shutil import which
 
+from . import common as _common
 from .common import _AppLauncher, _find_legendary_games, _LegacyWinAppInfo, \
     _parse_steam_manifests, set_cwd, _parse_version_string
 # some hiding as pycharm is confused in __init__.py by the import *
@@ -37,6 +39,39 @@ from ..paths import GPath as _GPath, GPath_no_norm as _GPath_no_norm, \
     Path as _Path
 from ..bolt import deprint as _deprint
 from ..exception import EnvError
+
+# Reflinks --------------------------------------------------------------------
+try: # https://en.wikipedia.org/wiki/Data_deduplication#reflink
+    import reflink as _reflink
+
+    def _reflinked(a: str, b: str):
+        """Reflink a to b if b is new: pyreflink clones into an existing b in
+        place - a longer b keeps its tail - and deletes b if cloning fails."""
+        if os.path.exists(b): return False
+        try:
+            _reflink.reflink(a, b)
+            return True
+        except (OSError, _reflink.ReflinkImpossibleError, NotImplementedError):
+            return False
+
+    def _copy_or_reflink(a: str | os.PathLike, b: str | os.PathLike):
+        """Behaves like shutil.copyfile, but uses a reflink if possible."""
+        a, b = os.fspath(a), os.fspath(b)  # reflink needs strings
+        if not _reflinked(a, b): shutil.copyfile(a, b)
+
+    def copy_or_reflink2(a: str | os.PathLike, b: str | os.PathLike):
+        """Behaves like shutil.copy2, but uses a reflink if possible."""
+        a, b = os.fspath(a), os.fspath(b)  # reflink needs strings
+        # Don't alter b itself in case we need to fall back to copy2
+        if os.path.isdir(final_b := b):
+            final_b = os.path.join(final_b, os.path.basename(a))
+        if _reflinked(a, final_b): shutil.copystat(a, final_b)
+        else: shutil.copy2(a, b)
+
+    # set them in common too, whose copy_to and file operations use them
+    _common._copy_or_reflink = _copy_or_reflink
+    _common.copy_or_reflink2 = copy_or_reflink2
+except ImportError: pass # optional - common keeps its plain copies
 
 # API - Constants =============================================================
 FO_MOVE = 1
