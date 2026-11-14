@@ -157,7 +157,7 @@ class LoFile(AFile):
         # Move the new plugins.txt here for use
         move = self._resolve_case_ambiguity(new_dir.join(pl_path.stail))
         try: # copy will not change mtime - do_update must detect the change
-            move.copyTo(pl_path, set_time=time.time())
+            env.copy_to(move, pl_path, set_time=time.time())
             return True
         except FileNotFoundError:
             return False

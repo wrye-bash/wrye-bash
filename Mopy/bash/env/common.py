@@ -26,9 +26,10 @@ with an underscore so they don't get exposed to the rest of the codebase."""
 
 from __future__ import annotations
 
-__all__ = ['FileOperationType', 'clear_read_only', 'file_operation',
-           'get_egs_game_paths', 'get_game_version_fallback',
-           'get_legacy_ws_game_paths', 'is_case_sensitive', 'set_cwd']
+__all__ = ['FileOperationType', 'clear_read_only', 'copy_or_reflink2',
+           'copy_to', 'file_operation', 'get_egs_game_paths',
+           'get_game_version_fallback', 'get_legacy_ws_game_paths',
+           'is_case_sensitive', 'move_to', 'set_cwd']
 
 import datetime
 import functools
@@ -45,8 +46,9 @@ from typing import TypeVar, Any
 
 from .. import bass # for _AppLauncher.find_launcher
 from ..bolt import deprint
+from ..exception import StateError
 from ..paths import GPath as _GPath, Path as _Path, decoder, os_name, \
-    copy_or_reflink2, undefinedPath
+    undefinedPath
 from ..wbtemp import TempDir
 
 try:
@@ -61,6 +63,10 @@ try:
     import vdf
 except ImportError:
     vdf = None # We will raise an error on boot in bash._import_deps
+
+# Copies - linux.py overrides them with reflinking ones if it can -------------
+_copy_or_reflink = shutil.copyfile
+copy_or_reflink2 = shutil.copy2
 
 # Internals ===================================================================
 _StrPath = TypeVar('_StrPath', str, os.PathLike[str], covariant=True)
@@ -240,6 +246,39 @@ def _get_language_paths(language_dirs: list[str],
 # API - Functions =============================================================
 def clear_read_only(filepath): # copied from bolt
     os.chmod(f'{filepath}', stat.S_IWUSR | stat.S_IWOTH)
+
+def copy_to(src: _Path, dest: _Path | str, set_time=None):
+    """Copy src to dest, making its folder if needed, and give dest the
+    mtime of src, or set_time. A folder is copied with its contents, keeping
+    their mtimes - set_time is for files only."""
+    dest = _GPath(dest)
+    if src.is_dir():
+        shutil.copytree(src.s, dest.s, copy_function=copy_or_reflink2)
+        return
+    try:
+        _copy_or_reflink(src.s, dest.s)
+        dest.mtime = set_time or src.mtime
+    except FileNotFoundError:
+        if not (dest_par := dest.shead) or os.path.exists(dest_par):
+            raise
+        os.makedirs(dest_par)
+        copy_to(src, dest, set_time)
+
+def move_to(src: _Path, dest: _Path | str, *, check_exist=True):
+    """Move src to dest, replacing it and making its folder if needed."""
+    if check_exist and not src.exists():
+        raise StateError(f'{src} cannot be moved because it does not exist.')
+    dest = _GPath(dest)
+    if dest.cs == src.cs: return
+    if dest.exists(): ##: needed for dirs? (files will just replace)
+        dest.remove()
+    try:
+        shutil.move(src.s, dest.s)
+    except FileNotFoundError:
+        if not (dest_par := dest.shead) or os.path.exists(dest_par):
+            raise
+        os.makedirs(dest_par)
+        shutil.move(src.s, dest.s)
 
 def get_game_version_fallback(test_path, ws_info):
     """A fallback method of determining the game version for Windows Store

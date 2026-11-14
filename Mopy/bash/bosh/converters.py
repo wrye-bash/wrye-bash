@@ -35,7 +35,7 @@ from ..archives import defaultExt, readExts
 from ..bolt import DataDict, PickleDict, SubProgress, \
     forward_compat_path_to_fn_list, top_level_files
 from ..paths import Path, clearReadOnly
-from ..env import convert_separators
+from ..env import convert_separators, copy_to, move_to
 from ..exception import ArgumentError, StateError
 from ..wbtemp import TempDir, TempFile
 
@@ -144,7 +144,7 @@ class ConvertersData(DataDict):
                     except StateError: ##: we might get other errors here?
                         cor_dir = self.corrupt_bcfs_dir
                         try:
-                            bcfPath.moveTo(cor_dir.join(bcfPath.tail))
+                            move_to(bcfPath, cor_dir.join(bcfPath.tail))
                             if not full_refresh: del bcf_scd[bcfPath]
                             bolt.deprint(f'{bcfPath} is corrupt, moved to '
                                          f'{cor_dir}', traceback=True)
@@ -160,7 +160,7 @@ class ConvertersData(DataDict):
         #--Check if overriding an existing converter
         oldConverter = self.bcfCRC_converter.pop(converter.crc, None)
         if oldConverter:
-            oldConverter.fullPath.moveTo(
+            move_to(oldConverter.fullPath,
                     self.dup_bcfs_dir.join(oldConverter.fullPath.tail))
             self.bcfPath_sizeCrcDate.pop(oldConverter.fullPath, None)
             self.removeConverter(oldConverter)
@@ -399,10 +399,10 @@ class InstallerConverter(object):
                 progress(index, _('Copying file…') + f'\n{actual_dest_file}')
                 # Decrement so that the last usage can be a move
                 dupes[crc_value] = numDupes - 1
-                src_full.copyTo(dest_full)
+                copy_to(src_full, dest_full)
             else:
                 progress(index, _('Moving file…') + f'\n{actual_dest_file}')
-                src_full.moveTo(dest_full)
+                move_to(src_full, dest_full)
 
     def build(self, srcArchives, idata, destArchive, bcf_archive, blockSize,
               progress=None, *, __read_ext=tuple(readExts)):
@@ -502,7 +502,7 @@ class InstallerConverter(object):
                 unpack_dir = destInstaller.unpackToTemp(self.bcf_missing_files,
                     SubProgress(progress, lastStep, lastStep + 0.2))
                 lastStep += 0.2
-                unpack_dir.moveTo(os.path.join(conv_out, bcf_missing))
+                move_to(unpack_dir, os.path.join(conv_out, bcf_missing))
             self.save(conv_out)
             #--Pack the BCF
             #--BCF's need to be non-Solid since they have to have BCF.dat

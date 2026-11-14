@@ -779,7 +779,7 @@ class INIList(UIList):
             return False
         try:
             ini_infos = bosh.iniInfos
-            default_ini.copyTo(target_ini_file.abs_path)
+            env.copy_to(default_ini, target_ini_file.abs_path)
             if ini_uilist := balt.Link.Frame.all_uilists[ini_infos]:
                 ini_uilist.panel.ShowPanel()
             else:

@@ -883,9 +883,9 @@ class AFile:
         """Copy/move file to dup_path. If set_time is None, we set the mtime
         of the duplicate path to ftime. This should really be a
         _mark_not_changed internal API (what about ctime?)."""
-        op = self.abs_path.moveTo if do_move else partial(
-            self.abs_path.copyTo, set_time=set_time or self.ftime)
-        op(dupl_path)
+        from .env import copy_to, move_to # env imports bolt
+        if do_move: move_to(self.abs_path, dupl_path)
+        else: copy_to(self.abs_path, dupl_path, set_time or self.ftime)
 
     def __repr__(self):
         return f'{self.__class__.__name__}<{self.abs_path.stail}>'
@@ -1057,24 +1057,21 @@ class AFileInfo(AFile, ListInfo):
         return [(self.abs_path, (rename_dir or self.info_dir).join(new_name))]
 
     def fs_copy(self, dupl_path, *, set_time=None, do_move=False):
-        ##:(241) note all the subtleties below - moveTo/copyTo must land in env
+        from .env import copy_to, move_to # env imports bolt
         dest_dir, dest_fn = dupl_path.headTail
         src_dst = iter(self.get_rename_paths(FName(dest_fn.s), dest_dir,
                                              False))
         src, dst = next(src_dst) # base info path always exists
-        sys_op = src.moveTo if do_move else partial(src.copyTo,
-            set_time=set_time or self.ftime)
-        sys_op(dst)
+        if do_move: move_to(src, dst)
+        else: copy_to(src, dst, set_time or self.ftime)
         # rest is for cosaves - for mods, as we pass a destDir, we only get one
         # path back from get_rename_paths
         for src, dst in src_dst:
-            if dst.exists(): ##: moveTo repeats this check - needed for copyTo?
-                ##: for makeBackup and Save_Move, the latter needs some thought
-                dst.remove() # remove existing file in case self has no cosave
+            ##: for makeBackup and Save_Move, the latter needs some thought
+            dst.remove() # stale if self has none - copy_to would write into it
             if not src.exists(): continue
-            sys_op = partial(src.moveTo, check_exist=False) if do_move else \
-                src.copyTo
-            sys_op(dst)
+            if do_move: move_to(src, dst, check_exist=False)
+            else: copy_to(src, dst)
 
     def set_path_keys(self, new_fn: FName, *, infodir=None):
         super().set_path_keys(new_fn)
@@ -1216,6 +1213,7 @@ class PickleDict(object):
           1: Data read from file
           2: Data read from backup file
         """
+        from .env import copy_to, move_to # env imports bolt
         self.vdata.clear()
         self.pickled_data.clear()
         cor = cor_name =  None
@@ -1224,7 +1222,7 @@ class PickleDict(object):
             self.pickled_data.update(pickle.load(ins, encoding='bytes'))
         for path in (self._pkl_path, self._backup):
             if cor is not None:
-                cor.moveTo(cor_name)
+                move_to(cor, cor_name)
                 cor = None
             try:
                 resave = False
@@ -1252,7 +1250,7 @@ class PickleDict(object):
                 if resave:
                     # Make a permanent backup copy of the VDATA2 version before
                     # saving over it
-                    path.copyTo(path.root + '-vdata2.dat.bak') # Path.__add__!
+                    copy_to(path, path.root + '-vdata2.dat.bak') # Path.__add__
                     self.save()
                 return 1 + (path == self._backup)
             except (OSError, EOFError, ValueError,
@@ -1260,7 +1258,7 @@ class PickleDict(object):
                 pass
         else:
             if cor is not None:
-                cor.moveTo(cor_name)
+                move_to(cor, cor_name)
         #--No files and/or files are corrupt
         return 0
 
@@ -1271,13 +1269,14 @@ class PickleDict(object):
         pickled_data dictionaries, in this order. Current version string is
         VDATA3."""
         if self.readOnly: return False
+        from .env import copy_to # env imports bolt
         #--Pickle it
         with TempFile() as temp_pkl:
             with open(temp_pkl, 'wb') as out:
                 for pkl in ('VDATA3', self.vdata, self.pickled_data):
                     pickle.dump(pkl, out, -1)
             try:
-                self._pkl_path.copyTo(self._backup)
+                copy_to(self._pkl_path, self._backup)
             except FileNotFoundError:
                 pass # No settings file to back up yet, this is fine
             self._pkl_path.replace_with_temp(temp_pkl)

@@ -31,7 +31,7 @@ from ..balt import Link, Resources
 from ..bolt import FNDict
 from ..paths import FName, empty_path, decoder
 from ..bosh import mods_metadata, omods
-from ..env import canonize_ci_path
+from ..env import canonize_ci_path, move_to
 from ..exception import StateError, CancelError
 from ..gui import Button, CancelButton, CheckBox, DocumentViewer, DropDown, \
     FileOpen, FileSave, GridLayout, HLayout, Label, LayoutOptions, ListBox, \
@@ -267,11 +267,11 @@ class DocBrowser(WindowFrame):
         if not dest_path or dest_path == old_path: return
         #--OS renaming
         dest_path.remove()
-        old_path.moveTo(dest_path)
+        move_to(old_path, dest_path)
         if self._doc_is_wtxt:
             old_html, new_html = (x.root + '.html' for x in # Path.__add__!
                                   (old_path, dest_path))
-            try: old_html.moveTo(new_html)
+            try: move_to(old_html, new_html)
             except StateError: new_html.remove()
         #--Remember change
         self._set_doc_prop(dest_path)
