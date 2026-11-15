@@ -26,8 +26,8 @@ with an underscore so they don't get exposed to the rest of the codebase."""
 
 from __future__ import annotations
 
-__all__ = ['FileOperationType', 'clear_read_only', 'copy_or_reflink2',
-           'copy_to', 'file_operation', 'get_egs_game_paths',
+__all__ = ['FileOperationType', 'copy_or_reflink2', 'copy_to',
+           'file_operation', 'get_egs_game_paths',
            'get_game_version_fallback', 'get_legacy_ws_game_paths',
            'is_case_sensitive', 'move_to', 'set_cwd']
 
@@ -36,7 +36,6 @@ import functools
 import json
 import os
 import shutil
-import stat
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
@@ -244,9 +243,6 @@ def _get_language_paths(language_dirs: list[str],
         return [main_location]
 
 # API - Functions =============================================================
-def clear_read_only(filepath): # copied from bolt
-    os.chmod(f'{filepath}', stat.S_IWUSR | stat.S_IWOTH)
-
 def copy_to(src: _Path, dest: _Path | str, set_time=None):
     """Copy src to dest, making its folder if needed, and give dest the
     mtime of src, or set_time. A folder is copied with its contents, keeping
@@ -265,13 +261,14 @@ def copy_to(src: _Path, dest: _Path | str, set_time=None):
         copy_to(src, dest, set_time)
 
 def move_to(src: _Path, dest: _Path | str, *, check_exist=True):
-    """Move src to dest, replacing it and making its folder if needed."""
+    """Move src to dest, making dest's folder if needed. A dest file is
+    removed first: on Windows shutil.move can't rename src over it, so it
+    copies. A dest folder raises, as shutil.move would move src into it."""
     if check_exist and not src.exists():
         raise StateError(f'{src} cannot be moved because it does not exist.')
     dest = _GPath(dest)
     if dest.cs == src.cs: return
-    if dest.exists(): ##: needed for dirs? (files will just replace)
-        dest.remove()
+    if dest.exists(): dest.remove()
     try:
         shutil.move(src.s, dest.s)
     except FileNotFoundError:

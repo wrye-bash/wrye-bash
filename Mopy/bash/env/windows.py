@@ -31,10 +31,12 @@ import json
 import os
 import shlex
 import shutil
+import stat
 import sys
 import webbrowser
 import winreg
 from collections.abc import Iterable
+from contextlib import suppress
 from ctypes import POINTER, WINFUNCTYPE, Structure, Union, byref, c_int, \
     c_long, c_longlong, c_uint, c_ulong, c_ushort, c_void_p, c_wchar, \
     c_wchar_p, sizeof, windll, wintypes, wstring_at
@@ -1201,6 +1203,41 @@ def set_file_hidden(file_to_hide: str | os.PathLike, is_hidden=True):
     else:
         new_attr_flags = curr_attr_flags & ~FILE_ATTRIBUTE_HIDDEN
     win32api.SetFileAttributes(path_to_hide, new_attr_flags)
+
+def clear_read_only(path: str | os.PathLike) -> bool:
+    """Clear the read-only attribute of path - and of a folder's contents -
+    so that what failed on it can be retried: False if it does not exist."""
+    try:
+        os.chmod(path, stat.S_IWUSR | stat.S_IWOTH)
+    except FileNotFoundError:
+        return False
+    if os.path.isdir(path):
+        clear_read_only_tree(path)
+    return True
+
+def clear_read_only_tree(dir_path: str | os.PathLike):
+    """Recursively clear the read-only attribute of the contents of dir_path
+    - folders included, and hidden or system files, which attrib -R skips -
+    passing over what is gone or not ours: what needs it will fail."""
+    with suppress(OSError), os.scandir(dir_path) as entries:
+        for entry in entries: # has the attributes - no system call per file
+            ent_stat = entry.stat(follow_symlinks=False)
+            if ent_stat.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
+                with suppress(OSError):
+                    os.chmod(entry.path, stat.S_IWUSR | stat.S_IWOTH)
+            if entry.is_dir(follow_symlinks=False) and ent_stat.st_reparse_tag\
+                    != stat.IO_REPARSE_TAG_MOUNT_POINT: # not into junctions
+                clear_read_only_tree(entry.path)
+
+def _remove_with(path: _Path, rm_func):
+    """Override Path._remove_with: Windows won't delete what is read-only -
+    clear that, for a folder's contents too, and retry."""
+    try:
+        rm_func(path.s)
+    except PermissionError:
+        if not clear_read_only(path): raise
+        rm_func(path.s)
+_Path._remove_with = _remove_with
 
 def get_case_sensitivity_advice():
     """Retrieve information on how to make the Data folder case-insensitive."""

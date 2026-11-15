@@ -31,7 +31,6 @@ import os
 import platform
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import webbrowser
@@ -542,11 +541,22 @@ class Path(os.PathLike):
 
         This also does not remove the temporary file from the internal caches
         so as to work with TempFile."""
+        def _replace(replace_func):
+            try:
+                replace_func(temp_path, self._s)
+            except PermissionError: # self may be read-only
+                from .env import clear_read_only
+                if not clear_read_only(self): raise
+                replace_func(temp_path, self._s)
         try:
-            shutil.move(temp_path, self._s)
-        except PermissionError:
-            self.clearRO()
-            shutil.move(temp_path, self._s)
+            _replace(os.replace) # atomic
+        except OSError:
+            # os.replace can't rename temp_path over self across drives - the
+            # global temp dir is on the Data folder's drive by default, saves
+            # may be elsewhere - nor, on Windows, while self is open elsewhere.
+            # shutil.move copies then - on Windows always, as it can't rename
+            # over self either
+            _replace(shutil.move)
         # Do *not* call cleanup_temp_file here! This method needs to work with
         # TempFile, which will already call cleanup_temp_file for us
 
@@ -657,22 +667,6 @@ class Path(os.PathLike):
         return os.path.isabs(self._s)
 
     #--File system manipulation
-    @staticmethod
-    def _onerror(func,path,exc_info):
-        """shutil error handler: remove RO flag"""
-        if not os.access(path,os.W_OK):
-            os.chmod(path,stat.S_IWUSR|stat.S_IWOTH)
-            func(path)
-        else:
-            raise
-
-    def clearRO(self): ##: we need an (env) decorator for this one
-        """Clears RO flag on self"""
-        if not self.is_dir():
-            os.chmod(self._s,stat.S_IWUSR|stat.S_IWOTH)
-        else:
-            clearReadOnly(self)
-
     def open(self, *args, **kwdargs): # use regular open() where possible
         try:
             return open(self._s, *args, **kwdargs)
@@ -697,30 +691,25 @@ class Path(os.PathLike):
     def makedirs(self):
         os.makedirs(self._s, exist_ok=True)
 
+    def _remove_with(self, rm_func): # env.windows clears read-only and retries
+        rm_func(self._s) # POSIX checks the folder's permissions, not self's
     def remove(self):
         try:
-            os.remove(self._s)
+            self._remove_with(os.remove)
         except FileNotFoundError:
             pass # does not exist
-        except OSError:
-            self.clearRO()
-            os.remove(self._s)
     def removedirs(self, raise_error=True):
         try:
-            os.removedirs(self._s)
+            self._remove_with(os.removedirs)
         except FileNotFoundError:
             pass # does not exist
         except OSError:
-            try:
-                self.clearRO()
-                os.removedirs(self._s)
-            except OSError:
-                if raise_error: raise
+            if raise_error: raise
 
     def rmtree(self,safety='PART OF DIRECTORY NAME'):
         """Removes directory tree. As a safety factor, a part of the directory name must be supplied."""
         if self.is_dir() and safety and safety.lower() in self._cs:
-            shutil.rmtree(self._s,onerror=Path._onerror)
+            self._remove_with(shutil.rmtree)
 
     #--start, move, copy
     def start(self, exe_cli=None):
@@ -815,20 +804,6 @@ Path.__module__ = 'bash.bolt' #734: backwards compat, Path used to be in bolt
 
 undefinedPath = GPath(r'C:\not\a\valid\path.exe')
 empty_path = GPath_no_norm('') # evaluates to False in boolean expressions
-
-def clearReadOnly(dirPath):
-    """Recursively (/S) clear ReadOnly flag if set - include folders (/D)."""
-    if os_name == 'nt':
-        cmd = fr'attrib -R "{dirPath}\*" /S /D'
-        subprocess.call(cmd, startupinfo=startupinfo)
-        return
-    # elif platform.system() == 'Darwin':
-    #     cmd = f'chflags -R nouchg {dirPath}'
-    else: # https://stackoverflow.com/a/36285142/281545 - last & needed on mac
-        cmds = (
-            fr'find "{dirPath}" -not -executable -exec chmod a=rw {{}} \; &',
-            fr'find "{dirPath}" -executable -exec chmod a=rwx {{}} \; &')
-    for cmd in cmds: os.system(cmd) # returns 0 with the final &, 256 otherwise
 
 def popen_common(popen_cmd, **kwargs):
     """Wrapper around subprocess.Popen with commonly needed parameters."""

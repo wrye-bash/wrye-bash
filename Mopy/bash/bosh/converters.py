@@ -34,7 +34,7 @@ from .. import archives, bolt
 from ..archives import defaultExt, readExts
 from ..bolt import DataDict, PickleDict, SubProgress, \
     forward_compat_path_to_fn_list, top_level_files
-from ..paths import Path, clearReadOnly
+from ..paths import Path
 from ..env import convert_separators, copy_to, move_to
 from ..exception import ArgumentError, StateError
 from ..wbtemp import TempDir, TempFile
@@ -542,13 +542,8 @@ class InstallerConverter(object):
             if progress:
                 progress(0, f"{apath}\n{_('Extracting files…')}")
                 progress.setFull(1 + len(fileNames))
-            try:
-                subArchives = archives.extract7z(apath, tmp_sub, progress,
-                    read_exts=__read_ext, filelist_to_extract=tl)
-            finally:
-                ##: Why are we doing this at all? We have a ton of extract7z
-                # calls, but only two do clearReadOnly afterwards
-                clearReadOnly(tmp_sub)  ##: do this once
+            subArchives = archives.extract7z(apath, tmp_sub, progress,
+                read_exts=__read_ext, filelist_to_extract=tl)
         #--Recursively unpack subArchives
         for sub_archive in subArchives:
             # it will also unpack the embedded BCF if any...
