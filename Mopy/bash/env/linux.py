@@ -26,6 +26,7 @@ import functools
 import os
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 from collections import deque
@@ -356,6 +357,38 @@ def set_file_hidden(file_to_hide: str | os.PathLike, is_hidden=True):
         if fth_tail.startswith('.'):
             os.rename(file_to_hide, os.path.join(fth_head,
                 fth_tail.lstrip('.')))
+
+def clear_read_only(path: str | os.PathLike) -> bool:
+    """Add the owner write permission a file lacks - read-only, as Wine sets
+    it - so that writing into it can be retried: False for anything else,
+    as deleting and renaming are up to the folder's permissions here."""
+    try:
+        st_mode = os.stat(path).st_mode
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISREG(st_mode) or st_mode & stat.S_IWUSR:
+        return False
+    os.chmod(path, stat.S_IMODE(st_mode) | stat.S_IWUSR)
+    return True
+
+def clear_read_only_tree(dir_path: str | os.PathLike):
+    """Give the contents of dir_path the owner permissions they lack - read
+    and write, plus execute for folders - e.g. the read-only folders an
+    archive came with, whose files we could not delete otherwise, or files
+    we could not read."""
+    # top-down, so folders are fixed before os.walk lists their contents
+    for root, dirs, files in os.walk(dir_path):
+        for entry in (*dirs, *files):
+            entry = os.path.join(root, entry)
+            try:
+                if stat.S_ISLNK(st_mode := os.lstat(entry).st_mode):
+                    continue # don't chmod what symlinks point to
+                need = stat.S_IRWXU if stat.S_ISDIR(st_mode) else (
+                    stat.S_IRUSR | stat.S_IWUSR)
+                if st_mode & need != need:
+                    os.chmod(entry, stat.S_IMODE(st_mode) | need)
+            except OSError: # not ours or gone - what needs it will fail
+                pass
 
 def get_case_sensitivity_advice():
     return (_("On Linux, if your filesystem supports casefolding, you can "

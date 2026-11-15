@@ -48,7 +48,7 @@ from ..bolt import AFile, AFileInfo, CIstr, DefaultFNDict, ListInfo, \
 from ..exception import ArgumentError, BSAError, CancelError, \
     InstallerArchiveError, SkipError, StateError
 from ..ini_files import OBSEIniFile
-from ..paths import FName, GPath_no_norm, Path, clearReadOnly
+from ..paths import FName, GPath_no_norm, Path
 from ..wbtemp import TempFile, cleanup_temp_dir, new_temp_dir
 
 os_sep = os.path.sep ##: track
@@ -1645,13 +1645,8 @@ class InstallerArchive(_InstallerPackage):
             with open(tl, 'w', encoding='utf8') as out:
                 out.write('\n'.join(fileNames))
             unpack_dir = new_temp_dir(bolt_path=True)
-            try:
-                extract7z(self.abs_path, unpack_dir, progress,
-                    recursive=recurse, filelist_to_extract=tl)
-            finally:
-                ##: Why are we doing this at all? We have a ton of extract7z
-                # calls, but only two do clearReadOnly afterwards
-                clearReadOnly(unpack_dir)
+            extract7z(self.abs_path, unpack_dir, progress,
+                recursive=recurse, filelist_to_extract=tl)
         return unpack_dir
 
     def _install_source_args(self, dest_src, progress):

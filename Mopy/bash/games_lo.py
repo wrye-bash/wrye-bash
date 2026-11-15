@@ -127,8 +127,8 @@ class LoFile(AFile):
                 bolt.deprint(f'Failed to back up {apath}', traceback=True)
         try:
             self.__write_plugins(*args)
-        except OSError:
-            env.clear_read_only(apath)
+        except PermissionError: # a read-only file - not a missing one
+            if not env.clear_read_only(apath): raise
             self.__write_plugins(*args)
         if mark_unchanged:
             self.do_update()
