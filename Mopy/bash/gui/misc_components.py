@@ -40,7 +40,6 @@ from wx.grid import Grid
 from .base_components import Color, WithCharEvents, WithMouseEvents, \
     _AComponent, _AEvtHandler
 from .buttons import ImageButton
-from .events import EventResult
 from .functions import copy_text_to_clipboard, read_from_clipboard
 from .images import GuiImage
 from .menus import Links
@@ -61,7 +60,7 @@ class Picture(_AComponent):
         self.background = self._get_brush(
             background or self._native_widget.GetBackgroundColour())
         #--Events
-        self._on_paint = self._evt_handler(_wx.EVT_PAINT)
+        self._on_paint = self._evt_handler(_wx.EVT_PAINT, skip=False)
         self._on_paint.subscribe(self._handle_paint)
         self._on_size = self._evt_handler(_wx.EVT_SIZE)
         self._on_size.subscribe(self._handle_resize)
@@ -124,8 +123,7 @@ class Picture(_AComponent):
         self._native_widget.Update()
 
     def _handle_paint(self):
-        dc = _wx.BufferedPaintDC(self._native_widget, self.buffer)
-        return EventResult.FINISH
+        _wx.BufferedPaintDC(self._native_widget, self.buffer) # paints it
 
 class PictureWithCursor(Picture, WithMouseEvents):
     bind_lclick_double = bind_middle_up = True
@@ -520,8 +518,10 @@ class GlobalMenu(_AEvtHandler):
             menu_processor)
         self._on_menu_closed = frame._evt_handler(_wx.EVT_MENU_CLOSE,
             menu_processor)
+        # never skipped - wx would show the help in the first field too
         self._on_menu_highlight = frame._evt_handler(
-            _wx.EVT_MENU_HIGHLIGHT_ALL, lambda event: [event.GetId()])
+            _wx.EVT_MENU_HIGHLIGHT_ALL, lambda event: [event.GetId()],
+            skip=False)
         self._on_menu_opened.subscribe(self._handle_menu_opened)
         self._on_menu_closed.subscribe(self._handle_menu_closed)
         self._on_menu_highlight.subscribe(self._handle_menu_highlight)
@@ -600,7 +600,6 @@ class GlobalMenu(_AEvtHandler):
         if Links.Popup:
             item = Links.Popup.FindItemById(item_id)
             self._frame.set_status_info(item.GetHelp() if item else '')
-        return EventResult.FINISH # wx would show it in the first field too
 
 class Dragger(_AComponent):
     """Class that supports a drag and drop operation on one of its elements."""
