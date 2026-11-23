@@ -387,10 +387,7 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
                             break
                     else:
                         # All checks passed, save it
-                        if (color_key not in self.changes and (
-                            color := Color(*color_tup)) == colors[color_key]):
-                            continue # skip, identical to our current state
-                        self.changes[color_key] = color
+                        self.changes[color_key] = Color(*color_tup)
         except Exception as e:
             msg = _('An error occurred reading from '
                     '%(color_import_file)s:') % {
