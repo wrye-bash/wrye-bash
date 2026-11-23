@@ -2930,8 +2930,13 @@ class InstallersPanel(BashTab):
                   focus_list=False, **kwargs):
         """Panel is shown. Update self.data."""
         self._first_run_set_enabled() # must run _before_ if below
-        if (not settings[u'bash.installers.enabled'] or self.refreshing
-                or self._user_cancelled):
+        if not settings['bash.installers.enabled']:
+            self._user_cancelled = False
+            # nothing to refresh, but the status bar and menus are ours now
+            Link.Frame.set_status_info(self.sb_count_str(), 2, show_panel=True)
+            self.uiList.setup_global_menu()
+            return
+        if self.refreshing or self._user_cancelled:
             self._user_cancelled = False
             return
         try:
@@ -3331,20 +3336,27 @@ class BashNotebook(DnDNotebook):
         if bass.settings['bash.tabs.order'][tab_key]:
             # It was enabled, disable it.
             pageTitle = {widg.GetPageText(i): i for i in range(page_count)}
-            iMods = pageTitle[TabInfo.MODS.tab_title]  # should always exist!
-            iInstallers = pageTitle.get(TabInfo.INSTALLERS.tab_title)
             iDelete = pageTitle[btab.tab_title]
-            if iDelete == widg.GetSelection():
-                # We're deleting the current page...
-                if ((iDelete == 0 and iInstallers == 1) or (
-                        iDelete - 1 == iInstallers)):
-                    # The auto-page change will change to the 'Installers' tab.
-                    # Change to the 'Mods' tab instead.
-                    widg.SetSelection(iMods)
             btab.tab_panel.ClosePanel()  ##: note the panel remains in memory
             page = widg.GetPage(iDelete)
-            widg.RemovePage(iDelete)
+            was_selected = iDelete == widg.GetSelection()
+            # Removing the selected page selects another one - wxGTK posts the
+            # page change while the removed page is still in wx's list, so
+            # currentPage would be the removed one (unless it was the last),
+            # wxMSW posts it once the page is gone, wxOSX does not post it
+            with self.on_nb_page_change.pause_subscription(self.OnShowPage):
+                widg.RemovePage(iDelete)
+                # wxMSW and wxGTK select the next page (the previous one if
+                # the removed was the last), wxOSX the previous one (the next
+                # one if it was the first) - if it's the 'Installers' tab,
+                # change to the 'Mods' tab instead, not to refresh Installers
+                if was_selected and (self.currentPage is
+                                     TabInfo.INSTALLERS.tab_panel):
+                    widg.SetSelection(widg.FindPage(
+                        self._resolve(TabInfo.MODS.tab_panel)))
             page.Show(False)
+            if was_selected: # show the page wx selected instead
+                self.currentPage.ShowPanel()
         else:
             # It was disabled, enable it
             insertAt = 0
@@ -3353,6 +3365,9 @@ class BashNotebook(DnDNotebook):
                 insertAt += k_enabled
             if not (pan := btab.tab_panel):
                 btab.tab_panel = pan = btab.panel_class(self)
+            # we hid it above - wxGTK leaves out the tab of a hidden page and
+            # won't select it, wxMSW and wxOSX hide the pages they insert
+            pan.visible = True
             if insertAt > page_count:
                 self.add_page(pan, btab.tab_title)
             else:
