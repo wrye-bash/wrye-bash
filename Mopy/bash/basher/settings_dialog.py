@@ -1474,23 +1474,29 @@ class StatusBarPage(_AScrollablePage):
         self._launcher_listbox = ImageListBox(self,
             on_select_none=self._cleanup,
             on_select=self._handle_launcher_selected)
-        # Name, path and args
-        self._launcher_name_txt = TextField(self, hint=_('Launcher name'))
+        # Name, path and args - Enter in them saves the launcher, if it can be
+        # saved: OK would drop the edit
+        def _save_on_enter():
+            if self._save_launcher_btn.enabled: self._save_launcher()
+        self._launcher_name_txt = TextField(self, hint=_('Launcher name'),
+                                            on_enter=_save_on_enter)
         self._launcher_name_txt.tooltip = _('Launcher name')
-        self._launcher_path = FilePicker(self, hint=_('Path to application'))
+        self._launcher_path = FilePicker(self, hint=_('Path to application'),
+                                         on_enter=_save_on_enter)
         self._launcher_path.button.tooltip = _('Select a file to launch.')
         self._launcher_path.text_field.tooltip = _('Path to file')
-        self._launcher_args_txt = TextField(self,
+        self._launcher_args_txt = TextField(self, on_enter=_save_on_enter,
                                             hint=_('Command line arguments'))
         self._launcher_args_txt.tooltip = _('Command line arguments')
-        self._launcher_start_in = DirPicker(self,
+        self._launcher_start_in = DirPicker(self, on_enter=_save_on_enter,
             hint=_('The folder of the application if empty'))
         self._launcher_start_in.button.tooltip = _(
             'Select the folder to start the application in.')
         self._launcher_icon = FilePicker(self, wildcard=_('Icons') + ' (*.ico;'
             '*.png;*.svg;*.exe;*.dll;*.icl;*.cpl;*.ocx)|*.ico;*.png;*.svg;'
             '*.exe;*.dll;*.icl;*.cpl;*.ocx', hint=_(
-            'The usual icon if empty - add ",index" for an exe or dll'))
+            'The usual icon if empty - add ",index" for an exe or dll'),
+            on_enter=_save_on_enter)
         self._launcher_icon.button.tooltip = _(
             'Select an icon, or an exe or dll whose icon to use.')
         self._hide_chk = CheckBox(self, _('Hide on the status bar'),
