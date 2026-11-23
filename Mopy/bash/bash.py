@@ -150,9 +150,14 @@ def _import_wx():
         def InitLocale(self):
             if sys.platform.startswith('win') and sys.version_info > (3, 8):
                 locale.setlocale(locale.LC_CTYPE, 'C')  # pass?
+    # Before any window - and the App, as wx 3.3 caches the display sizes
+    from . import env
+    env.mark_high_dpi_aware()
+    env.fixup_taskbar_icon()
     # Initialize the App instance once
     global bash_app
     bash_app = _BaseApp(bass.is_standalone)
+    _wx.Log.SetLogLevel(_wx.LOG_Info) # wx 3.3 spams debug messages to stderr
     if bass.is_standalone:
         # No console on the standalone version, so we have wxPython take
         # over. However, we don't want it to grab the stdout stream (since
@@ -167,20 +172,16 @@ def _import_wx():
     # the object must stay alive so let's reference it on the App
     from . import localize
     bash_app.locale = localize.set_wx_locale(_wx, bass.active_locale)
-    # Both of these must come early, before we begin showing wx-based GUI
-    from . import env
-    env.mark_high_dpi_aware()
-    env.fixup_taskbar_icon()
     # Initialize gui, our wrapper above wx (also balt, temp module)
     from . import balt, gui
-    if not bass.is_standalone and not wxver.startswith('4.2'):
+    if not bass.is_standalone and not wxver.startswith('4.3'):
         titl = _('Unsupported wxPython Version Detected')
         warn = _('Warning: you appear to be using a non-supported version of '
                  'wxPython (%(curr_wx_ver)s). This will cause problems! It is '
                  'highly recommended you use a %(supported_wx_series)s '
                  'version. Do you still want to run Wrye Bash?')
         if not gui.askYes(None, warn % {'curr_wx_ver': wxver,
-                'supported_wx_series': '4.2.x'}, title=titl):
+                'supported_wx_series': '4.3.x'}, title=titl):
             sys.exit() # the user chose not to run Wrye Bash
     # load the window icon resources now that we have an app instance
     balt.load_app_icons()
