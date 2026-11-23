@@ -26,7 +26,7 @@ import pathlib
 import webbrowser
 from collections import defaultdict
 
-from . import TabInfo
+from . import TabInfo, dark_color, saved_color
 from .constants import colorInfo, settingDefaults
 from .dialogs import UpdateNotification
 from .. import balt, barb, bass, bolt, bosh, bush, exception
@@ -211,6 +211,10 @@ class _AScrollablePage(_ASettingsPage, ScrollableWindow): pass
 class _AFixedPage(_ASettingsPage, PanelWin): pass
 
 # Colors ----------------------------------------------------------------------
+def _default_color(col_key):
+    """The default colour of col_key - in dark mode, its dark version."""
+    return Color(*dark_color(col_key, settingDefaults['bash.colors'][col_key]))
+
 class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
     """Color configuration page."""
     _keys_to_tabs = {
@@ -292,7 +296,7 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
                 color = self.changes[col_key]
             else:
                 color = col_value
-            default = color == Color(*settingDefaults[u'bash.colors'][col_key])
+            default = color == _default_color(col_key)
             if not default:
                 allDefault = False
                 break
@@ -302,7 +306,7 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
             color = self.changes[col_key]
         else:
             color = colors[col_key]
-        default = color == Color(*settingDefaults[u'bash.colors'][col_key])
+        default = color == _default_color(col_key)
         # Update the Buttons, DropDown, and ColorPicker
         if self._mark_changed:
             # If _mark_changed is None, then we're still in the construction
@@ -316,13 +320,13 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
 
     def OnDefault(self):
         color_key = self.GetColorKey()
-        newColor = Color(*settingDefaults[u'bash.colors'][color_key])
+        newColor = _default_color(color_key)
         self.changes[color_key] = newColor
         self.UpdateUIButtons()
 
     def OnDefaultAll(self):
         for col_key, col_value in colors.items():
-            default = Color(*settingDefaults['bash.colors'][col_key])
+            default = _default_color(col_key)
             if col_value != default:
                 self.changes[col_key] = default
         self.UpdateUIButtons()
@@ -330,7 +334,8 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
     def on_apply(self):
         if self.changes:
             for key,newColor in self.changes.items():
-                bass.settings[u'bash.colors'][key] = newColor.to_rgb_tuple()
+                bass.settings['bash.colors'][key] = saved_color(
+                    key, newColor.to_rgb_tuple())
                 colors[key] = newColor
             self.UpdateUIButtons()
             self.UpdateUIColors()
@@ -350,7 +355,8 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
                         color = self.changes[col_key]
                     else:
                         color = col_value
-                    out.write(f'{col_key}: {color.to_rgb_tuple()}\n')
+                    rgb = saved_color(col_key, color.to_rgb_tuple())
+                    out.write(f'{col_key}: {rgb}\n')
         except Exception as e:
             msg = _('An error occurred writing to %(color_export_file)s:') % {
                 'color_export_file': outPath.stail}
@@ -387,7 +393,8 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
                             break
                     else:
                         # All checks passed, save it
-                        self.changes[color_key] = Color(*color_tup)
+                        self.changes[color_key] = Color(*dark_color(
+                            color_key, color_tup))
         except Exception as e:
             msg = _('An error occurred reading from '
                     '%(color_import_file)s:') % {
@@ -502,7 +509,7 @@ class LanguagePage(_AScrollablePage):
 # Misc Appearance -------------------------------------------------------------
 class MiscAppearancePage(_AFixedPage):
     """Appearance settings that don't fix anywhere else yet."""
-    _setting_ids = {'alt_name_on', 'rev_icons_on'}
+    _setting_ids = {'alt_name_on', 'rev_icons_on', 'dark_mode'}
 
     def __init__(self, parent, page_desc):
         super().__init__(parent, page_desc)
@@ -518,11 +525,26 @@ class MiscAppearancePage(_AFixedPage):
         self._reverse_icons_checkbox = CheckBox(self, _('Reverse Icon Colors'),
             chkbx_tooltip=tt, checked=bass.settings['bash.use_reverse_icons'],
             on_check=self._on_rev_icons)
+        # 'off', not None - exit_cleanup skips defaults, keeping an old 'on'
+        self._dark_modes = {_('Off'): 'off', _('On'): 'on',
+                            _('Follow Windows'): 'auto'}
+        self._dark_dropdown = DropDown(self, value=reverse_dict(
+            self._dark_modes).get(bass.boot_settings['Boot']['dark_mode'],
+                                  _('Off')), choices=[*self._dark_modes],
+            dd_tooltip=_('Use a dark color scheme for Wrye Bash. Requires a '
+                         'restart. Windows only.'))
+        self._dark_dropdown.on_combo_select.subscribe(lambda dark_label:
+            self._mark_setting_changed('dark_mode', self._dark_modes[
+                dark_label] != (bass.boot_settings['Boot']['dark_mode'] or
+                                'off')))
+        self._dark_dropdown.enabled = bolt.os_name == 'nt'
         VLayout(border=6, spacing=4, item_expand=True, items=[
             self._page_desc_label,
             HorizontalLine(self),
             self._alt_name_checkbox,
             self._reverse_icons_checkbox,
+            HLayout(spacing=6, items=[
+                Label(self, _('Dark Mode:')), self._dark_dropdown]),
         ]).apply_to(self)
 
     def _on_alt_name(self, checked):
@@ -534,6 +556,13 @@ class MiscAppearancePage(_AFixedPage):
             checked != bass.settings['bash.use_reverse_icons'])
 
     def on_apply(self):
+        # Dark Mode
+        if self._is_changed('dark_mode'):
+            dark_label = self._dark_dropdown.get_value()
+            bass.boot_settings['Boot']['dark_mode'] = self._dark_modes[
+                dark_label]
+            self._request_restart(_('Dark Mode: %(dark_mode)s') % {
+                'dark_mode': dark_label})
         # Use Alternate Wrye Bash Name
         if self._is_changed('alt_name_on'):
             new_alt_name = self._alt_name_checkbox.is_checked

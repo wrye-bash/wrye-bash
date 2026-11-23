@@ -158,6 +158,11 @@ def _import_wx():
     global bash_app
     bash_app = _BaseApp(bass.is_standalone)
     _wx.Log.SetLogLevel(_wx.LOG_Info) # wx 3.3 spams debug messages to stderr
+    # before any window: a boot setting, as the game's settings come later
+    if bolt.os_name == 'nt' and (dark := bass.boot_settings['Boot'][
+            'dark_mode']) in ('on', 'auto'):
+        bash_app.MSWEnableDarkMode(_wx.App.DarkMode_Auto if dark == 'auto'
+                                   else _wx.App.DarkMode_Always)
     if bass.is_standalone:
         # No console on the standalone version, so we have wxPython take
         # over. However, we don't want it to grab the stdout stream (since
@@ -305,7 +310,9 @@ def exit_cleanup():
     bs_comments = defaultdict(dict, {'Boot': {
         'locale': _('The locale to set when launching Wrye Bash.'),
         'last_game': _("The display name of the last game that was launched "
-                       "through Wrye Bash's 'Select Game' dialog.")}})
+                       "through Wrye Bash's 'Select Game' dialog."),
+        'dark_mode': _("Whether to use a dark color scheme on Windows: 'on', "
+                       "'off', or 'auto' to follow the system setting.")}})
     bs_dict, bs_defaults = bass.boot_settings, bass.boot_settings_defaults
     # Write out only the boot settings that have been changed from their
     # defaults - add in comments as well
