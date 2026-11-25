@@ -158,11 +158,19 @@ def _import_wx():
     global bash_app
     bash_app = _BaseApp(bass.is_standalone)
     _wx.Log.SetLogLevel(_wx.LOG_Info) # wx 3.3 spams debug messages to stderr
-    # before any window: a boot setting, as the game's settings come later
-    if bolt.os_name == 'nt' and (dark := bass.boot_settings['Boot'][
-            'dark_mode']) in ('on', 'auto'):
+    # before any window: a boot setting, as the game's settings come later -
+    # shared by every install, so a wx 4.2 one may read it too
+    if bolt.os_name == 'nt' and hasattr(bash_app, 'MSWEnableDarkMode') and (
+            dark := bass.boot_settings['Boot']['dark_mode']) in ('on', 'auto'):
+        class _DarkSettings(_wx.DarkModeSettings):
+            def GetColour(self, index):
+                """Selected list items grey, like tree ones - wx's blue hides
+                their colored text."""
+                if index == _wx.SYS_COLOUR_HIGHLIGHT:
+                    return _wx.Colour(51, 51, 51)
+                return super().GetColour(index)
         bash_app.MSWEnableDarkMode(_wx.App.DarkMode_Auto if dark == 'auto'
-                                   else _wx.App.DarkMode_Always)
+            else _wx.App.DarkMode_Always, _DarkSettings()) # wx owns it
     if bass.is_standalone:
         # No console on the standalone version, so we have wxPython take
         # over. However, we don't want it to grab the stdout stream (since

@@ -112,8 +112,9 @@ colorInfo = {
 dark_colors = {
     'default.text': 'WINDOWTEXT',
     'default.bkgd': 'WINDOW',
-    # blues that are unreadable on dark
+    # blues and a purple that are unreadable on dark
     'mods.text.esm': (110, 150, 255),
+    'mods.text.eslm': (160, 90, 255),
     'installers.text.complex': (130, 140, 255),
     # pale row backgrounds designed for dark text
     'mods.bkgd.doubleTime.exists': (92, 46, 46),

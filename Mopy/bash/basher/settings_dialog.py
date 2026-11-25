@@ -25,12 +25,12 @@ import os
 import webbrowser
 from collections import defaultdict
 
-from . import TabInfo, dark_color, saved_color
+from . import TabInfo, dark_color
 from .constants import colorInfo, settingDefaults
 from .dialogs import UpdateNotification
 from .. import balt, barb, bass, bolt, bosh, bush, exception
 from ..balt import BashStatusBar, Link, Resources, colors
-from ..bolt import deprint, dict_sort, readme_url, reverse_dict
+from ..bolt import deprint, readme_url, reverse_dict
 from ..env import is_uac, join_launcher_args, shellDelete, shellMove, \
     split_launcher_args
 from ..gui import ApplyButton, ATreeMixin, BusyCursor, Button, CancelButton, \
@@ -210,10 +210,6 @@ class _AScrollablePage(_ASettingsPage, ScrollableWindow): pass
 class _AFixedPage(_ASettingsPage, PanelWin): pass
 
 # Colors ----------------------------------------------------------------------
-def _default_color(col_key):
-    """The default colour of col_key - in dark mode, its dark version."""
-    return Color(*dark_color(col_key, settingDefaults['bash.colors'][col_key]))
-
 class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
     """Color configuration page."""
     _keys_to_tabs = {
@@ -227,6 +223,7 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
 
     def __init__(self, parent, page_desc):
         super(ColorsPage, self).__init__(parent, page_desc)
+        # the colors to save - the picker shows them as dark_color does
         self.changes = {}
         #--DropDown
         def _display_text(k):
@@ -283,59 +280,46 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
                 if (pan := btab.tab_panel) is not None:
                     pan.RefreshUIColors()
 
+    def _saved_rgb(self, col_key):
+        """The color col_key will be saved as."""
+        return self.changes.get(col_key, bass.settings['bash.colors'][col_key])
+
     def UpdateUIButtons(self):
         # Apply All and Default All
-        for col_key, changed_color in list(self.changes.items()):
-            if changed_color == colors[col_key]:
+        for col_key, rgb in list(self.changes.items()):
+            if rgb == bass.settings['bash.colors'][col_key]:
                 del self.changes[col_key]
-        anyChanged = bool(self.changes)
-        allDefault = True
-        for col_key, col_value in colors.items():
-            if col_key in self.changes:
-                color = self.changes[col_key]
-            else:
-                color = col_value
-            default = color == _default_color(col_key)
-            if not default:
-                allDefault = False
-                break
+        stock = settingDefaults['bash.colors']
+        allDefault = all(self._saved_rgb(k) == stock[k] for k in colors)
         # Apply and Default
         col_key = self.GetColorKey()
-        if col_key in self.changes:
-            color = self.changes[col_key]
-        else:
-            color = colors[col_key]
-        default = color == _default_color(col_key)
+        rgb = self._saved_rgb(col_key)
         # Update the Buttons, DropDown, and ColorPicker
         if self._mark_changed:
             # If _mark_changed is None, then we're still in the construction
             # phase. The apply button is never going to be on without user
             # input, so this is fine
-            self._mark_changed(self, is_changed=anyChanged)
-        self.default.enabled = not default
+            self._mark_changed(self, is_changed=bool(self.changes))
+        self.default.enabled = rgb != stock[col_key]
         self.defaultAll.enabled = not allDefault
-        self.picker.set_color(color)
+        self.picker.set_color(Color(*dark_color(col_key, rgb)))
         self.comboBox.set_focus_from_kb()
 
     def OnDefault(self):
         color_key = self.GetColorKey()
-        newColor = _default_color(color_key)
-        self.changes[color_key] = newColor
+        self.changes[color_key] = settingDefaults['bash.colors'][color_key]
         self.UpdateUIButtons()
 
     def OnDefaultAll(self):
-        for col_key, col_value in colors.items():
-            default = _default_color(col_key)
-            if col_value != default:
-                self.changes[col_key] = default
+        # UpdateUIButtons drops the colors that are stock already
+        self.changes.update(settingDefaults['bash.colors'])
         self.UpdateUIButtons()
 
     def on_apply(self):
         if self.changes:
-            for key,newColor in self.changes.items():
-                bass.settings['bash.colors'][key] = saved_color(
-                    key, newColor.to_rgb_tuple())
-                colors[key] = newColor
+            for key, rgb in self.changes.items():
+                bass.settings['bash.colors'][key] = rgb
+                colors[key] = Color(*dark_color(key, rgb))
             self.UpdateUIButtons()
             self.UpdateUIColors()
 
@@ -349,13 +333,8 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
         if not outPath: return
         try:
             with outPath.open(u'w', encoding=u'utf-8') as out:
-                for col_key, col_value in dict_sort(colors):
-                    if col_key in self.changes:
-                        color = self.changes[col_key]
-                    else:
-                        color = col_value
-                    rgb = saved_color(col_key, color.to_rgb_tuple())
-                    out.write(f'{col_key}: {rgb}\n')
+                for col_key in sorted(colors):
+                    out.write(f'{col_key}: {self._saved_rgb(col_key)}\n')
         except Exception as e:
             msg = _('An error occurred writing to %(color_export_file)s:') % {
                 'color_export_file': outPath.stail}
@@ -392,8 +371,7 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
                             break
                     else:
                         # All checks passed, save it
-                        self.changes[color_key] = Color(*dark_color(
-                            color_key, color_tup))
+                        self.changes[color_key] = color_tup[:3]
         except Exception as e:
             msg = _('An error occurred reading from '
                     '%(color_import_file)s:') % {
@@ -408,8 +386,11 @@ class ColorsPage(_AFixedPage): ##: _AScrollablePage breaks the color picker??
 
     def OnColorPicker(self):
         color_key = self.GetColorKey()
-        newColor = self.picker.get_color()
-        self.changes[color_key] = newColor
+        rgb = self.picker.get_color().to_rgb_tuple()
+        stock = settingDefaults['bash.colors'][color_key]
+        # picking the dark version of a stock color picks the stock one
+        self.changes[color_key] = stock if rgb == dark_color(
+            color_key, stock) else rgb
         self.UpdateUIButtons()
 
 # Languages -------------------------------------------------------------------
