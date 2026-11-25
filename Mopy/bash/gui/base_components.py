@@ -212,9 +212,11 @@ class _AEvtHandler(AObject):
     """Wrap an EvtHandler instance."""
     _native_widget: _wx.EvtHandler
 
-    def _evt_handler(self, evt, arg_proc=null_processor, skip=True):
-        """Register an EventHandler on _native_widget"""
-        return EventHandler(self._native_widget, evt, arg_proc, skip)
+    def _evt_handler(self, evt, arg_proc=null_processor, skip=True, *,
+                     widget=None):
+        """Register an EventHandler on _native_widget (or widget if passed)."""
+        widget = self._native_widget if widget is None else widget
+        return EventHandler(widget, evt, arg_proc, skip)
 
     def _make_custom_event(self, callback):
         """Creates a wrapper around a custom event.
