@@ -300,6 +300,7 @@ class _ExeButton(ExeLauncher, AppButton):
                       'it.') % {'other_process': exe_path.stail}, 50))
                 progress.setFull(1)
                 popen.wait()
+                Link.Frame.data_stale = True # wxGTK misses the switch to it
 
 class _JavaButton(AppButton):
     """_App_Button pointing to a .jar file."""

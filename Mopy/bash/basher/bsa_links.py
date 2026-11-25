@@ -58,6 +58,7 @@ class BSA_ExtractToProject(ItemLink):
                          in selected_bsas]
         # More error checking
         # TODO(inf) Maybe create bosh.installers_data singleton?
+        if ipanel := self.Frame.iPanel: ipanel.frameActivated = True # rescan
         for project, _bsa_inf in to_unpack:
             proj_path = bass.dirs['installers'].join(project)
             if proj_path.is_file():

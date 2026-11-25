@@ -1327,6 +1327,7 @@ class Mod_RemoveWorldOrphans(_NotObLink, _LoadLink):
                 progress(1.0, _('Done.'))
             #--Log
             if orphans:
+                self.reread_sel([fileName], ghosts=True)
                 self._showOk(_('Orphan cell blocks removed: '
                                '%(num_orphans_removed)d.') % {
                     'num_orphans_removed': orphans}, fileName)
@@ -1438,6 +1439,7 @@ class Mod_DecompileAll(_NotObLink, _LoadLink):
                     scpt_grp.id_records = newRecords
                 if len(removed) >= 50 or badGenericLore:
                     modFile.safeSave()
+                    self.reread_sel([fileInfo.fn_key], ghosts=True)
                     msg = '\n'.join([
                         _('Scripts removed: %(num_scripts_removed)d.'),
                         _('Scripts remaining: %(num_scripts_remaining)d'),
@@ -1598,6 +1600,7 @@ class Mod_Fids_Replace(OneItemLink):
         #--Log
         if not fids_changed: self._showOk(_(u'No changes required.'))
         else:
+            self.reread_sel(ghosts=True)
             self._showLog(fids_changed, title=_('Objects Changed'),
                           asDialog=True)
 
@@ -1622,6 +1625,7 @@ class Mod_Face_Import(OneItemLink):
         srcFace = bosh.faces.PCFaces.save_getPlayerFace(srcInfo)
         #--Save Face
         npc = bosh.faces.PCFaces.mod_addFace(self._selected_info, srcFace)
+        self.reread_sel(ghosts=True)
         ##: Saves an image of the save file's screenshot for some reason?
         imagePath = bosh.modInfos.store_dir.join(u'Docs', u'Images', npc.eid + u'.jpg')
         if not imagePath.exists():
@@ -1629,7 +1633,6 @@ class Mod_Face_Import(OneItemLink):
             image = BmpFromStream(*srcInfo.header.image_parameters)
             imagePath.head.makedirs()
             image.save_bmp(imagePath.s)
-        self.refresh_sel()
         self._showOk(_('Imported face to: %(target_npc_edid)s') % {
             'target_npc_edid': npc.eid}, title=self._selected_item)
 
@@ -1744,7 +1747,8 @@ class _Mod_Import_Link(_Import_Export_Link, OneItemLink):
             self._showError(csv_err)
             return
         #--Import
-        changes = self._import(ext, textPath)
+        if changes := self._import(ext, textPath):
+            self.reread_sel(ghosts=True)
         #--Log
         self.show_change_log(changes, self._selected_item)
 
@@ -1911,6 +1915,7 @@ class Mod_Scripts_Import(_Mod_Import_Link):
             self._showOk(_(u'No changed or new scripts to import.'),
                          _(u'Import Scripts'))
             return
+        self.reread_sel(ghosts=True)
         log_msg = []
         for msg, scripts in (
                 (_('Imported %(num_scripts_affected)d changed scripts from '
@@ -2132,6 +2137,7 @@ class Mod_EditorIds_Import(_Mod_Import_Link):
             if not changes:
                 self._showOk(self.__class__.noChange)
             else:
+                self.reread_sel(ghosts=True)
                 buff = []
                 for old, new in sorted(changes):
                     prefix = '* ' if new in questionableEidsSet else ''

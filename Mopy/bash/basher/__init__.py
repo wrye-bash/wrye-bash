@@ -76,7 +76,7 @@ from ..bolt import FName, GPath, RefrIn, RefrData, SubProgress, \
     to_win_newlines, top_level_files
 from ..bosh import DataStore, ModInfo, omods, read_dir_tags, read_loot_tags, \
     save_tags_to_dir
-from ..exception import BoltError, CancelError, SkipError, UnknownListener
+from ..exception import BoltError, CancelError, SkipError
 from ..gui import CENTER, BusyCursor, Button, CancelButton, CenteredSplash, \
     CheckListBox, Color, CopyOrMovePopup, DateAndTimeDialog, DropDown, \
     EventResult, FileOpen, GlobalMenu, HLayout, Label, LayoutOptions, \
@@ -2910,10 +2910,6 @@ class InstallersPanel(BashTab):
         self._data_dir_scanned = False
         self.refreshing = False
         self.frameActivated = False
-        # if user cancels the refresh in wx 3 because progress is an OS
-        # window Bash effectively regains focus and keeps trying to refresh
-        # FIXME(ut) hack we must rewrite Progress for wx 3
-        self._user_cancelled = False
 
     @balt.conversation
     def _first_run_set_enabled(self):
@@ -2934,14 +2930,11 @@ class InstallersPanel(BashTab):
         """Panel is shown. Update self.data."""
         self._first_run_set_enabled() # must run _before_ if below
         if not settings['bash.installers.enabled']:
-            self._user_cancelled = False
             # nothing to refresh, but the status bar and menus are ours now
             Link.Frame.set_status_info(self.sb_count_str(), 2, show_panel=True)
             self.uiList.setup_global_menu()
             return
-        if self.refreshing or self._user_cancelled:
-            self._user_cancelled = False
-            return
+        if self.refreshing: return
         try:
             self.refreshing = True
             if settings.get('bash.installers.updatedCRCs', True): # only checked here
@@ -2954,19 +2947,15 @@ class InstallersPanel(BashTab):
             if self.listData.refreshTracked(): # on first load this is no op
                 what.update('ISC')
             fresh_load = not self.listData.dat_loaded
-            ##:(728) setting progress after boot steals focus from Bash in MSW!
-            prog = (balt.Progress(_('Refreshing Installers…'), abort=canCancel)
-                if fresh_load else bolt.Progress() # should be `if 'I' in what`
-                ) # balt.Progress(_('Refreshing Converters…'), abort=canCancel)
             if what:
-                with (prog if fresh_load else BusyCursor()):
+                with balt.Progress(_('Refreshing Installers…'),
+                                   abort=canCancel) as prog:
                     try:
                         refreshui = self.listData.irefresh('I' in what,
                            what=what, fullRefresh=fullRefresh,
                            extract_omods=extract_omods, progress=prog)
                         self.frameActivated = False
-                    except CancelError:
-                        self._user_cancelled = True # User canceled the refresh
+                    except CancelError: # the user canceled the refresh
                         refreshui = False
                     finally:
                         self._data_dir_scanned = True
@@ -3449,9 +3438,15 @@ class BashFrame(WindowFrame):
         #--Singleton
         balt.Link.Frame = self
         #--Window
-        super(BashFrame, self).__init__(parent, title=u'Wrye Bash',
-                                        icon_bundle=Resources.bashRed,
-                                        sizes_dict=bass.settings)
+        super().__init__(parent, title='Wrye Bash', sizes_dict=bass.settings,
+                         icon_bundle=Resources.bashRed)
+        # Data - before any conversation ends, see balt.conversation
+        self.data_stale = False # user was in another app since RefreshData
+        self.post_refresh = self._make_custom_event(lambda: self.data_stale
+            and not balt.conversation_depth and self._native_widget.IsActive()
+            and self.RefreshData()) # see _on_app_activation
+        self.on_activate.subscribe(lambda _is_active: self.post_refresh())
+        self._on_app_activate.subscribe(self._on_app_activation)
         self.set_bash_frame_title()
         # Status Bar & Global Menu
         status_bar = self.statusBar = BashStatusBar(self)
@@ -3463,8 +3458,6 @@ class BashFrame(WindowFrame):
         self.oblivionIniCorrupted = u''
         self.oblivionIniMissing = self._oblivionIniMissing = False
         self.notebook = BashNotebook(self)
-        #--Data
-        self.inRefreshData = False #--Prevent recursion while refreshing.
 
     @balt.conversation
     def warnTooManyModsBsas(self):
@@ -3495,16 +3488,6 @@ class BashFrame(WindowFrame):
                     'details.') % {'data_folder': bush.game.mods_dir_name,
                                    'game_name': bush.game.display_name}
             showWarning(self, message, title=_('Too Many Plugins.'))
-
-    def bind_refresh(self, bind=True):
-        if self._native_widget:
-            try:
-                self.on_activate.subscribe(self.RefreshData) if bind else \
-                    self.on_activate.unsubscribe(self.RefreshData)
-                return True
-            except UnknownListener:
-                # when first called via RefreshData in balt.conversation
-                return False # we were not bound
 
     def Restart(self, *args):
         """Restart Bash - edit bass.sys_argv with specified args then let
@@ -3562,14 +3545,24 @@ class BashFrame(WindowFrame):
         self.statusBar.set_sb_text(infoTxt, field, show_panel=show_panel)
 
     # Events ------------------------------------------------------------------
+    def _on_app_activation(self, app_active):
+        """Mark the data stale when the user comes back from another app, and
+        post the refresh as the frame's activation does - in MSW the focus,
+        which IsActive checks, is set only after both. wxMSW calls us before
+        the frame's activation, so our post refreshes. wxGTK calls us at idle
+        time after it, right before running the posts, so the frame's post
+        refreshes. The other finds the data fresh. If the user came back to a
+        dialog of ours, the frame's activation or the end of the conversation
+        posts again once it closes."""
+        if app_active:
+            self.data_stale = True # now: in wxGTK the frame's post runs first
+            self.post_refresh()
+
     @balt.conversation
-    def RefreshData(self, evt_active=True, booting=False):
-        """Refresh all data - window activation event callback, called also
-        on boot."""
-        #--Ignore deactivation events.
-        if not evt_active or self.inRefreshData: return
-        #--UPDATES-----------------------------------------
-        self.inRefreshData = True
+    def RefreshData(self, booting=False):
+        """Refresh all data - posted on activation, called on boot. A
+        conversation, as posts may run in its Progress and warnings too."""
+        self.data_stale = False
         #--Config helpers
         bosh.lootDb.refreshBashTags()
         #--Check bsas, needed to detect string files in modInfos refresh...
@@ -3595,8 +3588,6 @@ class BashFrame(WindowFrame):
             self._warn_imported_launchers() #734:570
         self._warn_reset_load_order()
         self.warn_game_ini()
-        #--Done (end recursion blocker)
-        self.inRefreshData = False
 
     @balt.conversation
     def _warn_imported_launchers(self): #734:570
@@ -3689,12 +3680,13 @@ class BashFrame(WindowFrame):
         try:
             # Save sizes here, in the finally clause position is not saved
             super(BashFrame, self).on_closing(destroy=False)
-            self.bind_refresh(bind=False)
+            self._on_app_activate.unsubscribe(self._on_app_activation)
             self.SaveSettings(destroy=True)
         except:
                 deprint(u'An error occurred while trying to save settings:',
                         traceback=True)
         finally:
+            self.data_stale = False # posts still run, we die at idle time
             self.native_destroy()
 
     def SaveSettings(self, destroy=False):

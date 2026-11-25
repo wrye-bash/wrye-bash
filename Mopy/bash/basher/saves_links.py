@@ -300,8 +300,9 @@ class Save_ImportFace(OneItemLink):
                 return
         else: return
         #--Dialog
-        ImportFaceDialog.display_dialog(self.window, fname,
-                                        self._selected_info, srcFaces)
+        if ImportFaceDialog.display_dialog(self.window, fname,
+                                           self._selected_info, srcFaces):
+            self.reread_sel()
 
 #------------------------------------------------------------------------------
 class Save_RenamePlayer(ItemLink):
@@ -319,8 +320,7 @@ class Save_RenamePlayer(ItemLink):
         for save_inf in self.iselected_infos():
             savedPlayer = _saves.Save_NPCEdits(save_inf)
             savedPlayer.renamePlayer(newName)
-        bosh.saveInfos.refresh(True)
-        self.refresh_sel()
+        self.reread_sel()
 
 #------------------------------------------------------------------------------
 class Save_ExportScreenshot(AppendableLink, OneItemLink):
@@ -874,6 +874,7 @@ class Save_Unbloat(OneItemLink):
             nums = saveFile.removeBloating(createdCounts,True,SubProgress(progress,0,0.9))
             progress(0.9,_('Saving…'))
             saveFile.safeSave()
+        self.reread_sel()
         msg = [_('Uncreated Objects: %(num_uncreated_objs)d'),
                _('Uncreated References: %(num_uncreated_refs)d'),
                _('Un-nulled Refs: %(num_unnulled_refs)d')]
@@ -881,7 +882,6 @@ class Save_Unbloat(OneItemLink):
                                        'num_uncreated_refs': nums[1],
                                        'num_unnulled_refs': nums[2]},
             self._selected_item)
-        self.refresh_sel()
 
 #------------------------------------------------------------------------------
 class Save_UpdateNPCLevels(ItemLink):
