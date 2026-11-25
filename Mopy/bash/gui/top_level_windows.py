@@ -130,7 +130,13 @@ class WindowFrame(_TopLevelWin):
 
     Events:
      - on_activate(is_active: bool): Posted when the frame is activated or
-       deactivated.
+       deactivated - by the app's own windows too, a dialog closing say.
+     - _on_app_activate(is_active: bool): Posted when the user switches to
+       the app from another one, or away from it - not by its own windows.
+       wxMSW gets it from Windows when the active window changes thread
+       (ours all run on the main one), before the window's on_activate.
+       wxGTK sets it at idle time from the last focus change of the app's
+       windows, so after the on_activate.
      """
     _min_size = _def_size = (250, 250)
     _native_widget: _wx.Frame
@@ -146,8 +152,10 @@ class WindowFrame(_TopLevelWin):
         if kwargs.pop('tab_traversal', False): style |= _wx.TAB_TRAVERSAL
         super(WindowFrame, self).__init__(parent, sizes_dict, icon_bundle,
                                           title=title, style=style, **kwargs)
-        self.on_activate = self._evt_handler(_wx.EVT_ACTIVATE,
-                                             lambda event: [event.GetActive()])
+        is_act = lambda event: [event.GetActive()] # activated or deactivated ?
+        self.on_activate = self._evt_handler(_wx.EVT_ACTIVATE, is_act)
+        self._on_app_activate = self._evt_handler(_wx.EVT_ACTIVATE_APP, is_act,
+            widget=_wx.GetApp()) # sent to the app - only BashFrame subscribes
         self.set_background_color(
             Color.from_wx(_wx.SystemSettings.GetColour(_wx.SYS_COLOUR_MENU)))
 
