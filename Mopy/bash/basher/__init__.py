@@ -1431,8 +1431,8 @@ class ModDetails(_ModsSavesDetails):
         if inf and not inf.mod_auto_bash_tags:
             self.gTags.set_background_color(
                 self.gAuthor.get_background_color())
-        else:
-            self.gTags.set_background_color(self.get_background_color())
+        else: # panels show the WindowFrame's color, not the one they report
+            self.gTags.set_background_color(Color.from_system('MENU'))
 
     def _set_author_label(self, new_author_str):
         """Helper method for setting the right count etc. in the Author
@@ -3839,17 +3839,12 @@ def InitSettings(): # this must run first !
 def dark_color(key, rgb):
     """The colour shown for key when rgb is saved - in dark mode a stock
     colour shows as its dark version, the saved settings keep it stock."""
-    if key in dark_colors and is_dark_mode() and tuple(
-            rgb) == settingDefaults['bash.colors'][key]:
+    if key in dark_colors and is_dark_mode() and rgb == settingDefaults[
+            'bash.colors'][key]:
         dark = dark_colors[key]
         return Color.from_system(dark).to_rgb_tuple() if isinstance(
             dark, str) else dark
     return rgb
-
-def saved_color(key, rgb):
-    """The colour to save for key when rgb is shown - see dark_color."""
-    stock = settingDefaults['bash.colors'][key]
-    return stock if tuple(rgb) == dark_color(key, stock) else rgb
 
 def InitImages():
     """Initialize color and image collections."""
