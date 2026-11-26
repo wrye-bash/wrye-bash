@@ -231,32 +231,64 @@ class VLayout(_ASimpleLayout):
     """A simple vertical layout."""
     _is_vertical = True
 
-class _ABoxedLayout(_ALineLayout):
-    """Base class for layouts with a border and an optional title."""
+class _ABoxedLayout(_ALineLayout, AObject):
+    """Base class for layouts with a border and an optional title - the
+    parent of what must be made in their static box, see _move_into_box."""
+    _native_widget: _wx.StaticBox
+
     def __init__(self, parent, title: str = '', **kwargs):
-        self._static_box = _wx.StaticBox(AObject._resolve(parent),
-            label=AObject._escape(title))
+        AObject.__init__(self, parent, label=self._escape(title))
         bl_orientation = _wx.VERTICAL if self._is_vertical else _wx.HORIZONTAL
-        super().__init__(_wx.StaticBoxSizer(self._static_box, bl_orientation),
-            **kwargs)
+        super().__init__(_wx.StaticBoxSizer(self._native_widget,
+            bl_orientation), **kwargs)
+
+    def _get_item_options(self, item):
+        item, loptions = super()._get_item_options(item)
+        self._move_into_box(item) # before our sizer gets it
+        return item, loptions
+
+    def _move_into_box(self, item):
+        """Move the windows of item, a window or a sizer, made on the parent
+        of our static box into it - wx 3.3 logs each item of a box that is not
+        its child, and asserts on a box that mixes both. In the tab order the
+        box takes the place of its earliest made item, its items follow the
+        layout."""
+        box = self._native_widget
+        if isinstance(item, _wx.Window):
+            if (parent := item.GetParent()) is box.GetParent():
+                if isinstance(item, _wx.SpinCtrl): # wxMSW leaves it 0x0
+                    raise SyntaxError('Make spin controls with the boxed '
+                                      'layout as their parent')
+                siblings = list(parent.GetChildren())
+                if siblings.index(item) < siblings.index(box):
+                    box.MoveBeforeInTabOrder(item)
+                item.Reparent(box)
+            elif parent is box and (last := box.GetChildren()[-1]) is not item:
+                item.MoveAfterInTabOrder(last) # made in the box beforehand
+        elif isinstance(item, _wx.Sizer):
+            if isinstance(item, _wx.StaticBoxSizer): # a box in our box
+                self._move_into_box(item.GetStaticBox())
+            for sizer_item in item.GetChildren():
+                self._move_into_box(sizer_item.GetWindow() or
+                                    sizer_item.GetSizer())
 
     def set_title(self, new_title_text: str):
         """Changes this layout's title to the specified string."""
         esc_new_tt = AObject._escape(new_title_text)
-        if self._static_box.GetLabel() != esc_new_tt:
-            self._static_box.SetLabel(esc_new_tt)
+        if self._native_widget.GetLabel() != esc_new_tt:
+            self._native_widget.SetLabel(esc_new_tt)
 
     def set_title_color(self, new_color):
         """Changes the foreground color of this layout's title to the specified
         color. See gui.Color."""
-        self._static_box.SetForegroundColour(new_color.to_rgba_tuple())
-        self._static_box.Refresh()
+        self._native_widget.SetForegroundColour(new_color.to_rgba_tuple())
+        self._native_widget.Refresh()
 
     def reset_title_color(self):
         """Resets the foreground color of this layout's title to the default
         one."""
-        self._static_box.SetForegroundColour(_wx.NullColour)
-        self._static_box.Refresh()
+        self._native_widget.SetForegroundColour(_wx.NullColour)
+        self._native_widget.Refresh()
 
 class HBoxedLayout(_ABoxedLayout):
     """A horizontal layout with a border around it and an optional title."""

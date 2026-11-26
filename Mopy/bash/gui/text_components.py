@@ -322,8 +322,13 @@ class _WrappingStaticTextWx(_GenStaticTextWx):
         lines_count = self.GetLabel().count('\n')
         self.Wrap(event.GetSize().width)
         if self.GetLabel().count('\n') != lines_count:
-            # our layout gave us the height we had, get the one we need now
-            _wx.CallAfter(lambda: self and self.GetParent().Layout())
+            # our layout gave us the height we had, get the one we need now -
+            # from the first parent with a sizer, not the static box we are in
+            def _relayout():
+                win = self and self.GetParent()
+                while win and not win.GetSizer(): win = win.GetParent()
+                if win: win.Layout()
+            _wx.CallAfter(_relayout)
         event.Skip()
 
     def Wrap(self, new_width):
