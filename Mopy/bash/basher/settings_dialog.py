@@ -991,7 +991,9 @@ class GeneralPage(_AScrollablePage):
                 'Changes the encoding Wrye Bash will use to read and write '
                 'plugins.'))
         self._plugin_encoding.on_combo_select.subscribe(self._on_plugin_enc)
-        # Update checking-related things begin here
+        # Update checking-related things begin here, in a box made first, as
+        # the spinner must be made in it
+        updates_box = VBoxedLayout(self, title=_('Updates'), spacing=6)
         ##: Change to WrappingLabel after inf-190-bye-listboxes?
         uc_error_label = Label(self, _("'requests' not installed, update "
                                        "checking disabled."))
@@ -1004,7 +1006,7 @@ class GeneralPage(_AScrollablePage):
                             'launched.'), checked=update_check_on,
             on_check=self._on_update_checked)
         self._update_check_enable.enabled = can_check_updates
-        self._update_check_cooldown = Spinner(self,
+        self._update_check_cooldown = Spinner(updates_box,
             spin_tip=_('Do not check for updates again until this many hours '
                        'have elapsed since the last check. Set to 0 to '
                        'check on every startup.'),
@@ -1056,6 +1058,13 @@ class GeneralPage(_AScrollablePage):
             btn_tooltip=_('Reset the path at which Wrye Bash will store '
                           'temporary files back to its default value.'),
             on_click=self._on_temp_folder_reset)
+        updates_box.add(uc_error_label)
+        updates_box.add(HLayout(spacing=6, item_v_align=CENTER, items=[
+            self._update_check_enable,
+            (VerticalLine(self), LayoutOptions(expand=True)),
+            self._uc_cooldown_label, self._update_check_cooldown,
+        ]))
+        updates_box.add(check_now_btn)
         VLayout(border=6, spacing=4, item_expand=True, items=[
             self._page_desc_label,
             HorizontalLine(self),
@@ -1067,15 +1076,7 @@ class GeneralPage(_AScrollablePage):
                     Label(self, _(u'Plugin Encoding:')), self._plugin_encoding,
                 ]),
             ]),
-            VBoxedLayout(self, title=_('Updates'), spacing=6, items=[
-                uc_error_label,
-                HLayout(spacing=6, item_v_align=CENTER, items=[
-                    self._update_check_enable,
-                    (VerticalLine(self), LayoutOptions(expand=True)),
-                    self._uc_cooldown_label, self._update_check_cooldown,
-                ]),
-                check_now_btn,
-            ]),
+            updates_box,
             HBoxedLayout(self, _('Temporary Folder'), spacing=4,
                 item_expand=True, items=[
                     (self._temp_folder_path, LayoutOptions(weight=1)),
