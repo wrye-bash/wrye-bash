@@ -28,7 +28,7 @@ import importlib
 import re
 import sys
 from enum import Enum
-from itertools import chain, product
+from itertools import product
 from os.path import join as _j
 
 from .. import bolt, initialization ##:(600) decouple from initialization
@@ -1078,10 +1078,9 @@ class GameInfo(object):
 
     @classmethod
     def supported_games(cls):
-        game_types = set(cls.__subclasses__())
-        game_types.update(
-            chain.from_iterable(c.__subclasses__() for c in list(game_types)))
-        return game_types
+        """All the game types below this one, at any depth."""
+        return {g for c in cls.__subclasses__() for g in (
+            c, *c.supported_games())}
 
     @classmethod
     def test_game_path(cls, test_path):
