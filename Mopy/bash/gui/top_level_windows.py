@@ -252,7 +252,7 @@ class _LogWin(_TopLevelWin):
                          sizes_dict=sizes_dict, **kwargs)
         self.set_min_size(200, 200)
         layout_kw = {'border': 2}
-        #--Buttons - wx ends a modal dialog on OK itself
+        # Buttons - wx ends a modal dialog on OK itself
         ok_butt = OkButton(self, on_click=None if isinstance(
             self, DialogWindow) else self.close_win)
         if wrye_log:
