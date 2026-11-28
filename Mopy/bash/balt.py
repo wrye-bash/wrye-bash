@@ -271,7 +271,7 @@ class ListEditor(DialogWindow):
                 (self.gInfoBox, LayoutOptions(weight=self._listEditorData.infoWeight)),
                 le_buttons
              ]), LayoutOptions(weight=1, expand=True))])
-        #--Done - fit the contents till we have a saved size to restore
+        # Done - fit the contents till we have a saved size to restore
         layout.apply_to(self, fit=self._size_key not in self._sizes_dict)
 
     #--List Commands
