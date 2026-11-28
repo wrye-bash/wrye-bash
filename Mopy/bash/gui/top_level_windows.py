@@ -258,7 +258,7 @@ class _LogWin(_TopLevelWin):
         if wrye_log:
             #--Text
             self._html_ctrl = DocumentViewer(self, dv_bitmaps)
-            self._html_ctrl.try_load_html(file_path=logText) # it's a bolt.Path
+            self._html_ctrl.load_file(logText) # it's a bolt.Path
             if not isinstance(self, DialogWindow): ##: could we drop this?
                 self.set_background_color(ok_butt.get_background_color())
             #--Layout

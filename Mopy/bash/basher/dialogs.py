@@ -738,7 +738,7 @@ class UpdateNotification(DialogWindow):
             out.write(new_version.wb_changes)
             out.write(wrye_text.html_end)
         self._changes_viewer = DocumentViewer(self, balt.get_dv_bitmaps())
-        self._changes_viewer.try_load_html(self._temp_html)
+        self._changes_viewer.load_file(self._temp_html)
         back_btn, forward_btn, reload_btn = self._changes_viewer.get_buttons()
         # Generate the download location radio buttons
         self._download_url = ''
