@@ -74,8 +74,7 @@ class StatusBarButton(Lazy, WithDragEvents, ClickableImage):
         super().__init__()
         self.canHide = canHide
         self.mainMenu = self._init_menu(Links())
-        ##: Is this comment still true (re uniqueness)?
-        # the _tip must be set and be as unique as uid - see SettingsDialog
+        # also the label of the button in the settings dialog
         self._tip = button_tip or getattr(self.__class__, '_tip', uid)
         self.uid = uid
 

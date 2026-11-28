@@ -664,7 +664,6 @@ class Installer_ListStructure(_SingleInstallable):
     _help = _(u'Displays the folder structure of the selected installer (and '
               u'copies it to the system clipboard).')
 
-    @balt.conversation ##: no use ! _showLog returns immediately
     def Execute(self):
         """Return package structure as text."""
         log = LogFile()
