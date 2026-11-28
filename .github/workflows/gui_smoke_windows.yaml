@@ -10,10 +10,11 @@ on:
 
 env:
   PYTHONIOENCODING: utf-8
-  # what the branch is compared with - a commit reachable from a branch
-  BASELINE: fe057d5313a7a2a829641b5523c6e63683597181
-  # the tests to run, all of them if empty
-  TESTS: sc_docs.py sc_docs.py sc_docs.py zz_docviewer.py zz_shield.py
+  # what the branch is compared with - a commit reachable from a branch, here
+  # nightly before the fixes
+  BASELINE: 7e406d45f2909735dc769ed3334bde86eca9421c
+  # the tests to run, separated by spaces - all of them if empty
+  TESTS: ''
 
 jobs:
   gui:
