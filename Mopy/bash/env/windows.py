@@ -1143,11 +1143,6 @@ def testUAC(gameDataPath):
         global _isUAC
         _isUAC = True
 
-def setUAC(handle, uac=True):
-    """Calls the Windows API to set a button as UAC"""
-    if _isUAC and win32gui:
-        win32gui.SendMessage(handle, 0x0000160C, None, uac)
-
 @functools.cache
 def getJava():
     """Locate javaw.exe to launch jars from Bash."""
