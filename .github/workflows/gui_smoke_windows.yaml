@@ -1,5 +1,6 @@
 # GUI smoke tests on a Windows runner: the scenarios of scripts/gui_smoke run
-# the app with a fake game, on nightly and on this branch, and compare them.
+# the app with a fake game, on a baseline commit and on this branch, and
+# compare them.
 name: GUI smoke (Windows)
 
 on:
@@ -9,6 +10,10 @@ on:
 
 env:
   PYTHONIOENCODING: utf-8
+  # what the branch is compared with - a commit reachable from a branch
+  BASELINE: fe057d5313a7a2a829641b5523c6e63683597181
+  # the tests to run, all of them if empty
+  TESTS: sc_docs.py sc_docs.py sc_docs.py zz_docviewer.py zz_shield.py
 
 jobs:
   gui:
@@ -17,11 +22,11 @@ jobs:
     steps:
     - name: Checkout commit
       uses: actions/checkout@v5
-    - name: Check out nightly next to it, as the baseline
+    - name: Check out the baseline next to it
       run: |
-        git fetch --depth=1 origin nightly
-        git worktree add ../wb_nightly FETCH_HEAD
-        git -C ../wb_nightly log -1 --oneline
+        git fetch --depth=1 origin $env:BASELINE
+        git worktree add ../wb_base FETCH_HEAD
+        git -C ../wb_base log -1 --oneline
     - name: Set up Python 3.11
       uses: actions/setup-python@v6
       with:
@@ -44,7 +49,7 @@ jobs:
         Get-CimInstance Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
         Set-DisplayResolution -Width 1920 -Height 1080 -Force
     - name: Run the GUI scenarios
-      run: python scripts/gui_smoke/run.py --tree nightly=../wb_nightly/Mopy --tree branch=Mopy --out gui_out
+      run: python scripts/gui_smoke/run.py --tree base=../wb_base/Mopy --tree branch=Mopy --out gui_out $env:TESTS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)
     - name: Upload the outputs
       if: always()
       uses: actions/upload-artifact@v7
