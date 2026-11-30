@@ -1749,9 +1749,16 @@ tab. The directories skipped are:
             <td>File Name</td>
             <td>Shows the filename of the selected plugin. Note that changing
                 this does not change the filename in the Masters lists of any
-                dependent plugins. To change those as well, use
-                <a href="#mods-master-change-to">Change To...</a> on all
-                <a href="#mods-list-dependent">dependent plugins</a>.</td>
+                dependent plugins. Wrye Bash does remember the new name
+                though: once you
+                <a href="#mods-master-allow-editing">allow editing</a> of the
+                Masters list of a
+                <a href="#mods-list-dependent">dependent plugin</a> (or of a
+                save), the renamed master is shown bolded there and takes its
+                new name when you click on the list - see Masters below. You
+                can also use
+                <a href="#mods-master-change-to">Change To...</a> on the
+                dependent plugins.</td>
         </tr>
         <tr>
             <td>Modification Time</td>
@@ -1875,7 +1882,7 @@ tab. The directories skipped are:
                 cause file corruption.<br>
                 <br>
                 If editing is allowed, items that have been previously renamed
-                appear <span class="bolded">bolded</span> Upon clicking on the
+                appear <span class="bolded">bolded</span>. Upon clicking on the
                 masterlist they will take their renamed values and the
                 <em>Save</em> and <em>Cancel</em> buttons will be enabled. You
                 may click on Save to save the new master list, or on Cancel to
@@ -3193,7 +3200,7 @@ tab. The directories skipped are:
                 disables) the items' context menu entries.</td>
         </tr>
         <tr><td colspan="2" id="mods-master-clear-renames">Clear Renames</td>
-            <td>Clears the internal renames dictionary, meaning that maters
+            <td>Clears the internal renames dictionary, meaning that masters
                 that were previously renamed will no longer be automatically
                 renamed in future plugins' master lists.</td>
         </tr>
@@ -11672,7 +11679,7 @@ noted in the description of the tweak.</p>
                 disables) the items' context menu entries.</td>
         </tr>
         <tr><td colspan="2" id="saves-master-clear-renames">Clear Renames</td>
-            <td>Clears the internal renames dictionary, meaning that maters
+            <td>Clears the internal renames dictionary, meaning that masters
                 that were previously renamed will no longer be automatically
                 renamed in future plugins' master lists.</td>
         </tr>

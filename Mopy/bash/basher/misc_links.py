@@ -199,7 +199,7 @@ class Master_ChangeTo(_Master_EditList):
     def Execute(self):
         masterInfo = self._selected_info
         master_name = masterInfo.curr_name
-        #--File Dialog
+        # Let the user pick the plugin to change the master to
         mod_infos = bosh.modInfos
         wildcard = mod_infos.unhide_wildcard()
         newPath = self._askOpen(title=_('Change master name to:'),
@@ -207,7 +207,7 @@ class Master_ChangeTo(_Master_EditList):
                                 defaultFile=master_name, wildcard=wildcard)
         if not newPath: return
         newDir, newName = newPath.headTail
-        #--Valid directory?
+        # That plugin must be in the Data folder
         if newDir != mod_infos.store_dir:
             msg = _('File must be selected from %(data_folder)s folder.')
             self._showError(msg % {'data_folder': bush.game.mods_dir_name})
@@ -216,30 +216,9 @@ class Master_ChangeTo(_Master_EditList):
         if not (body_ext := mod_infos.check_filename(newName.s)) or (
                 new_fname := FName(''.join(body_ext))) == master_name:
             return
-        curr_master_names = {m.curr_name for m in self._data_store.values()}
-        parent_mi = masterInfo.parent_mod_info
-        # If the user is trying to fix a plugin with circular masters, allow
-        # any kind of reassignment - otherwise, run some sanity checks
-        if not parent_mi.has_circular_masters():
-            # Don't allow duplicate masters
-            if new_fname in curr_master_names:
-                self._showError(_('This plugin already has %(master_name)s as '
-                                  'a master.') % {'master_name': new_fname})
-                return
-            # Don't allow adding a master that makes the masters circular
-            altered_masters = [new_fname if m == master_name else m
-                               for m in parent_mi.masterNames]
-            if parent_mi.has_circular_masters(fake_masters=altered_masters):
-                self._showError(_('Having %(problem_master)s as a master '
-                                  'would cause this plugin to have circular '
-                                  'masters, i.e. depend on itself.') % {
-                    'problem_master': new_fname})
-                return
-        #--Save Name
-        if masterInfo.rename_if_present(new_fname):
-            ##: should be True but needs extra validation -> cycles?
-            bass.settings['bash.mods.renames'][
-                master_name] = masterInfo.curr_name
+        if err_msg := self.window.rename_master(masterInfo, new_fname):
+            self._showError(err_msg)
+        else:
             self.window.SetMasterlistEdited(repopulate=True)
 
 #------------------------------------------------------------------------------

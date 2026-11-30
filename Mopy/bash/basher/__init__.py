@@ -559,16 +559,24 @@ class MasterList(_ModsUIList):
     def _update_real_indices(self, new_file_info):
         """Updates the 'real' indices cache. Does nothing outside of saves."""
 
-    #--InitEdit
     def InitEdit(self):
-        #--Pre-clean
+        """Apply the stored renames to the masters that still have the name
+        they have in the file. We are called on every click, so we must not
+        follow chains (or cycles) of renames, nor rename what the user just
+        edited."""
+        mod_renames = settings['bash.mods.renames']
         edited = False
-        for mi, masterInfo in self.data_store.items():
-            newName = settings[u'bash.mods.renames'].get(
-                masterInfo.curr_name, None)
-            #--Rename only if corresponding modInfo is present
+        for masterInfo in self.data_store.values():
+            if masterInfo.curr_name != masterInfo.old_name:
+                continue # already renamed (or disabled)
+            newName = mod_renames.get(masterInfo.old_name)
+            # Renaming a master to itself is not an edit - and skip the
+            # renames that would leave us with duplicate or circular masters
+            if newName in (None, masterInfo.old_name) or \
+                    self._check_new_master(masterInfo, newName):
+                continue
+            # Rename only if the corresponding mod info is present
             edited |= bool(masterInfo.rename_if_present(newName))
-        #--Done
         if edited: self.SetMasterlistEdited(repopulate=True)
 
     def SetMasterlistEdited(self, repopulate=False):
@@ -600,21 +608,60 @@ class MasterList(_ModsUIList):
             return None, _('No items selected for renaming.')
 
     def OnLabelEdited(self, is_edit_cancelled, evt_label, evt_index, evt_item):
-        #--No change?
-        masterInfo = self.data_store[evt_item]
-        if masterInfo.rename_if_present(evt_label): # evt_label is the new name
-            self.SetMasterlistEdited()
-            bass.settings[u'bash.mods.renames'][
-                masterInfo.old_name] = masterInfo.curr_name
-            # populate, refresh must be called last
-            self.PopulateItem(evt_index, **self._cache_rui_structs())
-            return EventResult.FINISH ##: needed?
-        elif evt_label == u'':
+        # No change? wx passes the label we started editing along if the user
+        # accepts the edit as is - and, on GTK at least, if they cancel it
+        old_label = self.labels[self.allowed_cols[0]](self, evt_item)
+        if is_edit_cancelled or not evt_label or evt_label == str(old_label):
             return EventResult.CANCEL
+        if err_msg := self.rename_master(self.data_store[evt_item], evt_label):
+            showError(self, err_msg)
+            return EventResult.CANCEL
+        self.SetMasterlistEdited()
+        # populate, refresh must be called last
+        self.PopulateItem(evt_index, **self._cache_rui_structs())
+        return EventResult.FINISH ##: needed?
+
+    def rename_master(self, master_info, new_name):
+        """Rename a master of our file to the plugin named new_name, as the
+        user asked us to, and store the rename so we can apply it to the
+        masters of other files too (see InitEdit). Return an error message to
+        show to the user if we can't rename the master, else None."""
+        new_name = FName(new_name)
+        if new_name not in bosh.modInfos: # or it is there but is corrupted
+            return _('File %(selected_file)s does not exist or could not be '
+                     'read.') % {'selected_file': new_name}
+        if err_msg := self._check_new_master(master_info, new_name):
+            return err_msg
+        master_info.rename_if_present(new_name)
+        mod_renames = bass.settings['bash.mods.renames']
+        if master_info.curr_name == master_info.old_name:
+            # The master got back the name it has in the file
+            mod_renames.pop(master_info.old_name, None)
         else:
-            showError(self, _('File %(selected_file)s does not exist.') % {
-                'selected_file': evt_label})
-            return EventResult.CANCEL
+            mod_renames[master_info.old_name] = master_info.curr_name
+        return None
+
+    def _check_new_master(self, master_info, new_name):
+        """Check if renaming master_info to new_name would leave our file with
+        duplicate or circular masters - return the error message to show to
+        the user if so, else None."""
+        parent_mi = master_info.parent_mod_info
+        # If the user is trying to fix a plugin with circular masters, allow
+        # any kind of reassignment - otherwise, run some sanity checks
+        if parent_mi.has_circular_masters():
+            return None
+        new_masters = [new_name if m is master_info else m.curr_name
+                       for m in self.data_store.values()]
+        # Don't allow duplicate masters
+        if new_masters.count(new_name) > 1:
+            return _('This plugin already has %(master_name)s as a '
+                     'master.') % {'master_name': new_name}
+        # Don't allow adding a master that makes the masters circular
+        if parent_mi.has_circular_masters(fake_masters=new_masters):
+            return _('Having %(problem_master)s as a master would cause this '
+                     'plugin to have circular masters, i.e. depend on '
+                     'itself.') % {'problem_master': new_name}
+        return None
 
     #--GetMasters
     def GetNewMasters(self):
@@ -3693,14 +3740,15 @@ class BashFrame(WindowFrame):
 
     @staticmethod
     def CleanSettings():
-        """Cleans junk from settings before closing."""
-        #--Clean rename dictionary.
+        """Cleans junk from settings before saving them."""
+        # Clean the renames dictionary - drop the renames to plugins that are
+        # gone and the ones to the same name, that we used to store
         modNames = {*bosh.modInfos.corrupted}
         modNames.update(bosh.modInfos)
         bash_mod_renames = bass.settings['bash.mods.renames']
         # Make a copy, we may alter it in the loop
         for old_mname, new_mname in list(bash_mod_renames.items()):
-            if new_mname not in modNames:
+            if new_mname not in modNames or new_mname == old_mname:
                 del bash_mod_renames[old_mname]
         # Clean backup directories of old .es*/.es*f files
         for tc_store in (bosh.modInfos, bosh.saveInfos):
