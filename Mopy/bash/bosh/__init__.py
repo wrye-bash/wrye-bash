@@ -152,6 +152,7 @@ class MasterInfo:
         if mod_info is not None:
             self.curr_name = FName(str_or_fn)
             self.is_ghost = mod_info.is_ghost
+            self.mod_info = mod_info # status, flags etc. come from this one
         return mod_info
 
     def disable_master(self):
