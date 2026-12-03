@@ -159,7 +159,7 @@ def file_operation(operation: FileOperationType,
             f'on WINE this is expected, otherwise please report this issue. '
             f'Falling back to SHFileOperation or the standard library.')
         if operation is FileOperationType.DELETE and allow_undo:
-            # WINE's SHFileOperation recycles to the host's trash (send2trash
+            # WINE's SHFileOperation recycles to its trash (send2trash
             # uses IFileOperation) but stops at a missing file - the FOF_
             # flags are the low word of ours
             if srcs := [*filter(os.path.exists, sources_dests)]:
