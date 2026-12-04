@@ -100,7 +100,7 @@ def file_operation(operation: FileOperationType,
         Destinations may be anythin supporting the os.PathLike interface: str,
         bolt.Path, pathlib.Path, etc).
     :param allow_undo: If possible, preserve undo information so the operation
-        can be undone. For deletions, this will attempt to use the recylce bin.
+        can be undone. Deletions recycle; the OS may ask about what can't be.
     :param ask_confirm: If False, responds to any OS dialog boxes with "Yes to
         All". Was always True (or askYes) so made it dumb till we decide what
         to do - note `silent` is unused in common.file_operation
@@ -113,7 +113,8 @@ def file_operation(operation: FileOperationType,
         deletion operation, the final path will be None."""
     # Options for the file operation
     op_flgs = FileOperationFlags.NO_CONFIRM_MKDIR
-    if allow_undo: op_flgs |= FileOperator.UNDO_FLAGS
+    if allow_undo: # ifileoperation's WANTNUKEWARNING is FOF_NORECURSION
+        op_flgs |= FileOperator.UNDO_FLAGS | shellcon.FOF_WANTNUKEWARNING
     if silent: op_flgs |= FileOperator.FULL_SILENT_FLAGS # sets NO_CONFIMATION
     elif not ask_confirm: op_flgs |= FileOperationFlags.NO_CONFIMATION
     if rename_on_collision: op_flgs |= FileOperationFlags.RENAMEONCOLLISION
