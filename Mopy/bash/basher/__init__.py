@@ -561,23 +561,22 @@ class MasterList(_ModsUIList):
 
     def InitEdit(self):
         """Apply the stored renames to the masters that still have the name
-        they have in the file. We are called on every click, so we must not
-        follow chains (or cycles) of renames, nor rename what the user just
-        edited."""
-        mod_renames = settings['bash.mods.renames']
-        edited = False
+        they have in the file - we run on every click, so we must not follow
+        chains (or cycles) of renames, nor rename what the user edited."""
+        bash_mod_renames = settings['bash.mods.renames']
+        renamed = False
         for masterInfo in self.data_store.values():
             if masterInfo.curr_name != masterInfo.old_name:
                 continue # already renamed (or disabled)
-            newName = mod_renames.get(masterInfo.old_name)
+            newName = bash_mod_renames.get(masterInfo.old_name)
             # Renaming a master to itself is not an edit - and skip the
             # renames that would leave us with duplicate or circular masters
             if newName in (None, masterInfo.old_name) or \
                     self._check_new_master(masterInfo, newName):
                 continue
             # Rename only if the corresponding mod info is present
-            edited |= bool(masterInfo.rename_if_present(newName))
-        if edited: self.SetMasterlistEdited(repopulate=True)
+            renamed |= bool(masterInfo.rename_if_present(newName))
+        if renamed: self.SetMasterlistEdited(repopulate=True)
 
     def SetMasterlistEdited(self, repopulate=False):
         self._reList(repopulate)
@@ -621,11 +620,10 @@ class MasterList(_ModsUIList):
         self.PopulateItem(evt_index, **self._cache_rui_structs())
         return EventResult.FINISH ##: needed?
 
-    def rename_master(self, master_info, new_name):
-        """Rename a master of our file to the plugin named new_name, as the
-        user asked us to, and store the rename so we can apply it to the
-        masters of other files too (see InitEdit). Return an error message to
-        show to the user if we can't rename the master, else None."""
+    def rename_master(self, master_info, new_name) -> str | None:
+        """Rename a master to the plugin named new_name on behalf of the user
+        and store the rename for InitEdit to apply to the masters of other
+        files - return the error to show to the user if we can't."""
         new_name = FName(new_name)
         if new_name not in bosh.modInfos: # or it is there but is corrupted
             return _('File %(selected_file)s does not exist or could not be '
@@ -633,18 +631,17 @@ class MasterList(_ModsUIList):
         if err_msg := self._check_new_master(master_info, new_name):
             return err_msg
         master_info.rename_if_present(new_name)
-        mod_renames = bass.settings['bash.mods.renames']
+        bash_mod_renames = bass.settings['bash.mods.renames']
         if master_info.curr_name == master_info.old_name:
             # The master got back the name it has in the file
-            mod_renames.pop(master_info.old_name, None)
+            bash_mod_renames.pop(master_info.old_name, None)
         else:
-            mod_renames[master_info.old_name] = master_info.curr_name
+            bash_mod_renames[master_info.old_name] = master_info.curr_name
         return None
 
-    def _check_new_master(self, master_info, new_name):
-        """Check if renaming master_info to new_name would leave our file with
-        duplicate or circular masters - return the error message to show to
-        the user if so, else None."""
+    def _check_new_master(self, master_info, new_name) -> str | None:
+        """Return the error to show to the user if renaming master_info to
+        new_name would leave our file with duplicate or circular masters."""
         parent_mi = master_info.parent_mod_info
         # If the user is trying to fix a plugin with circular masters, allow
         # any kind of reassignment - otherwise, run some sanity checks
@@ -3742,13 +3739,13 @@ class BashFrame(WindowFrame):
     def CleanSettings():
         """Cleans junk from settings before saving them."""
         # Clean the renames dictionary - drop the renames to plugins that are
-        # gone and the ones to the same name, that we used to store
+        # gone, and the ones to the same name that we used to store
         modNames = {*bosh.modInfos.corrupted}
         modNames.update(bosh.modInfos)
         bash_mod_renames = bass.settings['bash.mods.renames']
         # Make a copy, we may alter it in the loop
         for old_mname, new_mname in list(bash_mod_renames.items()):
-            if new_mname not in modNames or new_mname == old_mname:
+            if new_mname not in modNames or new_mname == old_mname: ##:(734)
                 del bash_mod_renames[old_mname]
         # Clean backup directories of old .es*/.es*f files
         for tc_store in (bosh.modInfos, bosh.saveInfos):

@@ -444,10 +444,8 @@ settingDefaults = { # keep current naming format till refactored
     },
     'bash.mods.details.colWidths': {},
     'bash.mods.details.colReverse': {},
-    # Maps the name of a plugin to the name the user renamed it to, be it
-    # the plugin itself (in the details panel) or a master in a masters
-    # list. MasterList uses it to rename the masters of other plugins and
-    # saves - cleaned up in CleanSettings and by Clear Renames
+    # Old to new name of the plugins (or just masters) the user renamed -
+    # MasterList renames the masters of other plugins and saves accordingly
     'bash.mods.renames': {},
     'bash.mods.scanDirty': True,
     'bash.mods.ignore_dirty_vanilla_files': True,
