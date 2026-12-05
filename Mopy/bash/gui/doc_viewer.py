@@ -80,7 +80,7 @@ class ViewerMode(Enum):
 
 class WebViewer(_AComponent):
     """Implements an HTML & CSS renderer with JavaScript support. May not be
-    available on all platforms (see gui.webview.web_viewer_available()). Also
+    available on all platforms (see web_viewer_available()). Also
     creates three navigation buttons for going back and forwards in the
     browsing history and reloading the current page.
 
@@ -94,7 +94,7 @@ class WebViewer(_AComponent):
 
         :param parent: The object that this web viewer belongs to. May be a wx
             object or a component.
-        :param icon_list: A tuple of _wx.Bitmaps to use for the image buttons.
+        :param icon_list: A tuple of GuiImages to use for the image buttons.
             Order is back, forward, reload.
         :param buttons_parent: The object that the navigation buttons belong
             to. If None, the same parent will be used."""
@@ -223,64 +223,47 @@ class DocumentViewer(_AComponent):
         :param button_icons: A tuple of GuiImages to use for the image buttons.
             Order is back, forward, reload."""
         super().__init__(parent)
-        # init the fallback/plaintext widget
-        self._text_ctrl = TextArea(self, editable=False, auto_tooltip=False)
-        items = [self._text_ctrl]
+        # the viewers we have - the fallback/plaintext widget always
+        self._text_ctrl = TextArea(self, editable=False)
+        self._viewers = {ViewerMode.TEXT: self._text_ctrl}
         if web_viewer_available():
             # We can render HTML, create the WebViewer and use its buttons
-            self._html_ctrl = WebViewer(self, button_icons, parent)
-            self._prev_button, self._next_button, self._reload_button = \
-                self._html_ctrl.get_navigation_buttons()
-            items.append(self._html_ctrl)
-            self._text_ctrl.enabled = False
+            self._viewers[ViewerMode.HTML] = web_viewer = WebViewer(
+                self, button_icons, parent)
+            self._nav_buttons = web_viewer.get_navigation_buttons()
         else:
             # Emulate the buttons WebViewer would normally provide
-            self._prev_button = PureImageButton(parent, button_icons[0],
-                                                btn_tooltip='')
-            self._next_button = PureImageButton(parent, button_icons[1],
-                                                btn_tooltip='')
-            self._reload_button = PureImageButton(parent, button_icons[2],
-                                                  btn_tooltip='')
+            self._nav_buttons = tuple(
+                PureImageButton(parent, btn_icon, btn_tooltip='')
+                for btn_icon in button_icons)
         if pdf_viewer_available():
-            self._pdf_ctrl = PDFViewer(self)
-            items.append(self._pdf_ctrl)
-        VLayout(item_weight=4, item_expand=True, items=items).apply_to(self)
-        self.switch_to_text() # default to text
+            self._viewers[ViewerMode.PDF] = PDFViewer(self)
+        VLayout(item_weight=4, item_expand=True,
+                items=[*self._viewers.values()]).apply_to(self)
+        self._switch_to(ViewerMode.TEXT) # default to text
 
-    def _update_views(self, new_viewer_mode: ViewerMode):
-        """Internal method to switch between display types, as well as
-        update the state of the WebViewer buttons.
-
-        :param new_viewer_mode: The ViewerMode that we're switching to."""
-        if web_viewer_available():
-            self._html_ctrl.enabled = new_viewer_mode is ViewerMode.HTML
-            self._html_ctrl.visible = new_viewer_mode is ViewerMode.HTML
-            self._html_ctrl.update_buttons()
-        if pdf_viewer_available():
-            self._pdf_ctrl.enabled = new_viewer_mode is ViewerMode.PDF
-            self._pdf_ctrl.visible = new_viewer_mode is ViewerMode.PDF
-        self._text_ctrl.enabled = new_viewer_mode is ViewerMode.TEXT
-        self._text_ctrl.visible = new_viewer_mode is ViewerMode.TEXT
+    def _switch_to(self, viewer_mode: ViewerMode):
+        """Show the viewer of viewer_mode, hide and disable the others - the
+        buttons of the WebViewer follow it."""
+        for mode, viewer in self._viewers.items():
+            viewer.enabled = viewer.visible = mode is viewer_mode
+        if web_viewer := self._viewers.get(ViewerMode.HTML):
+            web_viewer.update_buttons()
+        self.update_layout()
 
     @property
     def fallback_text(self):
         """Returns the fallback text displayed by the text display."""
         return self._text_ctrl.text_content
 
-    @fallback_text.setter
-    def fallback_text(self, new_fallback):
-        """Changes the fallback text that will be displayed by the text
-        display, but does not switch to text mode - see switch_to_text()."""
-        self._text_ctrl.text_content = new_fallback
-
     def load_text(self, target_text):
-        """Switches to text mode (see switch_to_text()) and sets the
-        specified text as the unmodified contents of the text display."""
+        """Switches to text mode and sets the specified text as the unmodified
+        contents of the text display."""
         if not isinstance(target_text, str): # needs to be unicode by now
             raise StateError('DocumentViewer can only load unicode text.')
         self._text_ctrl.text_content = target_text
         self._text_ctrl.modified = False
-        self.switch_to_text()
+        self._switch_to(ViewerMode.TEXT)
 
     def is_text_modified(self):
         """Returns True if the text display has been marked as modified,
@@ -295,61 +278,34 @@ class DocumentViewer(_AComponent):
         """Changes whether or not the text display is editable."""
         self._text_ctrl.editable = text_editable
 
-    def switch_to_html(self):
-        """Disables the other viewers and switches to HTML mode, if WebViewer
-        is available."""
-        if not web_viewer_available(): return
-        self._update_views(new_viewer_mode=ViewerMode.HTML)
-        self.update_layout()
-
-    def switch_to_pdf(self):
-        """Disables the other viewers and switches to PDF mode, if PDFViewer is
-        available."""
-        if not pdf_viewer_available(): return
-        self._update_views(new_viewer_mode=ViewerMode.PDF)
-        self.update_layout()
-
-    def switch_to_text(self):
-        """Disables the other viewers and switches to raw text mode."""
-        self._update_views(new_viewer_mode=ViewerMode.TEXT)
-        self.update_layout()
-
     def get_buttons(self):
         """Returns the three navigation buttons as a tuple. Order is prev,
         next, reload."""
-        return self._prev_button, self._next_button, self._reload_button
+        return self._nav_buttons
 
-    def try_load_html(self, file_path):
-        """Load a HTML file if WebViewer is available, or load the text.
+    def load_file(self, file_path, viewer_mode=ViewerMode.HTML, *,
+                  text_fallback=None):
+        """Load a file in the viewer of viewer_mode. If we do not have that
+        viewer - or, for a PDF, the file is not one - load text_fallback,
+        else the file as text.
 
         :param file_path: A bolt.Path instance or a unicode string."""
-        if web_viewer_available():
-            self._html_ctrl.clear_history()
-            self._html_ctrl.open_file(u'%s' % file_path)
-            self.switch_to_html()
+        viewer = self._viewers.get(viewer_mode)
+        if viewer_mode is ViewerMode.PDF:
+            with open(file_path, 'rb') as ins:
+                if ins.read(4) != b'%PDF':
+                    deprint(f'{file_path} is not a valid PDF')
+                    viewer = None
+        if viewer is None and text_fallback is not None:
+            self.load_text(text_fallback)
+        elif viewer is None or viewer_mode is ViewerMode.TEXT:
+            # We can't assume that this is UTF-8 - e.g. some official Beth
+            # docs in Morrowind are cp1252. However, it most likely is UTF-8
+            # or UTF-8-compatible (ASCII), so try that first.
+            with open(file_path, 'rb') as ins:
+                self.load_text(decoder(ins.read(), 'utf-8'))
         else:
-            self.try_load_text(file_path)
-
-    def try_load_pdf(self, file_path):
-        """Load a PDF file if PDFViewer is available, or load the text.
-
-        :param file_path: A bolt.Path instance or a unicode string."""
-        with open(file_path, u'rb') as ins:
-            pdf_valid = ins.read(4) == b'%PDF'
-        if not pdf_valid:
-            deprint(f'{file_path} is not a valid PDF')
-        if pdf_valid and pdf_viewer_available():
-            self._pdf_ctrl.open_file(f'{file_path}')
-            self.switch_to_pdf()
-        else:
-            self.try_load_text(file_path)
-
-    def try_load_text(self, file_path):
-        """Load a file as raw text.
-
-        :param file_path: A bolt.Path instance or a unicode string."""
-        # We can't assume that this is UTF-8 - e.g. some official Beth docs in
-        # Morrowind are cp1252. However, it most likely is UTF-8 or
-        # UTF-8-compatible (ASCII), so try that first.
-        with open(file_path, 'rb') as ins:
-            self.load_text(decoder(ins.read(), u'utf-8'))
+            if viewer_mode is ViewerMode.HTML:
+                viewer.clear_history()
+            viewer.open_file(f'{file_path}')
+            self._switch_to(viewer_mode)
