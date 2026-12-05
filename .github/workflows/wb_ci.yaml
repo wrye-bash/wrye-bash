@@ -39,8 +39,6 @@ jobs:
       run: |
         cp "scripts/build/standalone/dist/Wrye Bash.exe" Mopy
         cp LICENSE.md Mopy/LICENSE.md
-#    - name: Create Apps folder # does not work
-#      run: mkdir Mopy/Apps
     - name: Upload Standalone Build Artifact
       uses: actions/upload-artifact@v7
       with:
