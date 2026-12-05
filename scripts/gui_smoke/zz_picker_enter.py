@@ -1,5 +1,5 @@
 """Real Enter keys in path pickers and text fields of a dialog whose default button is OK: who gets the Enter?"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *
 dlg = wx.Dialog(None, title='pickers', size=(500, 400))
 calls = []
@@ -28,6 +28,8 @@ def enter(native, key):
     native.SetFocus(); pump(4)
     focused = wx.Window.FindFocus() is native
     del calls[:]; press(key); pump(10)
+    for _i in range(25): # GTK clicks the default button 0.3 s after the key
+        time.sleep(0.02); pump(2)
     return focused, list(calls)
 for name, f in fields:
     for key, kname in ((wx.WXK_RETURN, 'Enter'), (wx.WXK_NUMPAD_ENTER, 'keypad Enter')):

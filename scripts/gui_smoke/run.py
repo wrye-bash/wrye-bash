@@ -22,6 +22,7 @@ _NOISE = re.compile(r'Debug: |Gtk-(CRITICAL|WARNING)|send2trash missing|'
 def _normalize(line):
     line = re.sub(r'0x[0-9a-fA-F]+', '0x?', line)
     line = re.sub(r'\b\d\d:\d\d:\d\d(\.\d+)?\b', '<time>', line)
+    line = re.sub(r'\btmp[a-z0-9_]{8}\b', 'tmp?', line) # tempfile's names
     return line.rstrip()
 
 def _kill(proc):
