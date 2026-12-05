@@ -220,9 +220,6 @@ def init_app_links(_apps_dir):
 def testUAC(_gameDataPath):
     pass # Noop on Linux
 
-def setUAC(_handle, _uac=True):
-    pass # Noop on Linux
-
 def is_uac():
     return False # Not a thing on Linux
 

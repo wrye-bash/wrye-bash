@@ -76,12 +76,7 @@ class PatchDialog(DialogWindow):
         #--GUI elements
         self.gExecute = OkButton(self, btn_label=_('Build Patch'),
                                  on_click=self.PatchExecute)
-        # TODO(nycz): somehow move setUAC further into env?
-        # Note: for this to work correctly, it needs to be run BEFORE
-        # appending a menu item to a menu (and so, needs to be enabled/
-        # disabled prior to that as well.
-        # TODO(nycz): DEWX - Button.GetHandle
-        env.setUAC(self.gExecute._native_widget.GetHandle(), True)
+        self.gExecute.show_uac_shield(env.is_uac())
         self.gSelectAll = SelectAllButton(self, on_click=
             lambda: self._mass_select_recursive(True))
         self.gDeselectAll = DeselectAllButton(self, on_click=
@@ -175,8 +170,9 @@ class PatchDialog(DialogWindow):
             #--Do it
             log = bolt.LogFile()
             patchFile = self.bashed_patch
+            # not empty - _update_ok_btn disables Build Patch then
             enabled_patchers = [p.get_patcher_instance(patchFile) for p in
-                                self._gui_patchers if p.isEnabled] ##: what happens if empty
+                                self._gui_patchers if p.isEnabled]
             patchFile.init_patchers_data(enabled_patchers, SubProgress(progress, 0, 0.1)) #try to speed this up!
             patchFile.initFactories(SubProgress(progress,0.1,0.2)) #no speeding needed/really possible (less than 1/4 second even with large LO)
             patchFile.scanLoadMods(SubProgress(progress,0.2,0.8)) #try to speed this up!
