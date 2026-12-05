@@ -1,7 +1,7 @@
 """The add-tags button of the Mods details: opened by the mouse (left down) and from the keyboard (button click)."""
 import os, sys, gc, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sclib import pump
+from sclib import pump, activate, press
 def run(frame, shot, log, auto):
     import wx
     from bash import basher
@@ -26,8 +26,19 @@ def run(frame, shot, log, auto):
         log('left down: handled (finished, so no click follows)', handled, '| popups shown', len(ps),
             '| at the mouse:', bool(ps) and tuple(ps[0]._native_widget.GetScreenPosition()) == tuple(nat.ClientToScreen(wx.Point(4, 5))))
         close()
-        nat.SetFocus(); pump(4); wx.UIActionSimulator().Char(wx.WXK_SPACE); pump(12)
-        log('real Space key with the button focused (focus may not work without a window manager): popups shown', len(popups()))
+        activate(nat) # Windows sends the simulated keys to the active window only
+        nat.SetFocus()
+        for _i in range(40): # the focus moves on a later event
+            if wx.Window.FindFocus() is nat: break
+            pump(1)
+        if wx.Window.FindFocus() is nat:
+            press(wx.WXK_SPACE)
+            for _i in range(60): # the popup opens on the click the key makes
+                if popups(): break
+                pump(1)
+            log('real Space key with the button focused: popups shown', len(popups()))
+        else: # GTK without a window manager may not move the focus
+            log('real Space key: the button did not get the focus, not pressed')
         close()
         uil.ClearSelected(); pump(6)
         ev = wx.CommandEvent(wx.wxEVT_BUTTON, nat.GetId()); ev.SetEventObject(nat); nat.GetEventHandler().ProcessEvent(ev); pump(6)

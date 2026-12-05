@@ -18,7 +18,7 @@ def run(frame, shot, log, auto):
         x, y = lc.ClientToScreen((r.x + 60, r.y + r.height // 2 + hdr))
         return x, y
     (sx, sy), (dx, dy) = center(src), center(dst)
-    log('item rects:', tuple(lc.GetItemRect(src)), tuple(lc.GetItemRect(dst)), 'header offset', lc._header_offset, 'screen', (sx, sy), (dx, dy))
+    log('item rects:', tuple(lc.GetItemRect(src)), tuple(lc.GetItemRect(dst)), 'header offset', lc._header_offset, 'dragged by', (dx - sx, dy - sy))
     sim = wx.UIActionSimulator()
     steps = [lambda: sim.MouseMove(sx, sy), lambda: sim.MouseDown()]
     n = 12

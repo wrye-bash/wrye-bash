@@ -12,8 +12,12 @@ def run(frame, shot, log, auto):
         kids = [(type(c).__name__, c.IsShown(), c.IsEnabled()) for c in viewer._native_widget.GetChildren()]
         return [k for k, s, e in kids if s], [k for k, s, e in kids if s != e]
     def view(viewer):
+        buttons = [b.enabled for b in viewer.get_buttons()]
+        if 'WebView' in shown(viewer)[0]:
+            # back and forward follow the history of the web view, that changes as pages load - on their own time
+            buttons[:2] = ['history'] * 2
         return f'shows {shown(viewer)[0]} (shown but disabled or the reverse: {shown(viewer)[1]}) | text {viewer.fallback_text[:26]!r} | ' \
-               f'modified {viewer.is_text_modified()} | buttons {[b.enabled for b in viewer.get_buttons()]}'
+               f'modified {viewer.is_text_modified()} | buttons {buttons}'
     docs = bosh.modInfos.store_dir.join('Docs'); docs.makedirs()
     files = {'Alpha Mod.esp': ('alpha.html', b'<html><body><p>alpha html</p></body></html>'),
              'Beta & Gamma.esp': ('beta.txt', b'beta plain text'),
