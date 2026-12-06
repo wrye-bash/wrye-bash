@@ -1,6 +1,6 @@
-# Stale rows below the list controls on Wine (754): scripts/wine_754/lists.py
-# under Wine and the Windows Python, on wxPython 4.2.5 and 4.3.2, for nightly
-# and for nightly with scripts/wine_754/fix.patch.
+# Stale rows in the list controls on Wine (754): scripts/wine_754/lists.py
+# under Wine (Ubuntu's 9.0 and WineHQ's stable) and the Windows Python, on
+# wxPython 4.2.5 and 4.3.2, for nightly and nightly with wine_754/fix.patch.
 name: Wine lists (754)
 
 on:
@@ -15,8 +15,14 @@ env:
 
 jobs:
   wine:
+    strategy:
+      fail-fast: false
+      matrix:
+        wine: [ubuntu, winehq]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      WINE_FROM: ${{ matrix.wine }}
     steps:
     - name: Checkout commit
       uses: actions/checkout@v5
@@ -28,11 +34,22 @@ jobs:
         git -C ../fixed apply "$GITHUB_WORKSPACE/scripts/wine_754/fix.patch"
         git -C ../nightly log -1 --oneline
         git -C ../fixed diff --stat
-    - name: Wine and the Windows Python
+    - name: Wine (${{ matrix.wine }}) and the Windows Python
       run: |
-        sudo apt-get update -q
-        sudo apt-get install -y -q --no-install-recommends wine64 wine xvfb
-        wine64 --version || wine --version
+        if [ "$WINE_FROM" = winehq ]; then # its wine-stable needs its i386 part
+          sudo dpkg --add-architecture i386
+          sudo mkdir -pm755 /etc/apt/keyrings
+          wget -qO- https://dl.winehq.org/wine-builds/winehq.key \
+            | sudo gpg --dearmor -o /etc/apt/keyrings/winehq-archive.key -
+          sudo wget -qNP /etc/apt/sources.list.d/ \
+            https://dl.winehq.org/wine-builds/ubuntu/dists/noble/winehq-noble.sources
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends winehq-stable xvfb
+        else
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends wine64 wine xvfb
+        fi
+        wine --version
         curl -sSL -o py.nupkg https://api.nuget.org/v3-flatcontainer/python/3.11.9/python.3.11.9.nupkg
         unzip -q py.nupkg 'tools/*' -d winpy
         xvfb-run -a wine winpy/tools/python.exe -c "import sys; print(sys.version)"
@@ -55,5 +72,5 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v7
       with:
-        name: wine-754-out
+        name: wine-754-${{ matrix.wine }}
         path: out
