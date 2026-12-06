@@ -1,0 +1,59 @@
+# Stale rows below the list controls on Wine (754): scripts/wine_754/lists.py
+# under Wine and the Windows Python, on wxPython 4.2.5 and 4.3.2, for nightly
+# and for nightly with scripts/wine_754/fix.patch.
+name: Wine lists (754)
+
+on:
+  push:
+    branches: ['claude/epic-hopper-zgj7u6']
+    paths: ['scripts/wine_754/**', '.github/workflows/wine_754.yaml']
+  workflow_dispatch:
+
+env:
+  WINEDEBUG: -all
+  WINEDLLOVERRIDES: mscoree,mshtml=
+
+jobs:
+  wine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+    - name: Checkout commit
+      uses: actions/checkout@v5
+    - name: Nightly, and nightly with the fix
+      run: |
+        git fetch --depth=1 origin nightly
+        git worktree add ../nightly FETCH_HEAD
+        git worktree add ../fixed FETCH_HEAD
+        git -C ../fixed apply "$GITHUB_WORKSPACE/scripts/wine_754/fix.patch"
+        git -C ../nightly log -1 --oneline
+        git -C ../fixed diff --stat
+    - name: Wine and the Windows Python
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q --no-install-recommends wine64 wine xvfb
+        wine64 --version || wine --version
+        curl -sSL -o py.nupkg https://api.nuget.org/v3-flatcontainer/python/3.11.9/python.3.11.9.nupkg
+        unzip -q py.nupkg 'tools/*' -d winpy
+        xvfb-run -a wine winpy/tools/python.exe -c "import sys; print(sys.version)"
+    - name: The requirements, wxPython 4.2.5 and 4.3.2 apart
+      run: |
+        pip="xvfb-run -a wine winpy/tools/python.exe -m pip install -q --disable-pip-version-check"
+        $pip chardet==5.2.0 pywin32==311 vdf==3.4 ifileoperation==1.2.6 six
+        $pip --target wx42 wxPython==4.2.5
+        $pip --target wx43 wxPython==4.3.2
+    - name: Refill the lists, show them again
+      run: |
+        for wxv in wx42 wx43; do
+          for tree in nightly fixed; do
+            xvfb-run -a -s "-screen 0 1280x1024x24" wine winpy/tools/python.exe \
+              scripts/wine_754/lists.py ../$tree/Mopy $wxv "$wxv $tree" out \
+              2>&1 | grep -v '^\s*$' || true
+          done
+        done
+    - name: Upload the screenshots
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: wine-754-out
+        path: out
