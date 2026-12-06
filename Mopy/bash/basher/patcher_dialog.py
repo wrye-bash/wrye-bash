@@ -76,7 +76,7 @@ class PatchDialog(DialogWindow):
         #--GUI elements
         self.gExecute = OkButton(self, btn_label=_('Build Patch'),
                                  on_click=self.PatchExecute)
-        self.gExecute.show_uac_shield(env.is_uac())
+        if env.is_uac(): self.gExecute.show_uac_shield()
         self.gSelectAll = SelectAllButton(self, on_click=
             lambda: self._mass_select_recursive(True))
         self.gDeselectAll = DeselectAllButton(self, on_click=
