@@ -74,7 +74,6 @@ class _AMorrowindGameInfo(PatchGame):
         return bass_dirs['app']
 
     class Ck(GameInfo.Ck):
-        ck_abbrev = u'TESCS'
         long_name = u'Construction Set'
         exe = u'TES Construction Set.exe'
         image_name = 'tescs%s.png'

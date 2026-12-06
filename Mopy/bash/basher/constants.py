@@ -450,6 +450,12 @@ settingDefaults = { # keep current naming format till refactored
     'bash.mods.export.skip': '',
     'bash.mods.export.deprefix': '',
     'bash.mods.export.skipcomments': False,
+    #--Launchers: {os_name: {uid: {'path'|'args'|'start_in'|'icon': value}}}
+    # - this game's custom ones, see launcher_settings in settings_dialog
+    'bash.launchers.custom': {},
+    # the types of status bar buttons listed in the Status Bar page
+    'bash.launchers.shown': {'predefined': True, 'custom': True,
+        'other': True, 'hidden': True, 'not_found': False},
     #--Wrye Bash: Saves
     'bash.saves.cols': ['File', 'Modified', 'Size', 'PlayTime', 'Player',
                         'Cell'],
@@ -530,6 +536,10 @@ oblivion_tools = {
         'root_dirs': 'app', 'subfolders': ('Modding Tools', 'Tabula')}),
     'Tes4FilesPath': ('TES4Files.exe', 'TES4Files', {
         'root_dirs': 'app', 'subfolders': 'Tools'}),
+    'MAP': ('Mapa v 3.52.exe',
+            'Interactive Map of Cyrodiil and Shivering Isles', {
+                'root_dirs': 'app', 'subfolders': ('Modding Tools',
+                    'Interactive Map of Cyrodiil and Shivering Isles 3.52')}),
 }
 
 oblivion_java_tools = {
@@ -659,10 +669,6 @@ audio_tools = {
 misc_tools = {
     'Fraps': ('Fraps.exe', 'Fraps', {
         'root_dirs': [GPath(r'C:\Fraps')]}),
-    'MAP': ('Mapa v 3.52.exe',
-            'Interactive Map of Cyrodiil and Shivering Isles', {
-                'root_dirs': 'app', 'subfolders': ('Modding Tools',
-                    'Interactive Map of Cyrodiil and Shivering Isles 3.52')}),
     'LogitechKeyboard': ('LGDCore.exe', 'LogitechKeyboard', {
         'subfolders': ('Logitech', 'GamePanel Software', 'G-series Software')}
                          ),

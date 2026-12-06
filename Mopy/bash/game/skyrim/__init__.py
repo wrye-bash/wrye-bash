@@ -60,7 +60,6 @@ class ASkyrimGameInfo(PatchGame):
     ]
 
     class Ck(GameInfo.Ck):
-        ck_abbrev = u'CK'
         long_name = u'Creation Kit'
         exe = u'CreationKit.exe'
         image_name = 'creationkit%s.png'

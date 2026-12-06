@@ -135,7 +135,8 @@ def _emulate_startup():
     _wx_app = _BaseApp()
     # bush needs _() to be available, so need to do to install NullTranslations
     from .. import localize
-    from .. import bush
+    from .. import bass, bolt, bush
+    bass.dirs['mods'] = bolt.GPath('mods') # for Skyrim VR's ESL dll check
     # noinspection PyProtectedMember
     bush._supportedGames()
     from ..game.patch_game import PatchGame

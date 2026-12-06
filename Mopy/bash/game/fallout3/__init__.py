@@ -62,7 +62,6 @@ class AFallout3GameInfo(PatchGame):
     ]
 
     class Ck(GameInfo.Ck):
-        ck_abbrev = u'GECK'
         long_name = u'Garden of Eden Creation Kit'
         exe = u'GECK.exe'
         se_args = ('-editor',)

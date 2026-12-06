@@ -30,6 +30,7 @@ import functools
 import json
 import os
 import shlex
+import shutil
 import sys
 import webbrowser
 import winreg
@@ -39,7 +40,7 @@ from ctypes import POINTER, WINFUNCTYPE, Structure, Union, byref, c_int, \
     c_wchar_p, sizeof, windll, wintypes, wstring_at
 from ctypes.wintypes import MAX_PATH as _MAX_PATH
 from itertools import chain
-from subprocess import Popen
+from subprocess import CREATE_DEFAULT_ERROR_MODE, Popen, list2cmdline
 from uuid import UUID
 
 try:
@@ -183,46 +184,26 @@ BTN_NO                          = 5104
 GOOD_EXITS                      = (BTN_OK, BTN_YES)
 
 # Internals ===================================================================
-__folderIcon = None # cached here
 def _get_default_app_icon(idex, target):
-    # Use the default icon for that file type
-    try:
-        if target.is_dir():
-            global __folderIcon
-            if __folderIcon:
-                filedata = __folderIcon
-            else:
-                # Special handling of the Folder icon
-                folderkey = winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, 'Folder')
-                iconkey = winreg.OpenKey(folderkey, 'DefaultIcon')
-                filedata = winreg.EnumValue(iconkey, 0)
-                # filedata == ('', '%SystemRoot%\\System32\\shell32.dll,3', 2)
-                filedata = filedata[1]
-                __folderIcon = filedata
-        else:
-            file_association = winreg.QueryValue(winreg.HKEY_CLASSES_ROOT,
-                                                 target.cext)
-            pathKey = winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, # raises FNFE
-                                     f'{file_association}\\DefaultIcon')
-            filedata = winreg.EnumValue(pathKey, 0)[1]
-            winreg.CloseKey(pathKey)
-        if not os.path.isabs(filedata) or not os.path.isfile(filedata):
-            filedata, idex = filedata.split(',')
-            filedata = os.path.expandvars(filedata)
-            if not os.path.isabs(filedata):
-                # Get the correct path to the dll
-                for dir_ in os.environ['PATH'].split(';'):
-                    test = os.path.join(dir_, filedata)
-                    if os.path.exists(test):
-                        filedata = test
-                        break
-    except FileNotFoundError:
-        _deprint(f'Error finding icon for {target}')
-    except (OSError, ValueError): # no comma in filedata, or more than one
-        _deprint(f'Error finding icon for {target}', traceback=True)
-    else:
-        return _GPath(filedata), idex
-    return undefinedPath, idex
+    """Return the icon Explorer shows for the type of target - the one of the
+    program the user chose to open it with - as (path, index)."""
+    icon_loc = ctypes.create_unicode_buffer(1024)
+    if windll.shlwapi.AssocQueryStringW(0, 15, # ASSOCSTR_DEFAULTICON
+            'Folder' if target.is_dir() else target.cext, None, icon_loc,
+            byref(c_ulong(len(icon_loc)))):
+        _deprint(f'No icon for the file type of {target}')
+        return undefinedPath, idex
+    icon_path, sep, icon_dex = icon_loc.value.rpartition(',')
+    if not (sep and (icon_dex := icon_dex.strip()).removeprefix(
+            '-').isdecimal()): # not 'path,index'
+        icon_path, icon_dex = icon_loc.value, idex
+    # maybe quoted or with %VARS% - '%1' is the file's own icon, none here
+    icon_path = win32api.ExpandEnvironmentStrings(icon_path.strip('"'))
+    if not os.path.isabs(icon_path): # a dll on the PATH, like shell32.dll
+        for dir_ in os.environ['PATH'].split(';'):
+            if os.path.isfile(test := os.path.join(dir_, icon_path)):
+                return _GPath(test), icon_dex
+    return _GPath(icon_path), icon_dex
 
 def _query_string_field_version(file_name, version_prefix):
     """
@@ -286,7 +267,7 @@ class _LegacyWindowsStoreFinder(object):
     }
 
     def __init__(self):
-        self.info_cache = {} # app_name -> _LegacyWinAppInfo
+        self.info_cache = {} # package_name -> _LegacyWinAppInfo
 
     @staticmethod
     def _read_registry_string(reg_key, string_name):
@@ -374,7 +355,7 @@ class _LegacyWindowsStoreFinder(object):
         return parts[1]
 
     @staticmethod
-    def _get_manifest_info(mutable_location, app_name):
+    def _get_manifest_info(mutable_location, appname):
         version = None
         entry_point = u''
         try:
@@ -388,7 +369,7 @@ class _LegacyWindowsStoreFinder(object):
             entry_template = u'./{%s}Applications/{%s}Application[@Id]' \
                              u'[@EntryPoint][@Executable]'
             # First get the version
-            identity = root.find(version_template % (namespace, app_name))
+            identity = root.find(version_template % (namespace, appname))
             if identity is not None:
                 # NOTE: `if identity` throws a FutureWarning
                 version = identity.get(u'Version')
@@ -401,11 +382,11 @@ class _LegacyWindowsStoreFinder(object):
             pass
         return version, entry_point
 
-    def get_app_info(self, app_name, publisher_name=None):
+    def get_app_info(self, appname, publisher_name=None):
         """Public interface: returns a _LegacyWinAppInfo object with all applicable
         information about the application."""
         publisher_id = self._developer_ids.get(publisher_name)
-        package_name = f'{app_name}_{publisher_id}'
+        package_name = f'{appname}_{publisher_id}'
         try:
             return self.info_cache[package_name]
         except KeyError:
@@ -425,7 +406,7 @@ class _LegacyWindowsStoreFinder(object):
             install_time = self._get_package_install_time(package_name,
                                                           full_name)
             version, entry_point = self._get_manifest_info(mutable_location,
-                                                           app_name)
+                                                           appname)
             if not version:
                 version = self._get_package_version_from_full_name(full_name)
             version = _parse_version_string(version)
@@ -1053,62 +1034,61 @@ def get_local_app_data_path(_submod):
     return (_GPath(_get_known_path(_FOLDERID.LocalAppData)),
             _(u'Folder path retrieved via SHGetKnownFolderPath'))
 
-def init_app_links(apps_dir) -> list[tuple[_Path, list[_Path] | None, str]]:
-    """Scan Mopy/Apps folder for shortcuts (.lnk files). Windows only !
+def get_app_icon(target: _Path, idex=0) -> _Path | None:
+    """Return the location of the icon Windows displays for target, as an
+    'icon file;index' Path that wx loads as an .ico (see _BmpFromIcoPath), or
+    None if there is no such file - for files holding icons, like exes, dlls
+    or icls, the idex-th icon."""
+    if win32gui and target.is_file() and idex < win32gui.ExtractIconEx(
+            target.s, -1): # -1 queries the number of icons in the file
+        icon_path = target
+    elif target.cext == '.exe': # generic exe icon, hardcoded and good to go
+        icon_path, idex = _GPath(os.path.expandvars(
+            r'%SystemRoot%\System32\shell32.dll')), '2'
+    else: # the icon of the file type, or of folders
+        icon_path, idex = _get_default_app_icon(idex, target)
+    return _GPath(f'{icon_path.s};{idex}') if icon_path.exists() else None
+
+def init_app_links(apps_dir) -> list[tuple[_Path, _Path, str, str, str]]:
+    """Read the shortcuts (.lnk files) in the Mopy/Apps folder - Windows only!
+    ##:(734:570) Only used to import them as custom launchers once, see
+    InitStatusBar.
 
     :param apps_dir: the absolute Path to Mopy/Apps folder
-    :return: a list of shortcut properties (exe_path, icon_path, descr)."""
-    init_params = []
-    shortcuts = {}
+    :return: a list of (shortcut, target, arguments, working dir, icon)
+        tuples, missing targets included - msi shortcuts target the shortcut
+        itself."""
+    shortcuts = []
     try:
-        try:
-            sh = win32client.Dispatch('WScript.Shell')
-            for lnk in top_level_files(apps_dir):
-                if lnk.fn_ext == '.lnk':
-                    lnk = apps_dir.join(lnk)
-                    shortcut = sh.CreateShortCut(lnk.s)
-                    descr = shortcut.Description
-                    if not descr:
-                        descr = None # means 'use filename'
-                    shortcuts[lnk] = (shortcut.TargetPath,
-                        # shortcut.WorkingDirectory, shortcut.Arguments,
-                        shortcut.IconLocation, descr)
-        except:
-            _deprint('Error initializing shortcuts:', traceback=True)
-    except AttributeError:
-        pass  # win32client is None
-    for path, (target, win_icon_location, shortcut_descr) in shortcuts.items():
-        # msi shortcuts: dc0c8de
-        target = path if target.lower().find(r'installer\{') != -1 else _GPath(
-            target)
-        if not target.exists(): continue
-        # Target exists - extract path, icon and shortcut_descr
-        # First try a custom icon - undocumented! let it stay so as we will
-        # eventually nuke the Apps folder - we can always allow pointing to
-        # a custom icon once we have a "Launchers" page in settings
-        custom_icon_paths = [apps_dir.join(f'{path.sbody}{x}.png') for x in
-                             (16, 24, 32)]
-        if not custom_icon_paths[0].exists(): # try the shortcut specified icon
-            win_icon_path, idex = win_icon_location.split(',')
-            if win_icon_path == '':
-                if target.cext == u'.exe':
-                    if win32gui and win32gui.ExtractIconEx(target.s, -1):
-                        # -1 queries num of icons embedded in the exe
-                        win_icon_path = target
-                    else: # generic exe icon, hardcoded and good to go
-                        win_icon_path, idex = _GPath(os.path.expandvars(
-                            r'%SystemRoot%\System32\shell32.dll')), '2'
-                else:
-                    win_icon_path, idex = _get_default_app_icon(idex, target)
-            else:
-                win_icon_path = _GPath(win_icon_path)
-            if win_icon_path.exists():
-                g_path = _GPath(';'.join((win_icon_path.s, idex)))  ##: huh?
-                custom_icon_paths = [g_path] * 3
-            else:
-                custom_icon_paths = None
-        init_params.append((path, custom_icon_paths, shortcut_descr))
-    return init_params
+        sh = win32client.Dispatch('WScript.Shell')
+        for lnk in top_level_files(apps_dir):
+            if lnk.fn_ext != '.lnk': continue
+            lnk = apps_dir.join(lnk)
+            shortcut = sh.CreateShortCut(lnk.s)
+            target = shortcut.TargetPath
+            # the shell expands them, Popen and os.startfile won't
+            lnk_args = win32api.ExpandEnvironmentStrings(shortcut.Arguments)
+            # the shell expands and unquotes it, os.chdir won't (set_cwd)
+            start_in = win32api.ExpandEnvironmentStrings(
+                shortcut.WorkingDirectory).strip('"')
+            if not os.path.isdir(start_in): start_in = ''
+            if target.lower().find(r'installer\{') != -1: # msi: dc0c8de
+                target, lnk_args, start_in = lnk, '', ''
+            elif not (target := _GPath(target)): # a shell item, or broken
+                continue
+            # 'path,index' - skip the first icon of the target, displayed
+            # anyway
+            icon = win32api.ExpandEnvironmentStrings(shortcut.IconLocation)
+            icon_path, _sep, icon_dex = icon.rpartition(',')
+            if (png := apps_dir.join(f'{lnk.sbody}32.png')).exists():
+                icon = png.s # the undocumented custom icons of the Apps folder
+            elif not icon_path or (_GPath(icon_path) == target and
+                                   icon_dex in ('', '0')):
+                icon = ''
+            shortcuts.append((lnk, target, lnk_args, start_in, icon))
+    except Exception:
+        _deprint('Error reading the Apps folder shortcuts:', traceback=True)
+    return shortcuts
 
 @functools.cache
 def get_file_version(filename, *, __ignored=((1, 0, 0, 0), (0, 0, 0, 0))):
@@ -1159,24 +1139,11 @@ def getJava():
         if java_bin_path.is_file(): return java_bin_path
     except KeyError: # no JAVA_HOME
         pass
-    sys_root = _GPath(os.environ[u'SYSTEMROOT'])
-    # Default location: Windows\System32\javaw.exe
-    java_bin_path = sys_root.join(u'system32', u'javaw.exe')
-    if not java_bin_path.is_file():
-        # 1st possibility:
-        #  - Bash is running as 32-bit
-        #  - The only Java installed is 64-bit
-        # Because Bash is 32-bit, Windows\System32 redirects to
-        # Windows\SysWOW64.  So look in the ACTUAL System32 folder
-        # by using Windows\SysNative
-        java_bin_path = sys_root.join(u'sysnative', u'javaw.exe')
-    if not java_bin_path.is_file():
-        # 2nd possibility
-        #  - Bash is running as 64-bit
-        #  - The only Java installed is 32-bit
-        # So javaw.exe would actually be in Windows\SysWOW64
-        java_bin_path = sys_root.join(u'syswow64', u'javaw.exe')
-    return java_bin_path
+    # where Java installers put it - System32 is on the PATH too
+    if java_on_path := shutil.which('javaw'):
+        return _GPath(java_on_path)
+    # a 32-bit Java on 64-bit Windows may have put it in SysWOW64
+    return _GPath(os.environ['SYSTEMROOT']).join('syswow64', 'javaw.exe')
 
 def is_uac():
     """Returns True if the game is under UAC protection."""
@@ -1623,10 +1590,28 @@ class TaskDialog(object):
                                    self._progress_bar[u'pos'], 0)
 # END TASKDIALOG PART =========================================================
 
+class _RawArgs(str):
+    """Command line arguments as the user typed them - each Windows program
+    parses its own command line, so splitting and requoting them would mangle
+    some, eg xEdit's -D:"C:\\Some Folder\\"."""
+
+def split_launcher_args(launcher_args: str) -> list[str]:
+    """Return the command line arguments of a launcher, to pass on as they
+    are - raises a ValueError on an unclosed quote."""
+    shlex.split(launcher_args, posix=False) # check the quotes
+    return [_RawArgs(launcher_args)] if launcher_args.strip() else []
+
+def join_launcher_args(launcher_args) -> str:
+    """Return the command line of launcher_args - quoting them as Popen would,
+    but the ones split_launcher_args returned."""
+    return ' '.join(a if isinstance(a, _RawArgs) else list2cmdline([a])
+                    for a in launcher_args)
+
 class AppLauncher(_AppLauncher):
 
+    @set_cwd
     def launch_app(self, exe_path, exe_args):
-        args = shlex.join(exe_args)
+        args = join_launcher_args(exe_args)
         try:
             os.startfile(exe_path.s, arguments=args)
         except WindowsError as e:
@@ -1634,13 +1619,9 @@ class AppLauncher(_AppLauncher):
             # Requires elevated permissions
             os.startfile(exe_path.s, 'runas', args)
         except NotImplementedError:
-            self._webbrowser(exe_path)
+            webbrowser.open(exe_path.s)
 
-    @set_cwd
-    def _webbrowser(self, exe_path):
-        webbrowser.open(exe_path.s)
-
-# Exe and shortcut launchers --------------------------------------------------
+# Exe launchers ---------------------------------------------------------------
 class ExeLauncher(AppLauncher):
 
     @set_cwd
@@ -1649,16 +1630,13 @@ class ExeLauncher(AppLauncher):
             self._run_exe(exe_path, exe_args)
         except WindowsError as werr:
             if werr.winerror != 740: raise
-            os.startfile(exe_path.s, 'runas', shlex.join(exe_args),
-                         exe_path.head.s, 1)
+            os.startfile(exe_path.s, 'runas', join_launcher_args(exe_args),
+                         os.getcwd(), 1) # elevated, it won't inherit our cwd
 
     def _run_exe(self, exe_path: _Path, exe_args) -> Popen:
-        return Popen([exe_path.s, *exe_args], close_fds=True)
-
-class LnkLauncher(AppLauncher):
-
-    def launch_app(self, exe_path, exe_args):
-        webbrowser.open(exe_path.s)
+        # in our error mode a program missing a dll quits without a word
+        return Popen(join_launcher_args([exe_path.s, *exe_args]),
+                     close_fds=True, creationflags=CREATE_DEFAULT_ERROR_MODE)
 
 @functools.cache
 def in_mo2_vfs() -> bool:

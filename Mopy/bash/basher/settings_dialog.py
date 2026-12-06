@@ -20,6 +20,7 @@
 #  https://github.com/wrye-bash
 #
 # =============================================================================
+import json
 import os
 import webbrowser
 from collections import defaultdict
@@ -30,7 +31,8 @@ from .dialogs import UpdateNotification
 from .. import balt, barb, bass, bolt, bosh, bush, exception
 from ..balt import BashStatusBar, Link, Resources, colors
 from ..bolt import deprint, dict_sort, readme_url, reverse_dict
-from ..env import is_uac, shellDelete, shellMove
+from ..env import is_uac, join_launcher_args, shellDelete, shellMove, \
+    split_launcher_args
 from ..gui import ApplyButton, ATreeMixin, BusyCursor, Button, CancelButton, \
     CheckBox, CheckListBox, ClickableImage, Color, ColorPicker, DialogWindow, \
     DirOpen, DoubleListBox, DropDown, FileOpen, FileSave, HBoxedLayout, \
@@ -39,7 +41,7 @@ from ..gui import ApplyButton, ATreeMixin, BusyCursor, Button, CancelButton, \
     ScrollableWindow, Spacer, Stretch, TextArea, TextField, TreePanel, \
     VBoxedLayout, VLayout, WrappingLabel, CENTER, VerticalLine, Spinner, \
     showOk, askYes, askText, showError, askWarning, showInfo, ImageButton, \
-    get_image, HyperlinkLabel
+    get_image, HyperlinkLabel, FilePicker, ImageListBox, DirPicker, GridLayout
 from ..update_checker import UpdateChecker, can_check_updates
 from ..wbtemp import default_global_temp_dir
 
@@ -550,119 +552,6 @@ class MiscAppearancePage(_AFixedPage):
             bass.settings['bash.use_reverse_icons'] = new_rev_icons
             self._request_restart(_('Reverse Icon Colors'))
         super().on_apply()
-
-# Status Bar ------------------------------------------------------------------
-class StatusBarPage(_AScrollablePage):
-    """Settings related to the status bar."""
-    _setting_ids = {u'app_ver', u'icon_size', u'hidden_icons'}
-
-    def __init__(self, parent, page_desc):
-        super(StatusBarPage, self).__init__(parent, page_desc)
-        # Used to retrieve the Link object for hiding/unhiding a button
-        self._tip_to_links = {}
-        # GUI/Layout definition
-        self._show_app_ver_chk = CheckBox(self, _(u'Show App Version'),
-            chkbx_tooltip=_(u'Show/hide version numbers for buttons on the '
-                            u'status bar.'),
-            checked=bass.settings['bash.statusbar.showversion'],
-            on_check=self._handle_app_ver)
-        self._icon_size_dropdown = DropDown(self,
-            value=str(bass.settings['bash.statusbar.iconSize']),
-            choices=['16', '24', '32'], dd_tooltip=_(
-                'Sets the status bar icons to the selected size in pixels.'))
-        self._icon_size_dropdown.on_combo_select.subscribe(
-            self._handle_icon_size)
-        ##: Create a variant of DoubleListBox that can actually show the icons
-        self._icon_lists = DoubleListBox(self,
-            left_label=_(u'Visible Buttons'), right_label=_(u'Hidden Buttons'),
-            left_btn_tooltip=_(u'Make the selected button visible again.'),
-            right_btn_tooltip=_(u'Hide the selected button.'))
-        self._icon_lists.move_btn_callback = self._on_move_btn
-        self._populate_icon_lists()
-        VLayout(border=6, spacing=4, item_expand=True, items=[
-            self._page_desc_label,
-            HorizontalLine(self),
-            VBoxedLayout(self, title=_(u'General'), item_border=3, spacing=6,
-                items=[
-                    self._show_app_ver_chk,
-                    HLayout(spacing=6, items=[
-                        Label(self, _(u'Icon Size:')),
-                        self._icon_size_dropdown,
-                    ]),
-            ]),
-            (HBoxedLayout(self, item_expand=True,
-                title=_(u'Manage Hidden Buttons'), items=[self._icon_lists]),
-             LayoutOptions(weight=1)),
-        ]).apply_to(self)
-
-    def _get_chosen_hidden_icons(self):
-        """Returns a set of UIDs that have been chosen for hiding by the
-        user."""
-        return {self._tip_to_links[x].uid
-                for x in self._icon_lists.right_items}
-
-    def _handle_app_ver(self, checked):
-        """Internal callback, called when the version checkbox is changed."""
-        self._mark_setting_changed(u'app_ver',
-            checked != bass.settings[u'bash.statusbar.showversion'])
-
-    def _handle_icon_size(self, new_selection):
-        """Internal callback, called when the icon size dropdown is changed."""
-        self._mark_setting_changed(u'icon_size',
-            int(new_selection) != bass.settings['bash.statusbar.iconSize'])
-
-    def on_apply(self):
-        # Note we skip_refresh all status bar changes in order to do them all
-        # at once at the end
-        # Show App Version
-        if self._is_changed(u'app_ver'):
-            bass.settings[u'bash.statusbar.showversion'] ^= True
-            BashStatusBar.set_tooltips()
-            # Will change tooltips, so need to repopulate these
-            self._populate_icon_lists()
-        # Icon Size
-        icon_size_changed = self._is_changed(u'icon_size')
-        if icon_size_changed:
-            new_icon_size = int(self._icon_size_dropdown.get_value())
-            bass.settings['bash.statusbar.iconSize'] = new_icon_size
-            # hot switch icon sizes crashes for some reason, ask for a restart
-            self._request_restart(_('Icon Size: %(new_icon_size)d') % {
-                'new_icon_size': new_icon_size})
-        # Hidden Icons
-        hidden_icons_changed = self._is_changed('hidden_icons')
-        if hidden_icons_changed:
-            # Compare old and new hidden, then hide the newly hidden buttons
-            # and unhide the newly visible ones
-            old_hidden = bass.settings[u'bash.statusbar.hide']
-            new_hidden = self._get_chosen_hidden_icons()
-            hidden_added = new_hidden - old_hidden
-            hidden_removed = old_hidden - new_hidden
-            if hidden_added or hidden_removed:
-                Link.Frame.statusBar.toggle_buttons_visible(
-                    hide_ids=hidden_added, unhide_ids=hidden_removed)
-        super(StatusBarPage, self).on_apply()
-
-    def _on_move_btn(self):
-        """Mark our setting as changed if the hidden icons list no longer
-        matches the list of icons that are currently hidden."""
-        self._mark_setting_changed(u'hidden_icons',
-             self._get_chosen_hidden_icons() != bass.settings[
-                 u'bash.statusbar.hide'])
-
-    def _populate_icon_lists(self):
-        """Clears and repopulates the two icon lists."""
-        self._tip_to_links.clear()
-        hide = bass.settings[u'bash.statusbar.hide']
-        hidden = []
-        visible = []
-        for link_uid, link in BashStatusBar.all_sb_links.items():
-            if not link.allow_create() or not link.canHide: continue
-            # Get a title for the hidden button
-            target_link_list = hidden if link_uid in hide else visible
-            target_link_list.append(tip_ := link.sb_button_tip)
-            self._tip_to_links[tip_] = link
-        self._icon_lists.left_items = visible
-        self._icon_lists.right_items = hidden
 
 # Backups ---------------------------------------------------------------------
 class BackupsPage(_AFixedPage):
@@ -1508,17 +1397,402 @@ class TrustedBinariesPage(_AFixedPage):
                     bush.game.Se.se_abbrev or
                     bush.game.Sp.sp_abbrev)
 
+# Status Bar ------------------------------------------------------------------
+_user_launchers = {}
+def user_launchers() -> dict:
+    """Return the per-user launcher settings, from launchers.json beside
+    boot-settings.toml, which every game and install reads: {'predefined'|
+    'custom': {uid: {key: value}}, 'hidden': {uid}} - the values the user
+    changed for the predefined launchers, the custom launchers of every game
+    and the global launchers hidden in every game. The keys this version
+    does not know are kept."""
+    if not _user_launchers:
+        _user_launchers.update(predefined={}, custom={}, hidden=())
+        json_path = bass.dirs['user_config'].join('launchers.json')
+        try: # utf-8-sig: text editors may add a BOM
+            with open(json_path.s, encoding='utf-8-sig') as ins:
+                _user_launchers.update(json.load(ins))
+        except FileNotFoundError: pass
+        except ValueError: # moved aside, not overwritten - as BashSettings
+            cor_path = json_path + f' ({bolt.timestamp()}).corrupted'
+            deprint(f'Unable to load {json_path} (moved to '
+                    f'"{cor_path.tail}")', traceback=True)
+            json_path.moveTo(cor_path)
+        _user_launchers['hidden'] = {*_user_launchers['hidden']}
+    return _user_launchers
+
+def save_user_launchers():
+    """Write the per-user launcher settings out - on every change, so that a
+    crash does not lose them."""
+    (conf_dir := bass.dirs['user_config']).makedirs()
+    with open(tmp_json := conf_dir.join('launchers.json.tmp').s, 'w',
+              encoding='utf-8') as out:
+        json.dump(user_launchers() | {'hidden': sorted(
+            user_launchers()['hidden'])}, out, indent=1)
+    os.replace(tmp_json, conf_dir.join('launchers.json').s)
+
+def launcher_settings(uid, custom=True) -> dict[str, dict[str, str]]:
+    """Return where the settings of the launcher uid are kept, as {uid: {key:
+    value}} - per user, but for the custom launchers of this game only, which
+    BashSettings keeps per platform: the paths picked on Windows make no
+    sense on Linux and vice versa, should the two share My Games. A new
+    custom launcher is one of every game."""
+    # mutating them is enough for bolt.Settings.save or save_user_launchers
+    game_set = bass.settings['bash.launchers.custom'].setdefault(
+        bolt.os_name, {})
+    return game_set if custom and uid in game_set else user_launchers()[
+        'custom' if custom else 'predefined']
+
+class StatusBarPage(_AScrollablePage):
+    """Add, edit and remove the status bar launchers, hide the status bar
+    buttons and set their icon size and tooltips."""
+    _setting_ids = {'app_ver', 'icon_size'}
+    # the order of the types of buttons in the list
+    _type_order = {'predefined': 0, 'custom': 1, 'other': 2}
+
+    def __init__(self, parent, page_desc):
+        super().__init__(parent, page_desc)
+        # the uid of the launcher displayed in the text fields, if any
+        self._selected_launcher: str | None = None
+        # create the widgets in layout order, which the Tab key follows
+        shown = bass.settings['bash.launchers.shown']
+        self._filter_checks = {f_key: CheckBox(self, f_label,
+            chkbx_tooltip=f_tooltip, checked=shown[f_key],
+            on_check=lambda checked, k=f_key: self._on_filter(k, checked))
+            for f_key, f_label, f_tooltip in (
+                ('predefined', _('Predefined'),
+                 _('Show the launchers that come with Wrye Bash.')),
+                ('custom', _('Custom'), _('Show the launchers you added.')),
+                ('other', _('Other Buttons'), _('Show the status bar buttons '
+                                                'that are not launchers.')),
+                ('hidden', _('Hidden'),
+                 _('Show the buttons that are hidden on the status bar.')),
+                ('not_found', _('Not Found'), _(
+                    'Show the launchers whose application was not found.')))}
+        # the launchers, with their icons - the items are keyed by uid
+        self._launcher_listbox = ImageListBox(self,
+            on_select_none=self._cleanup,
+            on_select=self._handle_launcher_selected)
+        # Name, path and args - Enter in them saves the launcher, if it can be
+        # saved: OK would drop the edit
+        def _save_on_enter():
+            if self._save_launcher_btn.enabled: self._save_launcher()
+        self._launcher_name_txt = TextField(self, hint=_('Launcher name'),
+                                            on_enter=_save_on_enter)
+        self._launcher_name_txt.tooltip = _('Launcher name')
+        self._launcher_path = FilePicker(self, hint=_('Path to application'),
+                                         on_enter=_save_on_enter)
+        self._launcher_path.button.tooltip = _('Select a file to launch.')
+        self._launcher_path.text_field.tooltip = _('Path to file')
+        self._launcher_args_txt = TextField(self, on_enter=_save_on_enter,
+                                            hint=_('Command line arguments'))
+        self._launcher_args_txt.tooltip = _('Command line arguments')
+        self._launcher_start_in = DirPicker(self, on_enter=_save_on_enter,
+            hint=_('The folder of the application if empty'))
+        self._launcher_start_in.button.tooltip = _(
+            'Select the folder to start the application in.')
+        self._launcher_icon = FilePicker(self, wildcard=_('Icons') + ' (*.ico;'
+            '*.png;*.svg;*.exe;*.dll;*.icl;*.cpl;*.ocx)|*.ico;*.png;*.svg;'
+            '*.exe;*.dll;*.icl;*.cpl;*.ocx', hint=_(
+            'The usual icon if empty - add ",index" for an exe or dll'),
+            on_enter=_save_on_enter)
+        self._launcher_icon.button.tooltip = _(
+            'Select an icon, or an exe or dll whose icon to use.')
+        self._hide_chk = CheckBox(self, _('Hide on the status bar'),
+            chkbx_tooltip=_('Hide the selected button.'),
+            on_check=self._on_hide)
+        self._save_launcher_btn = SaveButton(self, btn_label=_('Save'),
+            btn_tooltip=_('Save currently selected launcher.'),
+            on_click=self._save_launcher)
+        self._remove_launcher_btn = Button(self, btn_label=_('Remove'),
+            btn_tooltip=_('Remove currently selected launcher.'),
+            on_click=self._remove_or_reset)
+        self._new_launcher_btn = Button(self, btn_label=_('New'),
+            btn_tooltip=_('Clear the fields, to add a new launcher.'),
+            on_click=self._cleanup)
+        # applied with the OK and Apply buttons, unlike the ones above
+        self._icon_size_dropdown = DropDown(self,
+            value=str(bass.settings['bash.statusbar.iconSize']),
+            choices=['16', '24', '32'], dd_tooltip=_(
+                'Sets the status bar icons to the selected size in pixels.'))
+        self._icon_size_dropdown.on_combo_select.subscribe(
+            lambda new_size: self._mark_setting_changed('icon_size',
+                int(new_size) != bass.settings['bash.statusbar.iconSize']))
+        self._show_app_ver_chk = CheckBox(self, _('Show App Version'),
+            chkbx_tooltip=_('Show/hide version numbers for buttons on the '
+                            'status bar.'),
+            checked=bass.settings['bash.statusbar.showversion'],
+            on_check=lambda checked: self._mark_setting_changed('app_ver',
+                checked != bass.settings['bash.statusbar.showversion']))
+        # that's it, time to build the list
+        self._cleanup()
+        self._populate_launcher_listbox()
+        # finish drawing page
+        VLayout(border=6, spacing=4, item_expand=True, items=[
+            self._page_desc_label,
+            HorizontalLine(self),
+            HLayout(spacing=6, items=[Label(self, _('Show:')),
+                                      *self._filter_checks.values()]),
+            (self._launcher_listbox, LayoutOptions(weight=1)),
+            HorizontalLine(self),
+            GridLayout(h_spacing=4, v_spacing=4, stretch_cols=[1],
+                item_expand=True, items=[
+                    ((Label(self, label), LayoutOptions(expand=False)), field)
+                    for label, field in ((_('Name:'), self._launcher_name_txt),
+                        (_('Application path:'), self._launcher_path),
+                        (_('Command line arguments:'),
+                         self._launcher_args_txt),
+                        (_('Start in:'), self._launcher_start_in),
+                        (_('Icon path:'), self._launcher_icon))]),
+            self._hide_chk,
+            HLayout(spacing=4, item_expand=True, items=[
+                self._save_launcher_btn,
+                self._remove_launcher_btn,
+                self._new_launcher_btn]),
+            HorizontalLine(self),
+            HLayout(spacing=6, items=[Label(self, _('Icon Size:')),
+                self._icon_size_dropdown, self._show_app_ver_chk]),
+        ]).apply_to(self)
+        # the page scrolls below this - set after the layout, which resets it
+        self._launcher_listbox.set_min_size(-1, 80)
+
+    def _cleanup(self):
+        """Select no launcher - the text fields are then for a new one."""
+        self._selected_launcher = None
+        self._launcher_listbox.select_none()
+        self._set_remove_button(False)
+        self._set_textfields(edit_name=True, edit_path=True, edit_rest=True)
+        self._hide_chk.is_checked = False
+        self._hide_chk.enabled = False
+
+    def _set_remove_button(self, enabled, btn_label=_('Remove'),
+            btn_tooltip=_('Remove currently selected launcher.')):
+        """Turn the Remove button into a Remove or a Reset button."""
+        self._remove_launcher_btn.button_label = btn_label
+        self._remove_launcher_btn.tooltip = btn_tooltip
+        self._remove_launcher_btn.enabled = enabled
+
+    def _set_textfields(self, name='', path='', args='', start_in='', icon='',
+                        *, edit_name=False, edit_path=False, edit_rest=False):
+        """Display the specified launcher details - a launcher can be saved if
+        any of them is editable."""
+        for txt_field, txt, editable in (
+                (self._launcher_name_txt, name, edit_name),
+                (self._launcher_path.text_field, path, edit_path),
+                (self._launcher_args_txt, args, edit_rest),
+                (self._launcher_start_in.text_field, start_in, edit_rest),
+                (self._launcher_icon.text_field, icon, edit_rest)):
+            txt_field.text_content = txt
+            txt_field.editable = editable
+        self._launcher_path.button.enabled = edit_path
+        self._launcher_start_in.button.enabled = edit_rest
+        self._launcher_icon.button.enabled = edit_rest
+        self._save_launcher_btn.enabled = edit_path or edit_rest
+
+    @staticmethod
+    def _launcher_fields(launcher, launcher_set) -> dict[str, str]:
+        """Return the path, arguments, start in folder and icon of launcher as
+        displayed - the ones in its launcher_set, else its defaults."""
+        return {'path': launcher.app_path.s, 'start_in': '', 'icon': '',
+                'args': join_launcher_args(launcher.exe_args)} | launcher_set
+
+    def _on_hide(self, checked):
+        Link.Frame.statusBar.toggle_buttons_visible(**{'hide_ids' if checked
+            else 'unhide_ids': [self._selected_launcher]})
+        save_user_launchers()
+        self._populate_launcher_listbox(keep_selection=True)
+
+    def _on_filter(self, filter_key, checked):
+        bass.settings['bash.launchers.shown'][filter_key] = checked
+        self._populate_launcher_listbox(keep_selection=True)
+
+    def on_apply(self):
+        if self._is_changed('app_ver'):
+            bass.settings['bash.statusbar.showversion'] ^= True
+            BashStatusBar.set_tooltips()
+        if self._is_changed('icon_size'):
+            new_icon_size = int(self._icon_size_dropdown.get_value())
+            bass.settings['bash.statusbar.iconSize'] = new_icon_size
+            # hot switch icon sizes crashes for some reason, ask for a restart
+            self._request_restart(_('Icon Size: %(new_icon_size)d') % {
+                'new_icon_size': new_icon_size})
+        super().on_apply()
+
+    def _populate_launcher_listbox(self, keep_selection=False):
+        """List the predefined launchers, then the custom ones, then the other
+        status bar buttons that can be hidden, by name - the types of buttons
+        the filters exclude are skipped. The hidden ones are in italics, the
+        not found ones greyed out. If keep_selection is True, select the
+        displayed launcher again, if still listed, else return to the normal
+        view."""
+        shown = bass.settings['bash.launchers.shown']
+        launchers = []
+        for launcher_uid, launcher in BashStatusBar.all_sb_links.items():
+            if not hasattr(launcher, 'app_cli'): # not an AppButton
+                if not (launcher.canHide and launcher.allow_create()):
+                    continue
+                button_type, label = 'other', launcher.sb_button_tip
+            elif launcher.is_custom:
+                button_type, label = 'custom', _(
+                    '[Custom] %(launcher_name)s') % {
+                    'launcher_name': launcher_uid}
+            # skip the launchers that do not apply - see searched
+            elif launcher.allow_create() or launcher.searched:
+                button_type, label = 'predefined', launcher.app_name
+            else:
+                continue
+            if not shown[button_type]: continue
+            if (hidden := launcher_uid in launcher.hide_set()) and not shown[
+                    'hidden']: continue
+            if (not_found := not launcher.allow_create()) and not shown[
+                    'not_found']: continue
+            launchers.append(((self._type_order[button_type], label.lower()),
+                (launcher_uid, label, launcher.list_image(), not_found,
+                 hidden)))
+        launchers.sort(key=lambda x: x[0])
+        self._launcher_listbox.set_items(item for _key, item in launchers)
+        if keep_selection and (selected := self._selected_launcher):
+            # quietly - so we keep any edits in the text fields
+            with self._launcher_listbox.on_item_selected.pause_subscription(
+                    self._handle_launcher_selected):
+                if self._launcher_listbox.select_key(selected):
+                    return
+            self._cleanup()
+
+    def _handle_launcher_selected(self, selected_str):
+        self._selected_launcher = selected_str
+        launcher = BashStatusBar.all_sb_links[selected_str]
+        self._hide_chk.enabled = launcher.canHide
+        self._hide_chk.is_checked = selected_str in launcher.hide_set()
+        if not hasattr(launcher, 'app_cli'): # not a launcher, can be hidden
+            self._set_textfields(launcher.sb_button_tip)
+            self._set_remove_button(False)
+            return
+        # the predefined launchers keep their name, and their path unless we
+        # search for it - the ones not created by app_button_factory (the
+        # game's and the CK) can't be edited at all, nor have a record
+        fields = self._launcher_fields(launcher, launcher_set := (
+            launcher_settings(selected_str, launcher.is_custom).get(
+                selected_str, {}) if launcher.recreate else {}))
+        self._set_textfields(selected_str if launcher.is_custom else
+            launcher.app_name, fields['path'], fields['args'],
+            fields['start_in'], fields['icon'], edit_name=launcher.is_custom,
+            edit_path=launcher.is_custom or launcher.searched,
+            edit_rest=launcher.recreate is not None)
+        if launcher.is_custom:
+            self._set_remove_button(True)
+        else: # predefined - can be reset once changed
+            self._set_remove_button(bool(launcher_set), _('Reset'),
+                                    _('Use the defaults of this launcher.'))
+
+    def _save_launcher(self):
+        from .app_buttons import AppButton, split_icon_location
+        launcher_name = self._launcher_name_txt.text_content.strip()
+        entered = {k: txt.text_content.strip() for k, txt in (
+            ('path', self._launcher_path.text_field),
+            ('args', self._launcher_args_txt),
+            ('start_in', self._launcher_start_in.text_field),
+            ('icon', self._launcher_icon.text_field))}
+        for k in ('path', 'start_in', 'icon'): # Copy as path quotes them
+            entered[k] = entered[k].replace('"', '') # before ,index too
+        # naming a new launcher after a predefined one (the filters may hide
+        # it) edits that one - its fields left empty, but the path, are kept
+        homonym = BashStatusBar.all_sb_links.get(launcher_name)
+        if (selected := self._selected_launcher) is None and getattr(homonym,
+                'searched', False):
+            selected = launcher_name
+            entered = self._launcher_fields(homonym, launcher_settings(
+                selected, False).get(selected, {})) | {k: v for k, v in
+                entered.items() if v or k == 'path'}
+        if selected is None: # a new one
+            launcher, shown = None, {}
+            launchers = launcher_settings(launcher_name)
+        else:
+            launcher = BashStatusBar.all_sb_links[selected]
+            launchers = launcher_settings(selected, launcher.is_custom)
+            shown = self._launcher_fields(launcher,
+                                          launchers.get(selected, {}))
+        path, start_in, icon = map(entered.get, ('path', 'start_in', 'icon'))
+        app_dir = bass.dirs['app'] # relative paths are relative to it
+        for invalid, error_msg in (
+                (not (launcher_name and path),
+                 _('Launcher name and path cannot be empty.')),
+                # an unchanged path may be missing (a not found predefined one)
+                (path != shown.get('path') and not app_dir.join(path).exists(),
+                 _('The provided path is invalid.')),
+                (start_in and not app_dir.join(start_in).is_dir(),
+                 _('The Start in folder does not exist.')),
+                (icon and not app_dir.join(
+                    split_icon_location(icon)[0]).is_file(),
+                 _('The icon file does not exist.'))):
+            if invalid:
+                showError(self, error_msg)
+                return
+        try:
+            split_launcher_args(entered['args'])
+        except ValueError as e: # e.g. No closing quotation
+            showError(self, _('Invalid command line arguments: '
+                              '%(args_error)s') % {'args_error': e})
+            return
+        if launcher and not launcher.is_custom: # store what is not default
+            launchers.pop(selected, None)
+            new_launcher = launcher.recreate() # with its defaults
+            defaults = self._launcher_fields(new_launcher, {})
+            if new_set := {k: v for k, v in entered.items() if
+                           v != defaults[k]}:
+                launchers[selected] = new_set
+                new_launcher = launcher.recreate()
+        else:
+            if launcher_name != selected and homonym is not None:
+                showError(self, (_('A launcher named %(launcher_name)s '
+                    'already exists.') if getattr(homonym, 'is_custom',
+                    False) else _('Wrye Bash uses the name %(launcher_name)s '
+                    'for one of its buttons - please pick another.')) % {
+                    'launcher_name': launcher_name})
+                return
+            launchers.pop(selected, None) # it may have been renamed
+            launchers[launcher_name] = {k: v for k, v in entered.items() if v}
+            new_launcher = AppButton.app_button_factory(uid=launcher_name)
+        if launcher:
+            Link.Frame.statusBar.replace_button(selected, new_launcher)
+        else:
+            Link.Frame.statusBar.add_buttons(new_launcher)
+        save_user_launchers()
+        self._cleanup()
+        self._handle_launcher_selected(new_launcher.uid)
+        self._populate_launcher_listbox(keep_selection=True)
+
+    def _remove_or_reset(self):
+        selected = self._selected_launcher
+        if not (launcher := BashStatusBar.all_sb_links[selected]).is_custom:
+            del launcher_settings(selected, False)[selected] # reset
+            Link.Frame.statusBar.replace_button(selected, launcher.recreate())
+            save_user_launchers()
+            self._handle_launcher_selected(selected)
+            self._populate_launcher_listbox(keep_selection=True)
+            return
+        # remove
+        if not askYes(self, _('Are you sure?'), title=_('Remove Launcher'),
+                      default_is_yes=False):
+            # user canceled in confirm dialog
+            return
+        del launcher_settings(selected)[selected]
+        Link.Frame.statusBar.remove_buttons(selected)
+        save_user_launchers()
+        self._cleanup()
+        self._populate_launcher_listbox()
+
 # Page Definitions ------------------------------------------------------------
 _settings_pages = {
     _(u'Appearance'): {
         _(u'Colors'): ColorsPage,
         _(u'Language'): LanguagePage,
         _('Miscellaneous'): MiscAppearancePage,
-        _(u'Status Bar'): StatusBarPage,
     },
     _(u'Backups'): BackupsPage,
     _(u'Confirmations'): ConfirmationsPage,
     _(u'General'): GeneralPage,
+    _('Status Bar'): StatusBarPage,
     _(u'Trusted Binaries'): TrustedBinariesPage,
 }
 
@@ -1532,9 +1806,6 @@ _page_descriptions = {
         _('Change the language that Wrye Bash is displayed in.'),
     _('Appearance') + '/' + _('Miscellaneous'):
         _('Change various miscellaneous appearance settings.'),
-    _(u'Appearance') + u'/' + _(u'Status Bar'):
-        _(u'Change settings related to the status bar at the bottom and '
-          u'manage hidden buttons.'),
     _(u'Backups'):
         _(u'Create, manage and restore backups of Wrye Bash settings and '
           u'other data. Click on a backup to manage it.'),
@@ -1543,6 +1814,9 @@ _page_descriptions = {
           u'option.'),
     _(u'General'):
         _(u'Change various general settings.'),
+    _('Status Bar'):
+        _('Manage the status bar launchers, hide its buttons and change '
+          'how they look.'),
     _(u'Trusted Binaries'):
         _(u'Change which binaries (DLLs, EXEs, etc.) you trust. Untrusted '
           u'binaries will be skipped by BAIN when installing packages.')
@@ -1553,8 +1827,7 @@ _page_anchors = defaultdict(lambda: u'settings', {
     _(u'Appearance') + u'/' + _(u'Colors'): u'settings-appearance-colors',
     _(u'Appearance') + u'/' + _(u'Language'): u'settings-appearance-language',
     _('Appearance') + '/' + _('Miscellaneous'): 'settings-appearance-misc',
-    _(u'Appearance') + u'/' + _(u'Status Bar'):
-        u'settings-appearance-status-bar',
+    _('Status Bar'): 'settings-appearance-status-bar',
     _(u'Backups'): u'settings-backups',
     _(u'Confirmations'): u'settings-confirmations',
     _(u'General'): u'settings-general',
