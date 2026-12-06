@@ -156,8 +156,7 @@ class WindowFrame(_TopLevelWin):
         self.on_activate = self._evt_handler(_wx.EVT_ACTIVATE, is_act)
         self._on_app_activate = self._evt_handler(_wx.EVT_ACTIVATE_APP, is_act,
             widget=_wx.GetApp()) # sent to the app - only BashFrame subscribes
-        self.set_background_color(
-            Color.from_wx(_wx.SystemSettings.GetColour(_wx.SYS_COLOUR_MENU)))
+        self.set_background_color(Color.from_system('MENU'))
 
     def show_frame(self, center=False):
         self._native_widget.Show()
