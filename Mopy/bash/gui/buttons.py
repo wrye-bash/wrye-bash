@@ -81,10 +81,10 @@ class Button(_AComponent):
         if on_click is not None:
             self._on_clicked.subscribe(on_click)
 
-    def show_uac_shield(self, needs_elevation=True):
+    def show_uac_shield(self):
         """Show the shield on this button, telling the user that clicking it
         will ask for elevation - on Windows, does nothing elsewhere."""
-        self._native_widget.SetAuthNeeded(needs_elevation)
+        self._native_widget.SetAuthNeeded()
 
     @property
     def button_label(self) -> str:
