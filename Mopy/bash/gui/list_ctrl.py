@@ -38,12 +38,24 @@ from .events import EventHandler
 from .. import bolt, env
 
 class ListCtrl(_wx.ListCtrl):
-    """wx gives report list controls wxBG_STYLE_PAINT, leaving their
-    background to the native control - which Wine's fills only if
-    WM_ERASEBKGND was not handled: so erase it on Wine."""
+    """wx double buffers report list controls, leaving their background to
+    the native list view - Wine's fills it only if its own BeginPaint found
+    it needing erasing. wx 3.3 calls BeginPaint itself, then passes the DC:
+    Wine's list view copies what is on screen and draws the rows over it.
+    So on Wine we erase - wx sends erase events for wxBG_STYLE_ERASE only."""
     def __init__(self, parent, style=0):
         super().__init__(parent, style=style)
-        if env.on_wine(): self.SetBackgroundStyle(_wx.BG_STYLE_ERASE)
+        if env.on_wine():
+            self.SetBackgroundStyle(_wx.BG_STYLE_ERASE)
+            self.Bind(_wx.EVT_ERASE_BACKGROUND, self._erase_on_wine)
+
+    def _erase_on_wine(self, evt: _wx.EraseEvent):
+        """Fill what is to be repainted, rows included, as the native list
+        view does when it erases."""
+        dc = evt.GetDC()
+        dc.SetPen(_wx.TRANSPARENT_PEN)
+        dc.SetBrush(_wx.Brush(self.GetBackgroundColour()))
+        dc.DrawRectangle(0, 0, *self.GetClientSize())
 
 class _AutoWidthListCtrl(ListCtrl, ListCtrlAutoWidthMixin):
     """A list control whose last column fills the available width."""

@@ -42,7 +42,7 @@ def _csf() -> float:
     """Returns the content scale factor (CSF) needed for high DPI displays -
     1 on wxGTK and wxOSX, whose pixels are DPI independent ones already. Not
     GetContentScaleFactor, that's the reverse: always 1 on wxMSW."""
-    return _wx.Window().FromDIP((16, 16))[0] / 16
+    return _wx.Window.FromDIP((16, 16), None)[0] / 16 # no window: no HWND
 
 def scaled(unscaled_size: int | float):
     scaled = unscaled_size * _csf()
@@ -107,6 +107,13 @@ class Color:
         :param color: The wx.Colour object to copy.
         :return: A Color object representing the same color."""
         return cls(color.Red(), color.Green(), color.Blue(), color.Alpha())
+
+    @classmethod
+    def from_system(cls, color_name: str) -> Color:
+        """The system color SYS_COLOUR_<color_name> - e.g. WINDOW, the
+        background of lists, which dark mode darkens."""
+        return cls.from_wx(_wx.SystemSettings.GetColour(
+            getattr(_wx, f'SYS_COLOUR_{color_name}')))
 
 class _ACFrozen:
     """Helper for _AComponent.pause_drawing."""
