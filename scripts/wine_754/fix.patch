@@ -1,0 +1,67 @@
+From 0ab6dfd3bd9a368a41ee40e2887e4b2134135e30 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 06:26:07 +0000
+Subject: [PATCH] Erase beside the rows of the list controls on Wine, on wx 3.3
+ too:
+
+wx 3.2 let the native list view paint itself: on Wine its BeginPaint
+said whether the background was erased, and with wxBG_STYLE_ERASE it
+was not, so the list view filled it. wx 3.3 calls BeginPaint itself and
+passes the DC on - Wine's double buffered list view then copies what is
+on screen and draws the rows over it. The stale rows were back.
+
+On Wine ListCtrl fills right of and below the last row shown when wx
+erases, as wx 3.3 does after painting in dark mode - the rows are drawn
+opaque.
+
+Under # 754
+---
+ Mopy/bash/gui/list_ctrl.py | 30 ++++++++++++++++++++++++++----
+ 1 file changed, 26 insertions(+), 4 deletions(-)
+
+diff --git a/Mopy/bash/gui/list_ctrl.py b/Mopy/bash/gui/list_ctrl.py
+index 1b1ba04be..35872e731 100644
+--- a/Mopy/bash/gui/list_ctrl.py
++++ b/Mopy/bash/gui/list_ctrl.py
+@@ -38,12 +38,34 @@
+ from .. import bolt, env
+ 
+ class ListCtrl(_wx.ListCtrl):
+-    """wx gives report list controls wxBG_STYLE_PAINT, leaving their
+-    background to the native control - which Wine's fills only if
+-    WM_ERASEBKGND was not handled: so erase it on Wine."""
++    """Wine's list view, double buffered as wx makes report list controls,
++    fills its background only when it calls BeginPaint itself - wx 3.3 calls
++    it, then passes the DC: Wine copies what is on screen and draws the rows
++    over it. So on Wine we erase on BeginPaint what the rows do not cover -
++    wx sends erase events for wxBG_STYLE_ERASE only."""
+     def __init__(self, parent, style=0):
+         super().__init__(parent, style=style)
+-        if env.on_wine(): self.SetBackgroundStyle(_wx.BG_STYLE_ERASE)
++        if env.on_wine():
++            self.SetBackgroundStyle(_wx.BG_STYLE_ERASE)
++            self.Bind(_wx.EVT_ERASE_BACKGROUND, self._erase_beside_rows)
++
++    def _erase_beside_rows(self, evt: _wx.EraseEvent):
++        """Fill right of and below the last row shown, as wx does in dark
++        mode - Wine draws the rows opaque."""
++        width, height = self.GetClientSize()
++        right = bottom = 0
++        if count := self.GetItemCount():
++            # wx's GetItemRect, the one of _DragListCtrl is for wxGTK
++            last = _wx.ListCtrl.GetItemRect(self, min(
++                self.GetTopItem() + self.GetCountPerPage(), count - 1))
++            right, bottom = last.GetRight() + 1, last.GetBottom() + 1
++        dc = evt.GetDC()
++        dc.SetPen(_wx.TRANSPARENT_PEN)
++        dc.SetBrush(_wx.Brush(self.GetBackgroundColour()
++            if self.IsThisEnabled() else _wx.SystemSettings.GetColour(
++                _wx.SYS_COLOUR_BTNFACE))) # wx's choice, in dark mode
++        dc.DrawRectangle(right, 0, width - right, height)
++        dc.DrawRectangle(0, bottom, width, height - bottom)
+ 
+ class _AutoWidthListCtrl(ListCtrl, ListCtrlAutoWidthMixin):
+     """A list control whose last column fills the available width."""
+-- 
+2.43.0
+
