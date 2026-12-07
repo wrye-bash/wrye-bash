@@ -79,7 +79,6 @@ class AOblivionGameInfo(PatchGame):
                 patch_file.compiledAllMods.append(mod_fn_key)
 
     class Ck(GameInfo.Ck):
-        ck_abbrev = u'TESCS'
         long_name = u'Construction Set'
         exe = u'TESConstructionSet.exe'
         se_args = ('-editor',)
