@@ -35,8 +35,8 @@ from ..exception import StateError, CancelError
 from ..gui import Button, CancelButton, CheckBox, DocumentViewer, DropDown, \
     FileOpen, FileSave, GridLayout, HLayout, Label, LayoutOptions, ListBox, \
     SaveButton, SearchBar, Spacer, Splitter, Stretch, TextArea, TextField, \
-    VerticalLine, VLayout, WindowFrame, bell, copy_text_to_clipboard, \
-    web_viewer_available, showWarning
+    VerticalLine, ViewerMode, VLayout, WindowFrame, bell, \
+    copy_text_to_clipboard, showWarning
 from ..plugin_types import ST_MERGED, ST_IMPORTED
 
 class DocBrowser(WindowFrame):
@@ -299,16 +299,14 @@ class DocBrowser(WindowFrame):
             wrye_text.genHtml(doc_path, None, self._doc_dir)
 
     def _load_data(self, doc_path=None, uni_str=None, editing=False,
-                   __html_extensions=frozenset((u'.htm', u'.html', u'.mht'))):
-        if doc_path and doc_path.cext in __html_extensions and not editing:
-            self._doc_ctrl.try_load_html(doc_path)
-        elif doc_path and doc_path.cext == '.pdf' and not editing:
-            self._doc_ctrl.try_load_pdf(doc_path)
+            __ext_modes={'.htm': ViewerMode.HTML, '.html': ViewerMode.HTML,
+                         '.mht': ViewerMode.HTML, '.pdf': ViewerMode.PDF}):
+        mode = ViewerMode.TEXT if editing or not doc_path else \
+            __ext_modes.get(doc_path.cext, ViewerMode.TEXT)
+        if doc_path and (uni_str is None or mode is not ViewerMode.TEXT):
+            self._doc_ctrl.load_file(doc_path, mode)
         else:
-            if uni_str is None and doc_path:
-                self._doc_ctrl.try_load_text(doc_path)
-            else:
-                self._doc_ctrl.load_text(uni_str)
+            self._doc_ctrl.load_text(uni_str)
 
     def SetMod(self, mod_name):
         """Sets the mod to show docs for."""
@@ -527,10 +525,8 @@ class PluginChecker(WindowFrame):
         log_path = bass.dirs[u'saveBase'].join(u'ModChecker.html')
         css_dir = bass.dirs[u'mopy'].join(u'Docs')
         wrye_text.convert_wtext_to_html(log_path, self.check_mods_text, css_dir)
-        if web_viewer_available():
-            self._html_ctrl.try_load_html(log_path)
-        else:
-            self._html_ctrl.load_text(self.check_mods_text)
+        self._html_ctrl.load_file(log_path,
+                                  text_fallback=self.check_mods_text)
 
     def on_activation(self, evt_active):
         """Handle window activate/deactivate. Use for auto-updating list."""
