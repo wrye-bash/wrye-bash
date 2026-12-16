@@ -124,7 +124,7 @@ msgstr ""
 msgid "Unexpected quotation mark (%(wrong_mark)s) following parenthesis."
 msgstr ""
 
-#: Mopy/bash/ScriptParser.py:1081 Mopy/bash/basher/belt.py:834
+#: Mopy/bash/ScriptParser.py:1081 Mopy/bash/basher/belt.py:829
 msgid "No reason given"
 msgstr ""
 
@@ -174,260 +174,260 @@ msgstr ""
 msgid "Wrye Bash Error"
 msgstr ""
 
-#: Mopy/bash/balt.py:89
+#: Mopy/bash/balt.py:88
 msgid "Continue"
 msgstr ""
 
-#: Mopy/bash/balt.py:90
+#: Mopy/bash/balt.py:89
 msgid "Abort"
 msgstr ""
 
-#: Mopy/bash/balt.py:91 Mopy/bash/bash.py:799
+#: Mopy/bash/balt.py:90 Mopy/bash/bash.py:798
 msgid "Quit"
 msgstr ""
 
-#: Mopy/bash/balt.py:93
+#: Mopy/bash/balt.py:92
 msgid "Open BashBugDump Folder"
 msgstr ""
 
-#: Mopy/bash/balt.py:134 Mopy/bash/balt.py:1397 Mopy/bash/balt.py:1405
-#: Mopy/bash/balt.py:1410 Mopy/bash/balt.py:1416 Mopy/bash/gui/popups.py:742
-#: Mopy/bash/gui/popups.py:758
+#: Mopy/bash/balt.py:133 Mopy/bash/balt.py:1394 Mopy/bash/balt.py:1402
+#: Mopy/bash/balt.py:1407 Mopy/bash/balt.py:1413 Mopy/bash/gui/popups.py:695
+#: Mopy/bash/gui/popups.py:711
 msgid "Warning"
 msgstr ""
 
-#: Mopy/bash/balt.py:146
+#: Mopy/bash/balt.py:145
 msgid "Don't show this for the rest of operation."
 msgstr ""
 
-#: Mopy/bash/balt.py:146 Mopy/bash/gui/popups.py:62
+#: Mopy/bash/balt.py:145 Mopy/bash/gui/popups.py:61
 msgid "Don't show this in the future."
 msgstr ""
 
-#: Mopy/bash/balt.py:182
+#: Mopy/bash/balt.py:181
 #, python-format
 msgid "Invalid sound file %(sound_file)s."
 msgstr ""
 
-#: Mopy/bash/balt.py:255 Mopy/bash/basher/gui_patchers.py:573
+#: Mopy/bash/balt.py:253 Mopy/bash/basher/gui_patchers.py:543
 msgid "Add"
 msgstr ""
 
-#: Mopy/bash/balt.py:256 Mopy/bash/balt.py:301
+#: Mopy/bash/balt.py:254 Mopy/bash/balt.py:294
 msgid "Rename"
 msgstr ""
 
-#: Mopy/bash/balt.py:257 Mopy/bash/basher/__init__.py:1742
-#: Mopy/bash/basher/gui_patchers.py:574
-#: Mopy/bash/basher/settings_dialog.py:1507
-#: Mopy/bash/basher/settings_dialog.py:1568
+#: Mopy/bash/balt.py:255 Mopy/bash/basher/__init__.py:1740
+#: Mopy/bash/basher/gui_patchers.py:544
+#: Mopy/bash/basher/settings_dialog.py:1502
+#: Mopy/bash/basher/settings_dialog.py:1563
 msgid "Remove"
 msgstr ""
 
-#: Mopy/bash/balt.py:258 Mopy/bash/basher/settings_dialog.py:1504
+#: Mopy/bash/balt.py:256 Mopy/bash/basher/settings_dialog.py:1499
 #: Mopy/bash/gui/buttons.py:127
 msgid "Save"
 msgstr ""
 
-#: Mopy/bash/balt.py:259 Mopy/bash/basher/dialogs.py:633
-#: Mopy/bash/gui/buttons.py:119 Mopy/bash/gui/popups.py:435
+#: Mopy/bash/balt.py:257 Mopy/bash/basher/dialogs.py:633
+#: Mopy/bash/gui/buttons.py:119 Mopy/bash/gui/popups.py:426
 msgid "Cancel"
 msgstr ""
 
-#: Mopy/bash/balt.py:301
+#: Mopy/bash/balt.py:294
 msgid "Rename to:"
 msgstr ""
 
-#: Mopy/bash/balt.py:305 Mopy/bash/basher/mod_links.py:346
+#: Mopy/bash/balt.py:298 Mopy/bash/basher/mod_links.py:346
 #: Mopy/bash/basher/saves_links.py:120
 msgid "Name must be unique."
 msgstr ""
 
-#: Mopy/bash/balt.py:359
+#: Mopy/bash/balt.py:350
 msgid "Progress"
 msgstr ""
 
-#: Mopy/bash/balt.py:878 Mopy/bash/basher/__init__.py:600
+#: Mopy/bash/balt.py:877 Mopy/bash/basher/__init__.py:599
 msgid "No items selected for renaming."
 msgstr ""
 
-#: Mopy/bash/balt.py:883 Mopy/bash/balt.py:1759
+#: Mopy/bash/balt.py:882 Mopy/bash/balt.py:1756
 msgid "The selected items cannot be renamed."
 msgstr ""
 
-#: Mopy/bash/balt.py:887
+#: Mopy/bash/balt.py:886
 #, python-format
 msgid "Renaming %(first_item)s is not allowed."
 msgstr ""
 
-#: Mopy/bash/balt.py:1050
+#: Mopy/bash/balt.py:1048
 msgid "The selected items cannot be opened."
 msgstr ""
 
-#: Mopy/bash/balt.py:1054
+#: Mopy/bash/balt.py:1052
 #, python-format
 msgid "Trying to open %(num)s items - are you sure ?"
 msgstr ""
 
-#: Mopy/bash/balt.py:1224
+#: Mopy/bash/balt.py:1221
 msgid "Delete Items"
 msgstr ""
 
-#: Mopy/bash/balt.py:1239 Mopy/bash/balt.py:1736
+#: Mopy/bash/balt.py:1236 Mopy/bash/balt.py:1733
 msgid "The selected items cannot be deleted."
 msgstr ""
 
-#: Mopy/bash/balt.py:1423 Mopy/bash/gui/popups.py:752
+#: Mopy/bash/balt.py:1420 Mopy/bash/gui/popups.py:705
 msgid "Error"
 msgstr ""
 
-#: Mopy/bash/balt.py:1429 Mopy/bash/gui/popups.py:763
+#: Mopy/bash/balt.py:1426 Mopy/bash/gui/popups.py:716
 msgid "Information"
 msgstr ""
 
-#: Mopy/bash/balt.py:1450
+#: Mopy/bash/balt.py:1447
 msgid "Choose a directory."
 msgstr ""
 
-#: Mopy/bash/balt.py:1716 Mopy/bash/gui/popups.py:306
+#: Mopy/bash/balt.py:1713 Mopy/bash/gui/popups.py:297
 msgid "Delete"
 msgstr ""
 
-#: Mopy/bash/balt.py:1729
+#: Mopy/bash/balt.py:1726
 #, python-format
 msgid "Delete '%(filename)s'."
 msgstr ""
 
-#: Mopy/bash/balt.py:1731
+#: Mopy/bash/balt.py:1728
 msgid "Delete the selected items."
 msgstr ""
 
-#: Mopy/bash/balt.py:1734
+#: Mopy/bash/balt.py:1731
 msgid "Delete the selected items (some of the selected items cannot be deleted and will be skipped)."
 msgstr ""
 
-#: Mopy/bash/balt.py:1745 Mopy/bash/basher/installer_links.py:984
-#: Mopy/bash/basher/settings_dialog.py:575
+#: Mopy/bash/balt.py:1742 Mopy/bash/basher/installer_links.py:983
+#: Mopy/bash/basher/settings_dialog.py:570
 msgid "Rename…"
 msgstr ""
 
-#: Mopy/bash/balt.py:1753
+#: Mopy/bash/balt.py:1750
 msgid "Renames the selected item."
 msgstr ""
 
-#: Mopy/bash/balt.py:1755
+#: Mopy/bash/balt.py:1752
 msgid "Renames the selected items."
 msgstr ""
 
-#: Mopy/bash/balt.py:1757
+#: Mopy/bash/balt.py:1754
 msgid "Renames the selected items (some of the selected items cannot be renamed and will be skipped)."
 msgstr ""
 
-#: Mopy/bash/balt.py:1769
+#: Mopy/bash/balt.py:1766
 msgid "Open…"
 msgstr ""
 
-#: Mopy/bash/balt.py:1777
+#: Mopy/bash/balt.py:1774
 #, python-format
 msgid "Open '%(item_to_open)s' with the system's default program."
 msgstr ""
 
-#: Mopy/bash/balt.py:1779
+#: Mopy/bash/balt.py:1776
 msgid "Open the selected items with the system's default program."
 msgstr ""
 
-#: Mopy/bash/balt.py:1783
+#: Mopy/bash/balt.py:1780
 msgid "Open the selected items with the system's default program (some of the selected items cannot be opened and will be skipped)."
 msgstr ""
 
-#: Mopy/bash/balt.py:1786
+#: Mopy/bash/balt.py:1783
 msgid "The selected items cannot be opened with the system's default program."
 msgstr ""
 
-#: Mopy/bash/balt.py:1798
+#: Mopy/bash/balt.py:1795
 msgid "Open Folder…"
 msgstr ""
 
-#: Mopy/bash/balt.py:1803
+#: Mopy/bash/balt.py:1800
 #, python-format
 msgid "Open '%(data_store_path)s'."
 msgstr ""
 
-#: Mopy/bash/balt.py:1810
+#: Mopy/bash/balt.py:1807
 msgid "Hide…"
 msgstr ""
 
-#: Mopy/bash/balt.py:1825
+#: Mopy/bash/balt.py:1822
 #, python-format
 msgid "Hide '%(filename)s' by moving it to the 'Hidden' directory."
 msgstr ""
 
-#: Mopy/bash/balt.py:1827
+#: Mopy/bash/balt.py:1824
 msgid "Hide the selected items by moving them to the 'Hidden' directory."
 msgstr ""
 
-#: Mopy/bash/balt.py:1831
+#: Mopy/bash/balt.py:1828
 msgid "Hide the selected items by moving them to the 'Hidden' directory (some of the selected items cannot be hidden and will be skipped)."
 msgstr ""
 
-#: Mopy/bash/balt.py:1834
+#: Mopy/bash/balt.py:1831
 msgid "The selected items cannot be hidden."
 msgstr ""
 
-#: Mopy/bash/balt.py:1839
+#: Mopy/bash/balt.py:1836
 #, python-format
 msgid "Hide these files? Note that hidden files are simply moved to the %(hdir)s directory."
 msgstr ""
 
-#: Mopy/bash/balt.py:1842 Mopy/bash/balt.py:1849
+#: Mopy/bash/balt.py:1839 Mopy/bash/balt.py:1846
 msgid "Hide Files"
 msgstr ""
 
-#: Mopy/bash/balt.py:1847
+#: Mopy/bash/balt.py:1844
 #, python-format
 msgid "A file named %(target_file_name)s already exists in the hidden files directory. Overwrite it?"
 msgstr ""
 
-#: Mopy/bash/balt.py:1890
+#: Mopy/bash/balt.py:1887
 msgid "Start Wrye Bash with Administrator Privileges?"
 msgstr ""
 
-#: Mopy/bash/balt.py:1893
+#: Mopy/bash/balt.py:1890
 msgid "Run with Administrator Privileges"
 msgstr ""
 
-#: Mopy/bash/balt.py:1895
+#: Mopy/bash/balt.py:1892
 msgid "Run normally"
 msgstr ""
 
-#: Mopy/bash/balt.py:1896
+#: Mopy/bash/balt.py:1893
 msgid "Use one of the following command line switches:"
 msgstr ""
 
-#: Mopy/bash/balt.py:1897
+#: Mopy/bash/balt.py:1894
 #, python-format
 msgid "%(cli_no_uac)s: always run normally"
 msgstr ""
 
-#: Mopy/bash/balt.py:1898
+#: Mopy/bash/balt.py:1895
 #, python-format
 msgid "%(cli_uac)s: always run with Admin Privileges"
 msgstr ""
 
-#: Mopy/bash/balt.py:1899
+#: Mopy/bash/balt.py:1896
 #, python-format
 msgid "See the %(readme)s for more information."
 msgstr ""
 
-#: Mopy/bash/balt.py:1900
+#: Mopy/bash/balt.py:1897
 msgid "How to avoid this message in the future"
 msgstr ""
 
-#: Mopy/bash/balt.py:1901
+#: Mopy/bash/balt.py:1898
 msgid "Less information"
 msgstr ""
 
-#: Mopy/bash/balt.py:1904
+#: Mopy/bash/balt.py:1901
 msgid "UAC Protection"
 msgstr ""
 
@@ -621,7 +621,7 @@ msgstr ""
 msgid "Wrye Bash needs administrator privileges to make changes to the %(gameName)s directory. If you do not start Wrye Bash with elevated privileges, you will be prompted at each operation that requires elevated privileges."
 msgstr ""
 
-#: Mopy/bash/bash.py:619 Mopy/bash/basher/settings_dialog.py:640
+#: Mopy/bash/bash.py:619 Mopy/bash/basher/settings_dialog.py:635
 msgid "Backup Wrye Bash Settings"
 msgstr ""
 
@@ -641,58 +641,58 @@ msgstr ""
 msgid "Unable to create backup!"
 msgstr ""
 
-#: Mopy/bash/bash.py:677
+#: Mopy/bash/bash.py:676
 msgid "Wrye Bash could not find a game to manage. Make sure to launch games you installed through Steam once and enable mods on games you installed through the Windows Store."
 msgstr ""
 
-#: Mopy/bash/bash.py:680
+#: Mopy/bash/bash.py:679
 #, python-format
 msgid "You can also use the %(cli_game_detect)s command line argument or %(bash_config_file)s to specify the path manually."
 msgstr ""
 
-#: Mopy/bash/bash.py:698
+#: Mopy/bash/bash.py:697
 msgid "The following (non-fatal) warnings were found during initialization:"
 msgstr ""
 
-#: Mopy/bash/bash.py:747
+#: Mopy/bash/bash.py:746
 #, python-format
 msgid "One or more problems with the load order were found during boot and Wrye Bash was instructed to exit rather than fix them via %(lo_exit_setting)s:"
 msgstr ""
 
-#: Mopy/bash/bash.py:753
+#: Mopy/bash/bash.py:752
 #, python-format
 msgid "Wrye Bash was denied access to %(denied_path)s. Make sure that Wrye Bash is not installed in a protected folder like Program Files and that the file is not read-only or in use by another program."
 msgstr ""
 
-#: Mopy/bash/bash.py:777
+#: Mopy/bash/bash.py:776
 msgid "Select Game"
 msgstr ""
 
-#: Mopy/bash/bash.py:790
+#: Mopy/bash/bash.py:789
 msgid "Search Games"
 msgstr ""
 
-#: Mopy/bash/bash.py:803
+#: Mopy/bash/bash.py:802
 msgid "Launch"
 msgstr ""
 
-#: Mopy/bash/bash.py:811
+#: Mopy/bash/bash.py:810
 msgid "Please choose a game to manage."
 msgstr ""
 
-#: Mopy/bash/bash.py:814
+#: Mopy/bash/bash.py:813
 msgid "Game Details"
 msgstr ""
 
-#: Mopy/bash/bash.py:817
+#: Mopy/bash/bash.py:816
 msgid "Variant:"
 msgstr ""
 
-#: Mopy/bash/bash.py:823
+#: Mopy/bash/bash.py:822
 msgid "Install Path:"
 msgstr ""
 
-#: Mopy/bash/bash.py:873 Mopy/bash/bash.py:887
+#: Mopy/bash/bash.py:872 Mopy/bash/bash.py:886
 msgid "N/A"
 msgstr ""
 
@@ -745,563 +745,563 @@ msgstr ""
 msgid "Update Masters"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:527 Mopy/bash/basher/__init__.py:974
+#: Mopy/bash/basher/__init__.py:526 Mopy/bash/basher/__init__.py:971
 msgid "Plugin name incompatible, will not load."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:530 Mopy/bash/basher/__init__.py:977
+#: Mopy/bash/basher/__init__.py:529 Mopy/bash/basher/__init__.py:974
 msgid "Plugin name incompatible, cannot be activated."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:537
+#: Mopy/bash/basher/__init__.py:536
 #, python-format
 msgid "Missing master of %(child_plugin_name)s."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:542
+#: Mopy/bash/basher/__init__.py:541
 msgid "Reordered relative to other masters."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:545
+#: Mopy/bash/basher/__init__.py:544
 #, python-format
 msgid "Loads after %(child_plugin_name)s."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:615
+#: Mopy/bash/basher/__init__.py:613
 #, python-format
 msgid "File %(selected_file)s does not exist."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:671
+#: Mopy/bash/basher/__init__.py:669
 msgid "Tweak is currently applied."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:675
+#: Mopy/bash/basher/__init__.py:673
 msgid "Some settings are applied. Some are overwritten by another tweak from the same installer."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:680
+#: Mopy/bash/basher/__init__.py:678
 msgid "Some settings are changed."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:685
+#: Mopy/bash/basher/__init__.py:683
 msgid "Tweak is invalid."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:688
+#: Mopy/bash/basher/__init__.py:686
 msgid "Tweak adds new settings."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:690
+#: Mopy/bash/basher/__init__.py:688
 msgid "Default Wrye Bash tweak."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:738
+#: Mopy/bash/basher/__init__.py:735
 msgid "The game INI must exist to apply a tweak to it."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:771
+#: Mopy/bash/basher/__init__.py:768
 #, python-format
 msgid "%(ini_full_path)s does not exist."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:775
+#: Mopy/bash/basher/__init__.py:772
 #, python-format
 msgid "Do you want Wrye Bash to create it by copying %(default_ini)s ?"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:777 Mopy/bash/basher/__init__.py:781
-#: Mopy/bash/basher/__init__.py:798 Mopy/bash/basher/__init__.py:3679
+#: Mopy/bash/basher/__init__.py:774 Mopy/bash/basher/__init__.py:778
+#: Mopy/bash/basher/__init__.py:795 Mopy/bash/basher/__init__.py:3685
 msgid "Missing Game INI"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:780
+#: Mopy/bash/basher/__init__.py:777
 msgid "Please create it manually to continue."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:795
+#: Mopy/bash/basher/__init__.py:792
 #, python-format
 msgid "Failed to copy %(def_ini_path)s to %(target_ini_pth)s."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:807
+#: Mopy/bash/basher/__init__.py:804
 #, python-format
 msgid "Apply an INI tweak to %(curr_target_ini)s? Make sure you trust the tweak, as incorrect tweaks can cause crashes."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:810 Mopy/bash/basher/installer_links.py:576
+#: Mopy/bash/basher/__init__.py:807 Mopy/bash/basher/installer_links.py:576
 msgid "INI Tweaks"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:955
+#: Mopy/bash/basher/__init__.py:952
 msgid "Reordering mods is only allowed when they are sorted by Load Order."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:960
+#: Mopy/bash/basher/__init__.py:957
 msgid "You can't reorder the following mods:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:980
+#: Mopy/bash/basher/__init__.py:977
 msgid "Plugin is missing string localization files."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:982
+#: Mopy/bash/basher/__init__.py:979
 msgid "Has master names that will not load."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:991
+#: Mopy/bash/basher/__init__.py:988
 msgid "One or more masters are missing."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:994
+#: Mopy/bash/basher/__init__.py:991
 msgid "Loads before its masters."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:996
+#: Mopy/bash/basher/__init__.py:993
 msgid "Masters have been re-ordered."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:998
+#: Mopy/bash/basher/__init__.py:995
 msgid "Active in load order."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1000
+#: Mopy/bash/basher/__init__.py:997
 msgid "Imported into Bashed Patch."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1116
+#: Mopy/bash/basher/__init__.py:1112
 msgid "You can't activate the following mods:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1119
+#: Mopy/bash/basher/__init__.py:1115
 msgid "You can't deactivate the following mods:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1137
+#: Mopy/bash/basher/__init__.py:1133
 msgid "Unable to create new Bashed Patch: 10 Bashed Patches already exist!"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1234
+#: Mopy/bash/basher/__init__.py:1230
 msgid "File corrupted on save!"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1315 Mopy/bash/basher/__init__.py:2104
+#: Mopy/bash/basher/__init__.py:1311 Mopy/bash/basher/__init__.py:2102
 msgid "Masters:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1357
+#: Mopy/bash/basher/__init__.py:1353
 msgid "Change this value using an interactive dialog."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1374
+#: Mopy/bash/basher/__init__.py:1369
 msgid "Add bash tags to this plugin."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1378
+#: Mopy/bash/basher/__init__.py:1375
 msgid "Remove the selected tags from this plugin."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1385 Mopy/bash/basher/__init__.py:3178
+#: Mopy/bash/basher/__init__.py:1382 Mopy/bash/basher/__init__.py:3177
 msgid "File:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1389
+#: Mopy/bash/basher/__init__.py:1386
 msgid "Modified:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1399
+#: Mopy/bash/basher/__init__.py:1396
 msgid "Bash Tags:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1444
+#: Mopy/bash/basher/__init__.py:1441
 #, python-format
 msgid "Author - [%(curr_bytes)d/%(max_bytes)d bytes]:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1456
+#: Mopy/bash/basher/__init__.py:1453
 #, python-format
 msgid "Description - [%(curr_bytes)d/%(max_bytes)d bytes]:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1502
+#: Mopy/bash/basher/__init__.py:1499
 #, python-format
 msgid "Invalid date \"%(unrecognized_date)s\", formatting is likely incorrect."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1524
+#: Mopy/bash/basher/__init__.py:1521
 #, python-format
 msgid "This plugin has an associated BSA (%(assoc_bsa_name)s) and an associated plugin-name-specific directory (e.g. %(pnd_example)s), which will become detached when the plugin is renamed."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1527
+#: Mopy/bash/basher/__init__.py:1524
 msgid "Note that the BSA may also contain a plugin-name-specific directory, which would remain detached even if the archive name were adjusted."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1530
+#: Mopy/bash/basher/__init__.py:1527
 #, python-format
 msgid "This plugin has an associated BSA (%(assoc_bsa_name)s), which will become detached when the plugin is renamed."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1532
+#: Mopy/bash/basher/__init__.py:1529
 #, python-format
 msgid "Note that the BSA may contain a plugin-name-specific directory (e.g. %(pnd_example)s), which would remain detached even if the archive file name were adjusted."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1536
+#: Mopy/bash/basher/__init__.py:1533
 #, python-format
 msgid "This plugin has an associated plugin-name-specific directory (e.g. %(pnd_example)s), which will become detached when the plugin is renamed."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1574
+#: Mopy/bash/basher/__init__.py:1571
 #, python-format
 msgid "File name %(bad_file_name)s cannot be encoded to Windows-1252. %(game_name)s may not be able to activate this plugin because of this. Do you want to rename the plugin anyway?"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1582
+#: Mopy/bash/basher/__init__.py:1579
 #, python-format
 msgid "Rename %(target_file_name)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1616
+#: Mopy/bash/basher/__init__.py:1614
 msgid "Check a tag to add it to the plugin."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1617
+#: Mopy/bash/basher/__init__.py:1615
 msgid "Add all shown tags to the plugin."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1618
+#: Mopy/bash/basher/__init__.py:1616
 msgid "Remove all shown tags from the plugin."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1655 Mopy/bash/basher/gui_patchers.py:575
-#: Mopy/bash/basher/settings_dialog.py:971
+#: Mopy/bash/basher/__init__.py:1653 Mopy/bash/basher/gui_patchers.py:545
+#: Mopy/bash/basher/settings_dialog.py:966
 msgid "Automatic"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1656
+#: Mopy/bash/basher/__init__.py:1654
 msgid "Use the tags from the description and masterlist/userlist."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1667
+#: Mopy/bash/basher/__init__.py:1665
 msgid "Copy Tag List"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1668
+#: Mopy/bash/basher/__init__.py:1666
 msgid "Copies a list of all bash tags for this game to the clipboard."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1678
+#: Mopy/bash/basher/__init__.py:1676
 msgid "Copy to BashTags"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1679
+#: Mopy/bash/basher/__init__.py:1677
 #, python-format
 msgid "Copies a diff between currently applied tags and description/LOOT tags to %(bashtags_path)s."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1695
+#: Mopy/bash/basher/__init__.py:1693
 msgid "Copy to Description"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1696
+#: Mopy/bash/basher/__init__.py:1694
 msgid "Copies currently applied tags to the plugin description."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1705
+#: Mopy/bash/basher/__init__.py:1703
 msgid "Description field including the Bash Tags must be at most 511 characters. Edit the description to leave enough room."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1710 Mopy/bash/basher/belt.py:284
-#: Mopy/bash/basher/gui_fomod.py:564 Mopy/bash/basher/installer_links.py:966
-#: Mopy/bash/basher/installer_links.py:1067 Mopy/bash/gui/buttons.py:166
+#: Mopy/bash/basher/__init__.py:1708 Mopy/bash/basher/belt.py:279
+#: Mopy/bash/basher/gui_fomod.py:558 Mopy/bash/basher/installer_links.py:965
+#: Mopy/bash/basher/installer_links.py:1066 Mopy/bash/gui/buttons.py:166
 msgid "Select All"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1711
+#: Mopy/bash/basher/__init__.py:1709
 msgid "Selects all currently applied tags."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1715 Mopy/bash/basher/belt.py:291
-#: Mopy/bash/basher/gui_fomod.py:571 Mopy/bash/basher/installer_links.py:975
-#: Mopy/bash/basher/installer_links.py:1073 Mopy/bash/gui/buttons.py:174
+#: Mopy/bash/basher/__init__.py:1713 Mopy/bash/basher/belt.py:286
+#: Mopy/bash/basher/gui_fomod.py:565 Mopy/bash/basher/installer_links.py:974
+#: Mopy/bash/basher/installer_links.py:1072 Mopy/bash/gui/buttons.py:173
 msgid "Deselect All"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1716
+#: Mopy/bash/basher/__init__.py:1714
 msgid "Deselects all currently applied tags."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1744
+#: Mopy/bash/basher/__init__.py:1742
 msgid "Edit…"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1827
+#: Mopy/bash/basher/__init__.py:1825
 msgid "Supported files"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1829
+#: Mopy/bash/basher/__init__.py:1827
 msgid "INI files"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1830
+#: Mopy/bash/basher/__init__.py:1828
 msgid "Config files"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1831
+#: Mopy/bash/basher/__init__.py:1829
 msgid "TOML files"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1908
+#: Mopy/bash/basher/__init__.py:1906
 #, python-format
 msgid "Tweaks: %(status_num)d/%(total_status_num)d"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1965
+#: Mopy/bash/basher/__init__.py:1963
 msgid "You cannot enable save backups."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1968
+#: Mopy/bash/basher/__init__.py:1966
 #, python-format
 msgid "Clicking on a save icon will disable/enable the save by changing its extension to %(save_ext_on)s (enabled) or %(save_ext_off)s (disabled)."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:1979
+#: Mopy/bash/basher/__init__.py:1977
 msgid "Setting the save profile is done by editing the game ini."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2046
+#: Mopy/bash/basher/__init__.py:2044
 msgid "Save Notes:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2091
+#: Mopy/bash/basher/__init__.py:2089
 #, python-format
 msgid "Level %(player_level)d, Day %(save_day)d, Play %(play_time)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2103
+#: Mopy/bash/basher/__init__.py:2101
 msgid "Masters (likely inaccurate, hover for more info):"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2106
+#: Mopy/bash/basher/__init__.py:2104
 #, python-format
 msgid "This save has ESL masters and cannot be displayed accurately without an up-to-date cosave. Please install the latest version of %(se_name)s and create a new save to see the true master order."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2149
+#: Mopy/bash/basher/__init__.py:2147
 #, python-format
 msgid "Saves: %(status_num)d"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2165
+#: Mopy/bash/basher/__init__.py:2163
 msgid "Last"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2229
+#: Mopy/bash/basher/__init__.py:2227
 msgid "Wrye Bash can't rename mixed package types."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2261
+#: Mopy/bash/basher/__init__.py:2259
 #, python-format
 msgid "The project '%(omod_project)s' already exists. Do you want to overwrite it with '%(omod_name)s'?"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2284
+#: Mopy/bash/basher/__init__.py:2282
 msgid "The following OMODs were unpacked:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2285
+#: Mopy/bash/basher/__init__.py:2283
 msgid "The following OMODs were skipped:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2290
+#: Mopy/bash/basher/__init__.py:2288
 msgid "The following OMODs failed to extract:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2292
+#: Mopy/bash/basher/__init__.py:2290
 msgid "OMOD Extraction Canceled"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2294
+#: Mopy/bash/basher/__init__.py:2292
 msgid "The following OMODs failed to extract. This could be a file IO error, or an unsupported OMOD format:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2297
+#: Mopy/bash/basher/__init__.py:2295
 msgid "OMOD Extraction Complete"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2299
+#: Mopy/bash/basher/__init__.py:2297
 msgid "Refreshing…"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2304
+#: Mopy/bash/basher/__init__.py:2302
 msgid "You have dragged the following files into Wrye Bash:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2307
+#: Mopy/bash/basher/__init__.py:2305
 msgid "What would you like to do with them?"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2321
+#: Mopy/bash/basher/__init__.py:2319
 #, python-format
 msgid "A package with the name '%(target_fname)s' already exists. Do you want to overwrite it?"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2325
+#: Mopy/bash/basher/__init__.py:2323
 msgid "Overwrite Package?"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2327
+#: Mopy/bash/basher/__init__.py:2325
 #, python-format
 msgid "A BCF with the name '%(target_fname)s' already exists. Do you want to overwrite it?"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2331
+#: Mopy/bash/basher/__init__.py:2329
 msgid "Overwrite BCF?"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2350 Mopy/bash/basher/__init__.py:2982
+#: Mopy/bash/basher/__init__.py:2348 Mopy/bash/basher/__init__.py:2982
 msgid "Extracting OMODs…"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2386
+#: Mopy/bash/basher/__init__.py:2384
 msgid "Drag and drop in the Installer's list is only allowed when the list is sorted by install order"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2495 Mopy/bash/basher/__init__.py:2501
+#: Mopy/bash/basher/__init__.py:2493 Mopy/bash/basher/__init__.py:2499
 msgid "Refreshing Packages…"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2511
+#: Mopy/bash/basher/__init__.py:2509
 #, python-format
 msgid "Refreshing from %(data_folder)s…"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2551 Mopy/bash/basher/settings_dialog.py:1794
-#: Mopy/bash/basher/settings_dialog.py:1815
-#: Mopy/bash/basher/settings_dialog.py:1833
+#: Mopy/bash/basher/__init__.py:2550 Mopy/bash/basher/settings_dialog.py:1789
+#: Mopy/bash/basher/settings_dialog.py:1810
+#: Mopy/bash/basher/settings_dialog.py:1828
 msgid "General"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2552
+#: Mopy/bash/basher/__init__.py:2551
 msgid "Matched"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2553
+#: Mopy/bash/basher/__init__.py:2552
 msgid "Missing"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2554
+#: Mopy/bash/basher/__init__.py:2553
 msgid "Mismatched"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2555
+#: Mopy/bash/basher/__init__.py:2554
 msgid "Conflicts"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2556
+#: Mopy/bash/basher/__init__.py:2555
 msgid "Underridden"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2557
+#: Mopy/bash/basher/__init__.py:2556
 msgid "Dirty"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2558
+#: Mopy/bash/basher/__init__.py:2557
 msgid "Skipped"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2576
+#: Mopy/bash/basher/__init__.py:2574
 msgid "Disable the regular BAIN sub-packages and use the results of the last FOMOD installer run instead."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2579 Mopy/bash/basher/__init__.py:2583
-#: Mopy/bash/basher/belt.py:370
+#: Mopy/bash/basher/__init__.py:2577 Mopy/bash/basher/__init__.py:2581
+#: Mopy/bash/basher/belt.py:365
 msgid "Sub-Packages"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2580
+#: Mopy/bash/basher/__init__.py:2578
 msgid "Use the regular BAIN sub-packages."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2601
+#: Mopy/bash/basher/__init__.py:2599
 msgid "Plugin Filter"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2608
+#: Mopy/bash/basher/__init__.py:2606
 msgid "Comments"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2719
+#: Mopy/bash/basher/__init__.py:2715
 #, python-format
 msgid "Type: %(package_type)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2719 Mopy/bash/basher/installer_links.py:1429
+#: Mopy/bash/basher/__init__.py:2715 Mopy/bash/basher/installer_links.py:1428
 #: Mopy/bash/patcher/patch_files.py:469
 msgid "Overview"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2728
+#: Mopy/bash/basher/__init__.py:2724
 #, python-format
 msgid "Modified: %(modified_date)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2731
+#: Mopy/bash/basher/__init__.py:2727
 #, python-format
 msgid "Data CRC: %(data_crc)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2733
+#: Mopy/bash/basher/__init__.py:2729
 #, python-format
 msgid "Files: %(num_files)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2735
+#: Mopy/bash/basher/__init__.py:2731
 #, python-format
 msgid "Configured: %(files_and_size)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2738
+#: Mopy/bash/basher/__init__.py:2734
 #, python-format
 msgid "Matched: %(num_files)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2740
+#: Mopy/bash/basher/__init__.py:2736
 #, python-format
 msgid "Missing: %(num_files)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2742
+#: Mopy/bash/basher/__init__.py:2738
 #, python-format
 msgid "Conflicts: %(num_files)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2746
+#: Mopy/bash/basher/__init__.py:2742
 msgid "Configured Files"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2763
+#: Mopy/bash/basher/__init__.py:2759
 msgid "Skipped (Extension)"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2765
+#: Mopy/bash/basher/__init__.py:2761
 msgid "Skipped (Dir)"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2927 Mopy/bash/basher/installers_links.py:440
+#: Mopy/bash/basher/__init__.py:2922 Mopy/bash/basher/installers_links.py:440
 msgid "Do you want to enable Installers?"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2927 Mopy/bash/basher/installers_links.py:441
+#: Mopy/bash/basher/__init__.py:2922 Mopy/bash/basher/installers_links.py:441
 msgid "If you do, Wrye Bash will first need to initialize some data. This can take on the order of five minutes if there are many mods installed."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2930
+#: Mopy/bash/basher/__init__.py:2925
 msgid "If not, you can enable it at any time by right-clicking the column header menu and selecting 'Enabled'."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:2934
+#: Mopy/bash/basher/__init__.py:2929
 msgid "Enable Installers?"
 msgstr ""
 
@@ -1318,7 +1318,7 @@ msgid "Wrye Bash needs Administrator Privileges to delete OMODs that have alread
 msgstr ""
 
 #: Mopy/bash/basher/__init__.py:3016 Mopy/bash/basher/__init__.py:3041
-#: Mopy/bash/basher/patcher_dialog.py:327 Mopy/bash/bosh/__init__.py:1702
+#: Mopy/bash/basher/patcher_dialog.py:328 Mopy/bash/bosh/__init__.py:1702
 msgid "Try again?"
 msgstr ""
 
@@ -1331,76 +1331,76 @@ msgstr ""
 msgid "Packages: %(status_num)d/%(total_status_num)d"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3138
+#: Mopy/bash/basher/__init__.py:3137
 #, python-format
 msgid "Screenshots: %(status_num)d"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3188 Mopy/bash/basher/__init__.py:3190
-#: Mopy/bash/basher/belt.py:381
+#: Mopy/bash/basher/__init__.py:3187 Mopy/bash/basher/__init__.py:3189
+#: Mopy/bash/basher/belt.py:376
 msgid "Notes:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3205
+#: Mopy/bash/basher/__init__.py:3204
 #, python-format
 msgid "BSAs: %(status_num)d"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3218
+#: Mopy/bash/basher/__init__.py:3217
 msgid "Installers"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3219
+#: Mopy/bash/basher/__init__.py:3218
 msgid "Mods"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3220
+#: Mopy/bash/basher/__init__.py:3219
 msgid "Saves"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3222
+#: Mopy/bash/basher/__init__.py:3221
 msgid "INI Edits"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3223
+#: Mopy/bash/basher/__init__.py:3222
 msgid "Screenshots"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3261
+#: Mopy/bash/basher/__init__.py:3260
 #, python-format
 msgid "Show/Hide the %(tabtitle)s Tab."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3474
+#: Mopy/bash/basher/__init__.py:3481
 #, python-format
 msgid "It appears that you have more than 325 plugins and BSAs in your %(data_folder)s folder and auto-ghosting is disabled. This may cause problems in %(game_name)s; see the auto-ghost section of the readme for more details and consider enabling auto-ghosting."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3483
+#: Mopy/bash/basher/__init__.py:3490
 #, python-format
 msgid "It appears that you have more than 400 plugins and BSAs in your %(data_folder)s folder and auto-ghosting is disabled. This will cause problems in %(game_name)s; see the auto-ghost section of the readme for more details."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3490
+#: Mopy/bash/basher/__init__.py:3497
 msgid "Too Many Plugins."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3530
+#: Mopy/bash/basher/__init__.py:3537
 #, python-format
 msgid "%(wb_alt_name)s %(wb_version)s (Standalone)"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3535
+#: Mopy/bash/basher/__init__.py:3542
 #, python-format
 msgid "Wrye Bash %(wb_version)s (Standalone) for %(game_name)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3538
+#: Mopy/bash/basher/__init__.py:3545
 #, python-format
 msgid "Wrye Bash %(wb_version)s for %(game_name)s"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3549 Mopy/bash/basher/saves_links.py:210
+#: Mopy/bash/basher/__init__.py:3556 Mopy/bash/basher/saves_links.py:210
 #: Mopy/bash/basher/saves_links.py:632
 #: Mopy/bash/patcher/patchers/multitweak_settings.py:470
 #: Mopy/bash/patcher/patchers/multitweak_settings.py:474
@@ -1423,209 +1423,209 @@ msgstr ""
 msgid "Default"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3601
+#: Mopy/bash/basher/__init__.py:3607
 #, python-format
 msgid "Wrye Bash no longer reads the tool options in %(bash_ini)s, nor the shortcuts in %(apps_dir)s. The ones below have been imported into its settings - from now on, manage them in the Status Bar page of the settings dialog. Absolute tool paths that do not exist were skipped, and shortcuts whose target is missing are hidden."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3609
+#: Mopy/bash/basher/__init__.py:3615
 msgid "Launchers Imported"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3615
+#: Mopy/bash/basher/__init__.py:3621
 msgid "Load order has changed outside of Wrye Bash and has been reverted to the one saved in Wrye Bash. You can hit Ctrl + Z while the mods list has focus to undo this."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3619 Mopy/bash/basher/mods_links.py:417
+#: Mopy/bash/basher/__init__.py:3625 Mopy/bash/basher/mods_links.py:417
 #: Mopy/bash/basher/mods_links.py:431 Mopy/bash/gen_ini.py:192
 msgid "Lock Load Order"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3655
+#: Mopy/bash/basher/__init__.py:3661
 #, python-format
 msgid "%(game_ini_file)s does not exist yet. %(game_name)s will create this file on first run. INI tweaks will not be usable until then."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3665
+#: Mopy/bash/basher/__init__.py:3671
 #, python-format
 msgid "Your %(tweak_ini)s should begin with a section header (e.g. '[General]'), but it does not."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3668
+#: Mopy/bash/basher/__init__.py:3674
 #, python-format
 msgid "The INI file %(ini_full_path)s seems to have unencodable characters:"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3670
+#: Mopy/bash/basher/__init__.py:3676
 msgid "Please replace the INI with a default copy and restart Wrye Bash."
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3672
+#: Mopy/bash/basher/__init__.py:3678
 msgid "Corrupted Game INI"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3773
+#: Mopy/bash/basher/__init__.py:3779
 msgid "Initializing"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3779
+#: Mopy/bash/basher/__init__.py:3785
 msgid "Generating Blank Bashed Patch"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3784
+#: Mopy/bash/basher/__init__.py:3790
 msgid "Initializing Version"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3792
+#: Mopy/bash/basher/__init__.py:3798
 msgid "Initializing Windows"
 msgstr ""
 
-#: Mopy/bash/basher/__init__.py:3794 Mopy/bash/bosh/bain.py:2033
+#: Mopy/bash/basher/__init__.py:3800 Mopy/bash/bosh/bain.py:2033
 msgid "Done"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:158
+#: Mopy/bash/basher/app_buttons.py:157
 #, python-format
 msgid "Hide '%(status_btn_name)s'"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:163
+#: Mopy/bash/basher/app_buttons.py:162
 #, python-format
 msgid "Hides %(status_btn_name)s's status bar button (can be restored through the settings menu)."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:185
+#: Mopy/bash/basher/app_buttons.py:184
 #, python-format
 msgid "Launch %(application_name)s"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:204
+#: Mopy/bash/basher/app_buttons.py:203
 #, python-format
 msgid "Launch %(application_name)s %(application_version)s"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:221
+#: Mopy/bash/basher/app_buttons.py:220
 msgid "Execution failed because one or more of the command line arguments failed to encode."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:224
+#: Mopy/bash/basher/app_buttons.py:223
 #, python-format
 msgid "Used Path: %(launched_exe_path)s"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:225
+#: Mopy/bash/basher/app_buttons.py:224
 #, python-format
 msgid "Used Arguments: %(launched_exe_args)s"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:228
+#: Mopy/bash/basher/app_buttons.py:227
 #, python-format
 msgid "Could Not Launch '%(launched_exe_name)s'"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:296
+#: Mopy/bash/basher/app_buttons.py:295
 #, python-format
 msgid "Waiting for %(other_process)s…"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:299
+#: Mopy/bash/basher/app_buttons.py:298
 #, python-format
 msgid "Wrye Bash will be paused until you have completed your work in %(other_process)s and closed it."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:361
+#: Mopy/bash/basher/app_buttons.py:360
 msgid "Expert Mode"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:362
+#: Mopy/bash/basher/app_buttons.py:361
 #, python-format
 msgid "Launch %(xedit_name)s in expert mode."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:368
+#: Mopy/bash/basher/app_buttons.py:367
 msgid "Skip BSAs"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:369
+#: Mopy/bash/basher/app_buttons.py:368
 #, python-format
 msgid "Skip loading BSAs when opening %(xedit_name)s. Will disable some of its functions."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:389
+#: Mopy/bash/basher/app_buttons.py:388
 #, python-format
 msgid "Launch %(xedit_name)s in QAC mode to clean a single plugin."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:395
+#: Mopy/bash/basher/app_buttons.py:394
 msgid "Very Quick Show Conflicts"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:396
+#: Mopy/bash/basher/app_buttons.py:395
 #, python-format
 msgid "Launch %(xedit_name)s in VQSC mode to detect conflicts."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:431
+#: Mopy/bash/basher/app_buttons.py:430
 msgid "Suspend Lock Load Order"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:433
+#: Mopy/bash/basher/app_buttons.py:432
 msgid "If enabled, will temporarily disable 'Lock Load Order' when running this program through Wrye Bash."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:472
+#: Mopy/bash/basher/app_buttons.py:471
 msgid "Launch Using GUI"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:474
+#: Mopy/bash/basher/app_buttons.py:473
 msgid "If enabled, Wrye Bash will run BOSS's GUI."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:508
+#: Mopy/bash/basher/app_buttons.py:507
 msgid "Auto-Sort"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:510
+#: Mopy/bash/basher/app_buttons.py:509
 msgid "If enabled, LOOT will automatically sort the load order for the current game, then apply the result and quit."
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:652
+#: Mopy/bash/basher/app_buttons.py:651
 #, python-format
 msgid "%(se_name)s %(se_ver)s Enabled"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:654
+#: Mopy/bash/basher/app_buttons.py:653
 #, python-format
 msgid "%(se_name)s %(se_ver)s Disabled"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:656
+#: Mopy/bash/basher/app_buttons.py:655
 #, python-format
 msgid "%(se_name)s Enabled"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:657
+#: Mopy/bash/basher/app_buttons.py:656
 #, python-format
 msgid "%(se_name)s Disabled"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:670
+#: Mopy/bash/basher/app_buttons.py:669
 msgid "Auto-Quit Disabled"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:670
+#: Mopy/bash/basher/app_buttons.py:669
 msgid "Auto-Quit Enabled"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:675
+#: Mopy/bash/basher/app_buttons.py:674
 msgid "Help"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:684 Mopy/bash/basher/frames.py:55
+#: Mopy/bash/basher/app_buttons.py:683 Mopy/bash/basher/frames.py:55
 msgid "Doc Browser"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:694 Mopy/bash/basher/links_init.py:432
+#: Mopy/bash/basher/app_buttons.py:693 Mopy/bash/basher/links_init.py:432
 #: Mopy/bash/basher/links_init.py:500 Mopy/bash/basher/links_init.py:751
 #: Mopy/bash/basher/links_init.py:857 Mopy/bash/basher/links_init.py:900
 #: Mopy/bash/basher/links_init.py:951 Mopy/bash/basher/links_init.py:959
@@ -1633,11 +1633,11 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:705
+#: Mopy/bash/basher/app_buttons.py:704
 msgid "Restart"
 msgstr ""
 
-#: Mopy/bash/basher/app_buttons.py:715 Mopy/bash/basher/frames.py:434
+#: Mopy/bash/basher/app_buttons.py:714 Mopy/bash/basher/frames.py:432
 msgid "Plugin Checker"
 msgstr ""
 
@@ -1646,124 +1646,124 @@ msgstr ""
 msgid "Invalid syntax for 'For' statement. Expected format: %(expected_syntax)s"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:82 Mopy/bash/basher/belt.py:515
-#: Mopy/bash/basher/belt.py:526
+#: Mopy/bash/basher/belt.py:82 Mopy/bash/basher/belt.py:510
+#: Mopy/bash/basher/belt.py:521
 msgid "Installer Wizard"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:203 Mopy/bash/basher/installer_links.py:1441
+#: Mopy/bash/basher/belt.py:198 Mopy/bash/basher/installer_links.py:1440
 msgid "Options:"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:207
+#: Mopy/bash/basher/belt.py:202
 msgid "Description:"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:285
+#: Mopy/bash/basher/belt.py:280
 msgid "Selects all options on this page."
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:292
+#: Mopy/bash/basher/belt.py:287
 msgid "Deselects all options on this page."
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:298 Mopy/bash/basher/gui_fomod.py:578
-#: Mopy/bash/basher/installer_links.py:1079
+#: Mopy/bash/basher/belt.py:293 Mopy/bash/basher/gui_fomod.py:572
+#: Mopy/bash/basher/installer_links.py:1078
 msgid "Toggle Selection"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:299
+#: Mopy/bash/basher/belt.py:294
 msgid "Deselects all selected options on this page and vice versa."
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:304
+#: Mopy/bash/basher/belt.py:299
 #, python-format
 msgid "Generated by Wrye Bash %(wb_version)s for '%(target_ini)s' via wizard"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:337
+#: Mopy/bash/basher/belt.py:332
 msgid "The installer script has finished, and will apply the following settings:"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:359
+#: Mopy/bash/basher/belt.py:354
 msgid "Apply these selections"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:362 Mopy/bash/basher/gui_fomod.py:469
+#: Mopy/bash/basher/belt.py:357 Mopy/bash/basher/gui_fomod.py:464
 msgid "Install this package"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:373 Mopy/bash/bosh/__init__.py:2265
+#: Mopy/bash/basher/belt.py:368 Mopy/bash/bosh/__init__.py:2265
 msgid "Plugins"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:377
+#: Mopy/bash/basher/belt.py:372
 msgid "INI Tweaks:"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:419
+#: Mopy/bash/basher/belt.py:414
 msgid "Need"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:420
+#: Mopy/bash/basher/belt.py:415
 msgid "Have"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:442
+#: Mopy/bash/basher/belt.py:437
 msgid "Wrye Bash Download"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:443
+#: Mopy/bash/basher/belt.py:438
 msgid "Version Requirements"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:446
+#: Mopy/bash/basher/belt.py:441
 msgid "WARNING: The following version requirements are not met for using this installer."
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:450
+#: Mopy/bash/basher/belt.py:445
 msgid "Install anyway"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:510
+#: Mopy/bash/basher/belt.py:505
 msgid "An error occurred in the wizard script:"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:511 Mopy/bash/basher/belt.py:520
+#: Mopy/bash/basher/belt.py:506 Mopy/bash/basher/belt.py:515
 #, python-format
 msgid "Line %(line_num)d: %(line_contents)s"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:514
+#: Mopy/bash/basher/belt.py:509
 #, python-format
 msgid "Error: %(script_error)s"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:519
+#: Mopy/bash/basher/belt.py:514
 msgid "An unhandled error occurred while parsing the wizard:"
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:647
+#: Mopy/bash/basher/belt.py:642
 #, python-format
 msgid "Sub-package '%(sp_name)s' does not exist."
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:683
+#: Mopy/bash/basher/belt.py:678
 #, python-format
 msgid "Missing arguments to '%(keyword_name)s'."
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:735
+#: Mopy/bash/basher/belt.py:730
 #, python-format
 msgid "Sub-package '%(sp_name)s' is not a part of the package."
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:756
+#: Mopy/bash/basher/belt.py:751
 #, python-format
 msgid "Plugin '%(selected_plugin_name)s' is not a part of the package."
 msgstr ""
 
-#: Mopy/bash/basher/belt.py:835
+#: Mopy/bash/basher/belt.py:830
 msgid "The installer wizard was canceled:"
 msgstr ""
 
@@ -2146,7 +2146,7 @@ msgstr ""
 msgid "Current LO"
 msgstr ""
 
-#: Mopy/bash/basher/constants.py:323 Mopy/bash/basher/dialogs.py:1008
+#: Mopy/bash/basher/constants.py:323 Mopy/bash/basher/dialogs.py:1004
 #: Mopy/bash/basher/links_init.py:400 Mopy/bash/basher/links_init.py:489
 #: Mopy/bash/basher/links_init.py:709 Mopy/bash/basher/links_init.py:841
 #: Mopy/bash/basher/links_init.py:890 Mopy/bash/basher/links_init.py:942
@@ -2165,7 +2165,7 @@ msgstr ""
 msgid "Index"
 msgstr ""
 
-#: Mopy/bash/basher/constants.py:327 Mopy/bash/basher/gui_fomod.py:494
+#: Mopy/bash/basher/constants.py:327 Mopy/bash/basher/gui_fomod.py:488
 msgid "Source"
 msgstr ""
 
@@ -2185,7 +2185,7 @@ msgstr ""
 msgid "Order"
 msgstr ""
 
-#: Mopy/bash/basher/constants.py:332 Mopy/bash/basher/dialogs.py:973
+#: Mopy/bash/basher/constants.py:332 Mopy/bash/basher/dialogs.py:969
 msgid "Package"
 msgstr ""
 
@@ -2411,7 +2411,7 @@ msgstr ""
 msgid "Uncheck any files you want to keep unchanged."
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:565 Mopy/bash/basher/frames.py:471
+#: Mopy/bash/basher/dialogs.py:565 Mopy/bash/basher/frames.py:469
 msgid "Update"
 msgstr ""
 
@@ -2434,8 +2434,8 @@ msgstr ""
 msgid "Move the following files out of the %(data_folder)s folder?"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:583 Mopy/bash/basher/settings_dialog.py:747
-#: Mopy/bash/gui/popups.py:63
+#: Mopy/bash/basher/dialogs.py:583 Mopy/bash/basher/settings_dialog.py:742
+#: Mopy/bash/gui/popups.py:62
 msgid "Move"
 msgstr ""
 
@@ -2491,7 +2491,7 @@ msgid "Create Project"
 msgstr ""
 
 #: Mopy/bash/basher/dialogs.py:632 Mopy/bash/gui/buttons.py:108
-#: Mopy/bash/gui/popups.py:434
+#: Mopy/bash/gui/popups.py:425
 msgid "OK"
 msgstr ""
 
@@ -2594,111 +2594,111 @@ msgstr ""
 msgid "Cannot Jump to Item"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:933
+#: Mopy/bash/basher/dialogs.py:929
 msgid "Masters Affected"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:934
+#: Mopy/bash/basher/dialogs.py:930
 #, python-format
 msgid "Wrye Bash automatically activates the masters of activated plugins. Activating the following plugins thus caused %(num_affected)d masters to be activated as well."
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:942
+#: Mopy/bash/basher/dialogs.py:938
 msgid "Dependents Affected"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:943
+#: Mopy/bash/basher/dialogs.py:939
 #, python-format
 msgid "Wrye Bash automatically deactivates the dependent plugins of deactivated plugins. Deactivating the following plugins thus caused %(num_affected)d dependents to be deactivated as well."
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:951
+#: Mopy/bash/basher/dialogs.py:947
 msgid "Warning: Load Order Sanitized"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:957
+#: Mopy/bash/basher/dialogs.py:953
 msgid "Warnings"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:963
+#: Mopy/bash/basher/dialogs.py:959
 msgid "Master Errors"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:968
+#: Mopy/bash/basher/dialogs.py:964
 msgid "Dependent Plugins"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:973
+#: Mopy/bash/basher/dialogs.py:969
 #, python-format
 msgid "Installed? (%(inst_y)s/%(inst_n)s)"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:978
+#: Mopy/bash/basher/dialogs.py:974
 msgid "Import Order"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:980
+#: Mopy/bash/basher/dialogs.py:976
 msgid "Order and Installed Status"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:981
+#: Mopy/bash/basher/dialogs.py:977
 msgid "Order Only"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:982
+#: Mopy/bash/basher/dialogs.py:978
 msgid "Installed Status Only"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:989
+#: Mopy/bash/basher/dialogs.py:985
 msgid "CSV to import"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:991
+#: Mopy/bash/basher/dialogs.py:987
 msgid "Open a file dialog to interactively choose the saved package order to import."
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:998
+#: Mopy/bash/basher/dialogs.py:994
 msgid "Select what will be imported."
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1001
+#: Mopy/bash/basher/dialogs.py:997
 msgid "Create Missing Markers"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1003
+#: Mopy/bash/basher/dialogs.py:999
 msgid "If checked, markers (i.e. entries beginning and ending with '==') that don't exist will be created upon import."
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1013
+#: Mopy/bash/basher/dialogs.py:1009
 msgid "Options"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1016
+#: Mopy/bash/basher/dialogs.py:1012
 msgid "Import What?"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1034
+#: Mopy/bash/basher/dialogs.py:1030
 msgid "Import Order - Choose File"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1055
+#: Mopy/bash/basher/dialogs.py:1051
 msgid "The selected file is not a valid package order CSV export."
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1057
+#: Mopy/bash/basher/dialogs.py:1053
 msgid "Import Order - Invalid CSV"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1064
+#: Mopy/bash/basher/dialogs.py:1060
 msgid "Import Order - Error"
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1066
+#: Mopy/bash/basher/dialogs.py:1062
 #, python-format
 msgid "Imported order and installation status for %(total_imported)d packages."
 msgstr ""
 
-#: Mopy/bash/basher/dialogs.py:1069
+#: Mopy/bash/basher/dialogs.py:1065
 msgid "Import Order - Done"
 msgstr ""
 
@@ -2864,79 +2864,79 @@ msgstr ""
 msgid "Rename file to:"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:459 Mopy/bash/basher/installer_links.py:1036
+#: Mopy/bash/basher/frames.py:457 Mopy/bash/basher/installer_links.py:1035
 msgid "Plugin List"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:460
+#: Mopy/bash/basher/frames.py:458
 msgid "Show a list of all installed plugins as well."
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:461
+#: Mopy/bash/basher/frames.py:459
 msgid "Version Numbers"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:462
+#: Mopy/bash/basher/frames.py:460
 msgid "Show verion numbers alongside the plugin list."
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:463
+#: Mopy/bash/basher/frames.py:461
 msgid "CRCs"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:464
+#: Mopy/bash/basher/frames.py:462
 msgid "Show CRCs alongside the plugin list."
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:465
+#: Mopy/bash/basher/frames.py:463
 msgid "Load Plugins"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:466
+#: Mopy/bash/basher/frames.py:464
 msgid "Detect more types of problems that require loading every plugin."
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:468
+#: Mopy/bash/basher/frames.py:466
 msgid "Copy Text"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:469
+#: Mopy/bash/basher/frames.py:467
 msgid "Copy a text version of the report to the clipboard."
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:472
+#: Mopy/bash/basher/frames.py:470
 msgid "Regenerate the report from scratch."
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:518
+#: Mopy/bash/basher/frames.py:516
 msgid "Checking Plugins…"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:568
+#: Mopy/bash/basher/frames.py:564
 msgid "OMOD Config"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:588 Mopy/bash/basher/settings_dialog.py:1541
+#: Mopy/bash/basher/frames.py:584 Mopy/bash/basher/settings_dialog.py:1536
 msgid "Name:"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:589
+#: Mopy/bash/basher/frames.py:585
 msgid "Version:"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:590
+#: Mopy/bash/basher/frames.py:586
 msgid "Website:"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:591
+#: Mopy/bash/basher/frames.py:587
 msgid "Author:"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:592
+#: Mopy/bash/basher/frames.py:588
 msgid "Email:"
 msgstr ""
 
-#: Mopy/bash/basher/frames.py:594
+#: Mopy/bash/basher/frames.py:590
 msgid "Abstract"
 msgstr ""
 
@@ -2961,49 +2961,49 @@ msgstr ""
 msgid "Copies the contents of the error log to the clipboard."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:77
+#: Mopy/bash/basher/gui_fomod.py:76
 msgid "Continue Anyway"
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:78
+#: Mopy/bash/basher/gui_fomod.py:77
 msgid "If you continue regardless, Wrye Bash may fail to install the package or have to make guesses as to what was intended."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:94
+#: Mopy/bash/basher/gui_fomod.py:93
 msgid "Cancel Installation"
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:128
+#: Mopy/bash/basher/gui_fomod.py:127
 #, python-format
 msgid "FOMOD Installer - %(fomod_title)s"
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:172
+#: Mopy/bash/basher/gui_fomod.py:167
 msgid "This installer cannot start due to the following unmet conditions:"
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:175
+#: Mopy/bash/basher/gui_fomod.py:170
 msgid "Cannot Run Installer"
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:223
+#: Mopy/bash/basher/gui_fomod.py:218
 msgid "This option is required."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:224
+#: Mopy/bash/basher/gui_fomod.py:219
 msgid "This option is recommended."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:225
+#: Mopy/bash/basher/gui_fomod.py:220
 msgid "This option could result in instability."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:227
+#: Mopy/bash/basher/gui_fomod.py:222
 msgid "This option cannot be selected."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:326 Mopy/bash/basher/mod_links.py:428
-#: Mopy/bash/basher/settings_dialog.py:1276 Mopy/bash/bosh/__init__.py:1338
+#: Mopy/bash/basher/gui_fomod.py:321 Mopy/bash/basher/mod_links.py:428
+#: Mopy/bash/basher/settings_dialog.py:1271 Mopy/bash/bosh/__init__.py:1338
 #: Mopy/bash/patcher/base.py:184 Mopy/bash/patcher/patchers/checkers.py:171
 #: Mopy/bash/patcher/patchers/mergers.py:1015
 #: Mopy/bash/patcher/patchers/multitweak_settings.py:264
@@ -3012,69 +3012,69 @@ msgstr ""
 msgid "None"
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:383
+#: Mopy/bash/basher/gui_fomod.py:378
 msgid "This option cannot be enabled."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:386
+#: Mopy/bash/basher/gui_fomod.py:381
 msgid "This option is required and cannot be disabled."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:388
+#: Mopy/bash/basher/gui_fomod.py:383
 msgid "One of the options in this group is required and cannot be unselected by choosing a different option."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:427
+#: Mopy/bash/basher/gui_fomod.py:422
 msgid "Please ensure the FOMOD files are correct and contact the Wrye Bash Dev Team."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:441
+#: Mopy/bash/basher/gui_fomod.py:436
 #, python-format
 msgid "Group '%(grp_name)s' should have exactly one option selected but has %(actual_num_opts)d."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:445
+#: Mopy/bash/basher/gui_fomod.py:440
 #, python-format
 msgid "Group '%(grp_name)s' should have at most one option selected but has %(actual_num_opts)d."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:449
+#: Mopy/bash/basher/gui_fomod.py:444
 #, python-format
 msgid "Group '%(grp_name)s' should have at least one option selected but has %(actual_num_opts)d."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:454
+#: Mopy/bash/basher/gui_fomod.py:449
 #, python-format
 msgid "Group '%(grp_name)s' should have all options selected but has only %(actual_num_opts)d."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:475
+#: Mopy/bash/basher/gui_fomod.py:470
 msgid "Use Table View"
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:476
+#: Mopy/bash/basher/gui_fomod.py:471
 msgid "Switch to a table-based view of the files that are going to be installed."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:495
+#: Mopy/bash/basher/gui_fomod.py:489
 msgid "Destination"
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:501
+#: Mopy/bash/basher/gui_fomod.py:495
 msgid "Files To Install"
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:565
+#: Mopy/bash/basher/gui_fomod.py:559
 #, python-format
 msgid "Selects all options in the '%(curr_fomod_group)s' group."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:572
+#: Mopy/bash/basher/gui_fomod.py:566
 #, python-format
 msgid "Deselects all options in the '%(curr_fomod_group)s' group."
 msgstr ""
 
-#: Mopy/bash/basher/gui_fomod.py:579
+#: Mopy/bash/basher/gui_fomod.py:573
 #, python-format
 msgid "Deselects all selected options in the '%(curr_fomod_group)s' group and vice versa."
 msgstr ""
@@ -3099,78 +3099,78 @@ msgstr ""
 msgid "Deactivate all currently visible sources."
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:307
+#: Mopy/bash/basher/gui_patchers.py:283
 msgid "Search Tweaks"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:316
+#: Mopy/bash/basher/gui_patchers.py:293
 msgid "Tweaks"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:328
+#: Mopy/bash/basher/gui_patchers.py:305
 msgid "Activate all currently visible tweaks."
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:331
+#: Mopy/bash/basher/gui_patchers.py:308
 msgid "Deactivate all currently visible tweaks."
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:454
+#: Mopy/bash/basher/gui_patchers.py:424
 #, python-format
 msgid "(Default: %(default_tweak_val)s)"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:457
+#: Mopy/bash/basher/gui_patchers.py:427
 #, python-format
 msgid "Default: %(default_tweak_val)s"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:461 Mopy/bash/basher/gui_patchers.py:483
+#: Mopy/bash/basher/gui_patchers.py:431 Mopy/bash/basher/gui_patchers.py:453
 msgid "Enter the desired custom tweak value."
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:462
+#: Mopy/bash/basher/gui_patchers.py:432
 msgid "Note: A floating point number is expected here."
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:466 Mopy/bash/basher/gui_patchers.py:485
+#: Mopy/bash/basher/gui_patchers.py:436 Mopy/bash/basher/gui_patchers.py:455
 #, python-format
 msgid "%(tweak_title)s - Custom Tweak Value"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:477
+#: Mopy/bash/basher/gui_patchers.py:447
 #, python-format
 msgid "'%(invalid_float)s' is not a valid floating point number."
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:479 Mopy/bash/basher/gui_patchers.py:520
+#: Mopy/bash/basher/gui_patchers.py:449 Mopy/bash/basher/gui_patchers.py:490
 #, python-format
 msgid "%(tweak_title)s - Error"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:485 Mopy/bash/brec/record_structs.py:126
+#: Mopy/bash/basher/gui_patchers.py:455 Mopy/bash/brec/record_structs.py:126
 #: Mopy/bash/parsers.py:1101
 msgid "Value"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:494
+#: Mopy/bash/basher/gui_patchers.py:464
 msgid "Enter the desired custom tweak text."
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:499
+#: Mopy/bash/basher/gui_patchers.py:469
 #, python-format
 msgid "%(tweak_title)s - Custom Tweak Text"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:689
+#: Mopy/bash/basher/gui_patchers.py:659
 msgid "Override Delev/Relev Tags"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:690
+#: Mopy/bash/basher/gui_patchers.py:660
 msgid "Add Delev/Relev Tags to Plugin"
 msgstr ""
 
-#: Mopy/bash/basher/gui_patchers.py:694
+#: Mopy/bash/basher/gui_patchers.py:664
 msgid "Remove Empty Sublists"
 msgstr ""
 
@@ -3218,7 +3218,7 @@ msgstr ""
 msgid "INI Tweak Errors"
 msgstr ""
 
-#: Mopy/bash/basher/ini_links.py:89 Mopy/bash/gui/buttons.py:182
+#: Mopy/bash/basher/ini_links.py:89 Mopy/bash/gui/buttons.py:181
 msgid "Apply"
 msgstr ""
 
@@ -3483,516 +3483,516 @@ msgstr ""
 msgid "Displays the folder structure of the selected installer (and copies it to the system clipboard)."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:671
+#: Mopy/bash/basher/installer_links.py:670
 msgid "Package Structure:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:676
+#: Mopy/bash/basher/installer_links.py:675
 msgid "Package Structure"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:681
+#: Mopy/bash/basher/installer_links.py:680
 msgid "Export Achlist"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:683
+#: Mopy/bash/basher/installer_links.py:682
 #, python-format
 msgid "Create achlist file for use by the %(ck_name)s."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:706 Mopy/bash/basher/mod_links.py:276
+#: Mopy/bash/basher/installer_links.py:705 Mopy/bash/basher/mod_links.py:276
 msgid "Move To…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:707
+#: Mopy/bash/basher/installer_links.py:706
 msgid "Move the selected packages to a position of your choice."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:714
+#: Mopy/bash/basher/installer_links.py:713
 msgid "Move selected packages to what position?"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:715
+#: Mopy/bash/basher/installer_links.py:714
 #, python-format
 msgid "Last: %(last_key)s; First of Last: %(first_of_last_key)s; Semi-Last: %(semi_last_key)s."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:763
+#: Mopy/bash/basher/installer_links.py:762
 #, python-format
 msgid "Opens this mod's page at the %(nexusName)s."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:766
+#: Mopy/bash/basher/installer_links.py:765
 #, python-format
 msgid "Attempt to open this as a mod at %(nexusName)s? This assumes that the trailing digits in the package's name are actually the id number of the mod at %(nexusName)s. If this assumption is wrong, you'll just get a random mod page (or error notice) at %(nexusName)s."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:772
+#: Mopy/bash/basher/installer_links.py:771
 #, python-format
 msgid "Open at %(nexusName)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:782
+#: Mopy/bash/basher/installer_links.py:781
 msgid "Searches for this mod's title on Google."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:784
+#: Mopy/bash/basher/installer_links.py:783
 msgid "Open a search for this on Google?"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:785
+#: Mopy/bash/basher/installer_links.py:784
 msgid "Open at Google"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:808
+#: Mopy/bash/basher/installer_links.py:807
 msgid "Opens this mod's page at TES Alliance."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:810
+#: Mopy/bash/basher/installer_links.py:809
 msgid "Attempt to open this as a mod at TES Alliance? This assumes that the trailing digits in the package's name are actually the id number of the mod at TES Alliance. If this assumption is wrong, you'll just get a random mod page (or error notice) at TES Alliance."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:816
+#: Mopy/bash/basher/installer_links.py:815
 msgid "Open at TES Alliance"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:824 Mopy/bash/basher/mod_links.py:572
+#: Mopy/bash/basher/installer_links.py:823 Mopy/bash/basher/mod_links.py:572
 msgid "Refresh"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:825
+#: Mopy/bash/basher/installer_links.py:824
 msgid "Rescan selected packages. Ignores \"Don't Refresh\" flag on projects. Will forcibly recalculate the CRCs of all files in any selected projects."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:839
+#: Mopy/bash/basher/installer_links.py:838
 msgid "Quick Refresh"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:840
+#: Mopy/bash/basher/installer_links.py:839
 msgid "Rescan selected packages. Ignores \"Don't Refresh\" flag on projects."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:846
+#: Mopy/bash/basher/installer_links.py:845
 msgid "Skip Voices"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:850
+#: Mopy/bash/basher/installer_links.py:849
 #, python-format
 msgid "Skip over any voice files in %(sel_pkg)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:861
+#: Mopy/bash/basher/installer_links.py:860
 msgid "Uninstall"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:862
+#: Mopy/bash/basher/installer_links.py:861
 #, python-format
 msgid "Uninstall the selected packages, removing all their matched files from the %(data_folder)s folder."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:865
+#: Mopy/bash/basher/installer_links.py:864
 #: Mopy/bash/basher/installers_links.py:185
 msgid "Uninstalling…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:872
+#: Mopy/bash/basher/installer_links.py:871
 msgid "Copy Conflicts to Project"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:873
+#: Mopy/bash/basher/installer_links.py:872
 msgid "Copy all files that conflict with the selected package into a new project. Conflicts with inactive packages are included."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:884
+#: Mopy/bash/basher/installer_links.py:883
 #, python-format
 msgid "No files to install for %(sel_pkg)s."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:888
-#: Mopy/bash/basher/installer_links.py:894 Mopy/bash/bosh/__init__.py:1611
+#: Mopy/bash/basher/installer_links.py:887
+#: Mopy/bash/basher/installer_links.py:893 Mopy/bash/bosh/__init__.py:1611
 #: Mopy/bash/bosh/bain.py:2064
 msgid "Scanning Packages…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:908
+#: Mopy/bash/basher/installer_links.py:907
 #, python-format
 msgid "No conflicts detected for %(sel_pkg)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:919
+#: Mopy/bash/basher/installer_links.py:918
 msgid "Copying files…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:931
+#: Mopy/bash/basher/installer_links.py:930
 msgid "Copying Conflicts…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:967
+#: Mopy/bash/basher/installer_links.py:966
 msgid "Selects all plugin files in the selected sub-packages."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:976
+#: Mopy/bash/basher/installer_links.py:975
 msgid "Deselects all plugin files in the selected sub-packages."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:985
+#: Mopy/bash/basher/installer_links.py:984
 msgid "Changes the name under which this plugin will be installed."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:991
+#: Mopy/bash/basher/installer_links.py:990
 msgid "Enter new name (without the extension):"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:992
+#: Mopy/bash/basher/installer_links.py:991
 msgid "Rename Plugin"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1001
+#: Mopy/bash/basher/installer_links.py:1000
 msgid "Reset Name"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1002
+#: Mopy/bash/basher/installer_links.py:1001
 msgid "Resets the name under which this plugin will be installed back to its default name."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1015
+#: Mopy/bash/basher/installer_links.py:1014
 msgid "Reset All Names"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1016
+#: Mopy/bash/basher/installer_links.py:1015
 msgid "Resets all plugins with changed names back to their default ones."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1024
+#: Mopy/bash/basher/installer_links.py:1023
 msgid "List Plugins"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1025
+#: Mopy/bash/basher/installer_links.py:1024
 msgid "Displays a list of all plugin files in the selected sub-packages (and copies it to the system clipboard)."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1029
+#: Mopy/bash/basher/installer_links.py:1028
 #, python-format
 msgid "Plugin List for %(sel_pkg)s:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1040
+#: Mopy/bash/basher/installer_links.py:1039
 msgid "Jump to Plugin"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1041
+#: Mopy/bash/basher/installer_links.py:1040
 msgid "Jumps to this plugin on the Mods tab. You can double-click on this plugin to the same effect."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1068
+#: Mopy/bash/basher/installer_links.py:1067
 msgid "Selects all sub-packages in this installer."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1074
+#: Mopy/bash/basher/installer_links.py:1073
 msgid "Deselects all sub-packages in this installer."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1080
+#: Mopy/bash/basher/installer_links.py:1079
 msgid "Deselects all selected sub-packages and vice versa."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1091
+#: Mopy/bash/basher/installer_links.py:1090
 msgid "List Sub-Packages"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1092
+#: Mopy/bash/basher/installer_links.py:1091
 msgid "Displays a list of all sub-packages in this package (and copies it to the system clipboard)."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1096
+#: Mopy/bash/basher/installer_links.py:1095
 #, python-format
 msgid "Sub-Packages List for %(sel_pkg)s:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1103
+#: Mopy/bash/basher/installer_links.py:1102
 msgid "Sub-Package List"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1110
+#: Mopy/bash/basher/installer_links.py:1109
 msgid "Unpack to Project…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1111
+#: Mopy/bash/basher/installer_links.py:1110
 msgid "Unpack the selected archives, creating project copies from them."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1122
+#: Mopy/bash/basher/installer_links.py:1121
 #, python-format
 msgid "Name the project that %(target_archive)s should get unpacked into:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1128
+#: Mopy/bash/basher/installer_links.py:1127
 #, python-format
 msgid "%(target_proj)s already exists. Overwrite it?"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1135
+#: Mopy/bash/basher/installer_links.py:1134
 msgid "Unpacking to project…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1155
+#: Mopy/bash/basher/installer_links.py:1154
 msgid "OMOD Info…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1156
+#: Mopy/bash/basher/installer_links.py:1155
 msgid "Projects only. Allows you to read/write OMOD configuration info."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1165
+#: Mopy/bash/basher/installer_links.py:1164
 msgid "Sync From Data…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1166
+#: Mopy/bash/basher/installer_links.py:1165
 #, python-format
 msgid "Synchronize a package with files from the %(data_folder)s folder."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1177
+#: Mopy/bash/basher/installer_links.py:1176
 msgid ".rar files cannot be modified. Wrye Bash can however repack them to .7z files, which can then be modified."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1179
+#: Mopy/bash/basher/installer_links.py:1178
 msgid "Note that doing this will leave the old .rar file behind, so you may want to manually delete it afterwards."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1181
+#: Mopy/bash/basher/installer_links.py:1180
 msgid "Click 'Yes' to repack, or 'No' to abort the sync."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1192
+#: Mopy/bash/basher/installer_links.py:1191
 msgid "Updating files."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1199
+#: Mopy/bash/basher/installer_links.py:1198
 #, python-format
 msgid "Something went wrong when updating %(target_package)s."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1201
+#: Mopy/bash/basher/installer_links.py:1200
 #, python-format
 msgid "Deleted %(act_deleted)d files, expected to delete %(exp_deleted)d files."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1203
+#: Mopy/bash/basher/installer_links.py:1202
 #, python-format
 msgid "Updated %(act_updated)d files, expected to update %(exp_updated)d files."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1205
+#: Mopy/bash/basher/installer_links.py:1204
 #, python-format
 msgid "Check the integrity of %(target_package)s."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1227
+#: Mopy/bash/basher/installer_links.py:1226
 msgid "Pack to Archive…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1228
+#: Mopy/bash/basher/installer_links.py:1227
 msgid "Pack this project, creating a copy of it as an archive."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1236
+#: Mopy/bash/basher/installer_links.py:1235
 #, python-format
 msgid "Name the archive that %(sel_proj)s should get packed into:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1247
+#: Mopy/bash/basher/installer_links.py:1246
 #, python-format
 msgid "Use solid compression for %(new_archive)s?"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1254
+#: Mopy/bash/basher/installer_links.py:1253
 msgid "Packing to archive…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1268
+#: Mopy/bash/basher/installer_links.py:1267
 msgid "Package for Release…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1269
+#: Mopy/bash/basher/installer_links.py:1268
 msgid "Pack this project for release, creating a copy of it as an archive. Does not package development files."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1289
+#: Mopy/bash/basher/installer_links.py:1288
 msgid "Installers with identical content selected:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1292
+#: Mopy/bash/basher/installer_links.py:1291
 msgid "Identical installers content"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1298
-#: Mopy/bash/basher/installer_links.py:1351
+#: Mopy/bash/basher/installer_links.py:1297
+#: Mopy/bash/basher/installer_links.py:1350
 msgid "Apply BCF…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1311
+#: Mopy/bash/basher/installer_links.py:1310
 #, python-format
 msgid "Applies %(bcf_name)s to the selected packages."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1316
+#: Mopy/bash/basher/installer_links.py:1315
 msgid "Please only select the packages this BCF was made for."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1325
+#: Mopy/bash/basher/installer_links.py:1324
 msgid "Using:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1331
+#: Mopy/bash/basher/installer_links.py:1330
 msgid "Converting to Archive…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1333
+#: Mopy/bash/basher/installer_links.py:1332
 #, python-format
 msgid "%(dest_archive)s: An error occurred while applying a BCF. This can occur if the BCF is applied to an already BCF-converted archive. More details about the error follow:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1348
+#: Mopy/bash/basher/installer_links.py:1347
 msgid "Embedded BCF"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1349
+#: Mopy/bash/basher/installer_links.py:1348
 msgid "Applies the BAIN conversion files (BCFs) embedded in the selected packages."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1357
+#: Mopy/bash/basher/installer_links.py:1356
 msgid "Output file:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1359
+#: Mopy/bash/basher/installer_links.py:1358
 msgid "Extracting BCF…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1367
+#: Mopy/bash/basher/installer_links.py:1366
 msgid "Create…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1368
+#: Mopy/bash/basher/installer_links.py:1367
 msgid "Creates a new BAIN conversion file (BCF)."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1369
+#: Mopy/bash/basher/installer_links.py:1368
 msgid "Create BCF…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1373
+#: Mopy/bash/basher/installer_links.py:1372
 msgid "Please only select installers that are needed."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1380
+#: Mopy/bash/basher/installer_links.py:1379
 msgid "Select the BAIN'ed Archive:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1386
+#: Mopy/bash/basher/installer_links.py:1385
 #, python-format
 msgid "%(arcname)s is not a valid archive name."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1390
+#: Mopy/bash/basher/installer_links.py:1389
 #, python-format
 msgid "%(arcname)s must be in the Bash Installers directory."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1397
+#: Mopy/bash/basher/installer_links.py:1396
 msgid "Convert:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1399
+#: Mopy/bash/basher/installer_links.py:1398
 msgid "To:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1417
+#: Mopy/bash/basher/installer_links.py:1416
 #, python-format
 msgid "Creating %(bcf_name)s…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1425
+#: Mopy/bash/basher/installer_links.py:1424
 msgid "Refreshing Converters…"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1431
+#: Mopy/bash/basher/installer_links.py:1430
 #, python-format
 msgid "Name: %(bcf_name)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1432
+#: Mopy/bash/basher/installer_links.py:1431
 #, python-format
 msgid "Size: %(total_bcf_size)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1434
+#: Mopy/bash/basher/installer_links.py:1433
 #, python-format
 msgid "Remapped: %(num_remapped)d files"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1436
+#: Mopy/bash/basher/installer_links.py:1435
 #, python-format
 msgid "Requires: %(num_required)d files"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1442
+#: Mopy/bash/basher/installer_links.py:1441
 #, python-format
 msgid "Skip Voices: %(skip_voices)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1444
+#: Mopy/bash/basher/installer_links.py:1443
 #, python-format
 msgid "Solid Archive: %(solid_archive)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1448
+#: Mopy/bash/basher/installer_links.py:1447
 #, python-format
 msgid "Solid Block Size: %(block_size)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1451
+#: Mopy/bash/basher/installer_links.py:1450
 msgid "Solid Block Size: 7z Default"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1452
+#: Mopy/bash/basher/installer_links.py:1451
 #, python-format
 msgid "Has Comments: %(has_comments)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1454
+#: Mopy/bash/basher/installer_links.py:1453
 #, python-format
 msgid "Has Extra Directories: %(has_extra_dirs)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1456
+#: Mopy/bash/basher/installer_links.py:1455
 #, python-format
 msgid "Has Unselected Plugins: %(has_unsel_plugins)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1458
+#: Mopy/bash/basher/installer_links.py:1457
 #, python-format
 msgid "Has Selected Packages: %(has_sel_packages)s"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1460
+#: Mopy/bash/basher/installer_links.py:1459
 #, python-format
 msgid "Contains %(num_contained_files)d files:"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1464
+#: Mopy/bash/basher/installer_links.py:1463
 msgid "BCF Information"
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1471
+#: Mopy/bash/basher/installer_links.py:1470
 msgid "Apply.."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1517
+#: Mopy/bash/basher/installer_links.py:1516
 msgid "Archive.."
 msgstr ""
 
-#: Mopy/bash/basher/installer_links.py:1522
+#: Mopy/bash/basher/installer_links.py:1521
 msgid "Project.."
 msgstr ""
 
@@ -4825,7 +4825,7 @@ msgstr ""
 msgid "Allows you to configure various settings that apply to the entirety of Wrye Bash, not just one tab."
 msgstr ""
 
-#: Mopy/bash/basher/misc_links.py:389 Mopy/bash/basher/settings_dialog.py:563
+#: Mopy/bash/basher/misc_links.py:389 Mopy/bash/basher/settings_dialog.py:558
 msgid "Save Data"
 msgstr ""
 
@@ -4973,7 +4973,7 @@ msgstr ""
 msgid "Sync"
 msgstr ""
 
-#: Mopy/bash/basher/mod_links.py:573 Mopy/bash/basher/settings_dialog.py:1685
+#: Mopy/bash/basher/mod_links.py:573 Mopy/bash/basher/settings_dialog.py:1680
 msgid "Reset"
 msgstr ""
 
@@ -6477,7 +6477,7 @@ msgstr ""
 msgid "Redoes a load order or active plugins change."
 msgstr ""
 
-#: Mopy/bash/basher/mods_links.py:620 Mopy/bash/basher/settings_dialog.py:1236
+#: Mopy/bash/basher/mods_links.py:620 Mopy/bash/basher/settings_dialog.py:1231
 msgid "Export…"
 msgstr ""
 
@@ -6524,7 +6524,7 @@ msgstr ""
 msgid "Successfully imported a load order from %(source_path)s."
 msgstr ""
 
-#: Mopy/bash/basher/mods_links.py:692 Mopy/bash/basher/settings_dialog.py:1232
+#: Mopy/bash/basher/mods_links.py:692 Mopy/bash/basher/settings_dialog.py:1227
 msgid "Import…"
 msgstr ""
 
@@ -6622,68 +6622,68 @@ msgstr ""
 msgid "Congratulations on managing to get a single top group to >%(max_num_masters)d masters (you got %(curr_num_masters)d in top grup %(top_group_sig)s)! Please post to the Wrye Bash Discord (including your BashBugDump), we seriously did not think anyone would manage this. This error is fatal by the way, Wrye Bash currently does not support splitting the Bashed Patch within a top group."
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:184
+#: Mopy/bash/basher/patcher_dialog.py:185
 msgid "Compiled."
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:195
+#: Mopy/bash/basher/patcher_dialog.py:196
 msgid "Achievement Unlocked: Modaholic!"
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:206
+#: Mopy/bash/basher/patcher_dialog.py:207
 msgid "Failed to split the Bashed Patch. The simple algorithm used for splitting it right now cannot handle the situation we have encountered here. Please post to the Wrye Bash Discord (including your BashBugDump)."
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:223 Mopy/bash/basher/saves_links.py:875
+#: Mopy/bash/basher/patcher_dialog.py:224 Mopy/bash/basher/saves_links.py:875
 msgid "Saving…"
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:290
+#: Mopy/bash/basher/patcher_dialog.py:291
 msgid "The configuration of the Bashed Patch is incorrect."
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:304
+#: Mopy/bash/basher/patcher_dialog.py:305
 msgid "Bashed Patch Error"
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:316
+#: Mopy/bash/basher/patcher_dialog.py:317
 #, python-format
 msgid "Wrye Bash encountered an error when saving %(patch_name)s."
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:319
+#: Mopy/bash/basher/patcher_dialog.py:320
 #, python-format
 msgid "Either Wrye Bash needs Administrator Privileges to save the file, or the file is in use by another process such as %(xedit_name)s."
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:323
+#: Mopy/bash/basher/patcher_dialog.py:324
 #, python-format
 msgid "Please close any program that is accessing %(patch_name)s, and provide Administrator Privileges if prompted to do so."
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:330
+#: Mopy/bash/basher/patcher_dialog.py:331
 msgid "Bashed Patch - Save Error"
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:353
+#: Mopy/bash/basher/patcher_dialog.py:354
 msgid "Import Bashed Patch configuration from:"
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:367
+#: Mopy/bash/basher/patcher_dialog.py:368
 #, python-format
 msgid "No patch config data found in %(bp_config_path)s"
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:369
+#: Mopy/bash/basher/patcher_dialog.py:370
 msgid "Import Config"
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:371
+#: Mopy/bash/basher/patcher_dialog.py:372
 #, python-format
 msgid "The patch config data in %(bp_config_path)s is too old for this version of Wrye Bash to handle or was created with CBash. Please use Wrye Bash 307 to import the config, then rebuild the patch using PBash to convert it and finally export the config again to get one that will work in this version."
 msgstr ""
 
-#: Mopy/bash/basher/patcher_dialog.py:377
+#: Mopy/bash/basher/patcher_dialog.py:378
 msgid "Config Too Old"
 msgstr ""
 
@@ -7188,1004 +7188,1004 @@ msgstr ""
 msgid "View the readme section for the currently active settings page."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:129
+#: Mopy/bash/basher/settings_dialog.py:124
 msgid "The following settings require Wrye Bash to be restarted before they take effect:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:132
+#: Mopy/bash/basher/settings_dialog.py:127
 msgid "Do you want to restart now?"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:133
+#: Mopy/bash/basher/settings_dialog.py:128
 msgid "Restart Wrye Bash"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:203
+#: Mopy/bash/basher/settings_dialog.py:198
 #, python-format
 msgid "The chosen filename (%(chosen_filename)s) already exists. Do you want to replace the file?"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:206
+#: Mopy/bash/basher/settings_dialog.py:201
 msgid "Name Conflict"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:221
+#: Mopy/bash/basher/settings_dialog.py:216
 #, python-format
 msgid "[Mods] %(color_description)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:222
+#: Mopy/bash/basher/settings_dialog.py:217
 #, python-format
 msgid "[Saves, Screenshots] %(color_description)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:223
+#: Mopy/bash/basher/settings_dialog.py:218
 #, python-format
 msgid "[Installers] %(color_description)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:224
-#: Mopy/bash/basher/settings_dialog.py:225
+#: Mopy/bash/basher/settings_dialog.py:219
+#: Mopy/bash/basher/settings_dialog.py:220
 #, python-format
 msgid "[INI Edits] %(color_description)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:226
+#: Mopy/bash/basher/settings_dialog.py:221
 #, python-format
 msgid "[All] %(color_description)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:250
+#: Mopy/bash/basher/settings_dialog.py:245
 msgid "Reset Color"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:251
+#: Mopy/bash/basher/settings_dialog.py:246
 msgid "Reset All Colors"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:253
+#: Mopy/bash/basher/settings_dialog.py:248
 msgid "Export Colors…"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:255
+#: Mopy/bash/basher/settings_dialog.py:250
 msgid "Import Colors…"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:347
+#: Mopy/bash/basher/settings_dialog.py:342
 msgid "Export color configuration to:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:348
-#: Mopy/bash/basher/settings_dialog.py:368
+#: Mopy/bash/basher/settings_dialog.py:343
+#: Mopy/bash/basher/settings_dialog.py:363
 msgid "Colors.txt"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:359
+#: Mopy/bash/basher/settings_dialog.py:354
 #, python-format
 msgid "An error occurred writing to %(color_export_file)s:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:368
+#: Mopy/bash/basher/settings_dialog.py:363
 msgid "Import color configuration from:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:399
+#: Mopy/bash/basher/settings_dialog.py:394
 #, python-format
 msgid "An error occurred reading from %(color_import_file)s:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:428
+#: Mopy/bash/basher/settings_dialog.py:423
 msgid "German"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:429
+#: Mopy/bash/basher/settings_dialog.py:424
 msgid "American English"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:430
+#: Mopy/bash/basher/settings_dialog.py:425
 msgid "Spanish"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:431
+#: Mopy/bash/basher/settings_dialog.py:426
 msgid "Italian"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:432
+#: Mopy/bash/basher/settings_dialog.py:427
 msgid "Japanese"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:433
+#: Mopy/bash/basher/settings_dialog.py:428
 msgid "Brazilian Portuguese"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:434
+#: Mopy/bash/basher/settings_dialog.py:429
 msgid "Portuguese"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:435
-#: Mopy/bash/basher/settings_dialog.py:974
+#: Mopy/bash/basher/settings_dialog.py:430
+#: Mopy/bash/basher/settings_dialog.py:969
 msgid "Russian"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:436
+#: Mopy/bash/basher/settings_dialog.py:431
 msgid "Swedish"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:437
+#: Mopy/bash/basher/settings_dialog.py:432
 msgid "Tamil"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:438
+#: Mopy/bash/basher/settings_dialog.py:433
 msgid "Turkish"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:439
+#: Mopy/bash/basher/settings_dialog.py:434
 msgid "Ukrainian"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:440
-#: Mopy/bash/basher/settings_dialog.py:972
+#: Mopy/bash/basher/settings_dialog.py:435
+#: Mopy/bash/basher/settings_dialog.py:967
 msgid "Chinese (Simplified)"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:441
-#: Mopy/bash/basher/settings_dialog.py:973
+#: Mopy/bash/basher/settings_dialog.py:436
+#: Mopy/bash/basher/settings_dialog.py:968
 msgid "Chinese (Traditional)"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:469
+#: Mopy/bash/basher/settings_dialog.py:464
 msgid "Changes the language that Wrye Bash will be displayed in."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:475
+#: Mopy/bash/basher/settings_dialog.py:470
 msgid "Change Language"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:478
+#: Mopy/bash/basher/settings_dialog.py:473
 msgid "Want to help translate Wrye Bash into your language?"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:480
+#: Mopy/bash/basher/settings_dialog.py:475
 msgid "Visit our Weblate page!"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:506
+#: Mopy/bash/basher/settings_dialog.py:501
 #, python-format
 msgid "Language: %(selected_language)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:517
+#: Mopy/bash/basher/settings_dialog.py:512
 msgid "Use Alternate Wrye Bash Name"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:518
+#: Mopy/bash/basher/settings_dialog.py:513
 msgid "Use an alternate display name for Wrye Bash based on the game it is managing."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:522
+#: Mopy/bash/basher/settings_dialog.py:517
 msgid "Replace black icons used by Wrye Bash with white ones. Useful if you are using an OS theme that makes those icons hard to see."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:525
-#: Mopy/bash/basher/settings_dialog.py:553
+#: Mopy/bash/basher/settings_dialog.py:520
+#: Mopy/bash/basher/settings_dialog.py:548
 msgid "Reverse Icon Colors"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:564
+#: Mopy/bash/basher/settings_dialog.py:559
 msgid "Save all of Wrye Bash's settings/data now."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:566
+#: Mopy/bash/basher/settings_dialog.py:561
 msgid "New Backup…"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:567
+#: Mopy/bash/basher/settings_dialog.py:562
 msgid "Backup all of Wrye Bash's settings/data to an archive file."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:569
+#: Mopy/bash/basher/settings_dialog.py:564
 msgid "Set Backups Directory…"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:570
+#: Mopy/bash/basher/settings_dialog.py:565
 msgid "Select the directory containing your backups."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:572
+#: Mopy/bash/basher/settings_dialog.py:567
 msgid "Restore…"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:573
+#: Mopy/bash/basher/settings_dialog.py:568
 msgid "Restore all of Wrye Bash's settings/data from the selected backup."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:576
+#: Mopy/bash/basher/settings_dialog.py:571
 msgid "Rename the selected backup archive."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:578
+#: Mopy/bash/basher/settings_dialog.py:573
 msgid "Delete…"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:579
+#: Mopy/bash/basher/settings_dialog.py:574
 msgid "Delete the selected backup archive."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:630
+#: Mopy/bash/basher/settings_dialog.py:625
 msgid "Set Backups Directory"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:669
+#: Mopy/bash/basher/settings_dialog.py:664
 msgid "Rename Backup"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:670
+#: Mopy/bash/basher/settings_dialog.py:665
 msgid "Please enter the new name for this backup."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:681
+#: Mopy/bash/basher/settings_dialog.py:676
 #, python-format
 msgid "Are you sure you want to restore your Wrye Bash settings from '%(chosen_backup)s'?"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:683
+#: Mopy/bash/basher/settings_dialog.py:678
 msgid "This will force a restart of Wrye Bash once your settings are restored."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:684
+#: Mopy/bash/basher/settings_dialog.py:679
 msgid "Restore Wrye Bash Settings?"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:704
+#: Mopy/bash/basher/settings_dialog.py:699
 msgid "Your Wrye Bash settings have been successfully extracted."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:706
+#: Mopy/bash/basher/settings_dialog.py:701
 #, python-format
 msgid "Backup Path: %(backup_file)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:709
+#: Mopy/bash/basher/settings_dialog.py:704
 msgid "Before the settings can take effect, Wrye Bash must restart."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:711
+#: Mopy/bash/basher/settings_dialog.py:706
 msgid "Click OK to restart now."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:712
+#: Mopy/bash/basher/settings_dialog.py:707
 msgid "Wrye Bash Settings Extracted"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:731
+#: Mopy/bash/basher/settings_dialog.py:726
 msgid "Wrye Bash settings files were successfully saved."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:732
+#: Mopy/bash/basher/settings_dialog.py:727
 msgid "Save Settings"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:745
+#: Mopy/bash/basher/settings_dialog.py:740
 msgid "Ask every time"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:746 Mopy/bash/bolt.py:1852
-#: Mopy/bash/gui/popups.py:65
+#: Mopy/bash/basher/settings_dialog.py:741 Mopy/bash/bolt.py:1852
+#: Mopy/bash/gui/popups.py:64
 msgid "Copy"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:756
+#: Mopy/bash/basher/settings_dialog.py:751
 msgid "[INI Edits] Applying an INI tweak"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:758
+#: Mopy/bash/basher/settings_dialog.py:753
 msgid "[Installers, Screenshots] Opening a lot of items"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:760
+#: Mopy/bash/basher/settings_dialog.py:755
 msgid "[Installers] Exporting package order"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:762
+#: Mopy/bash/basher/settings_dialog.py:757
 msgid "[Installers] Installing unconfigured complex packages"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:764
+#: Mopy/bash/basher/settings_dialog.py:759
 #, python-format
 msgid "[Installers] Opening a mod's page at the %(target_nexus_name)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:767
+#: Mopy/bash/basher/settings_dialog.py:762
 msgid "[Installers] Opening a mod's page at TES Alliance"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:769
+#: Mopy/bash/basher/settings_dialog.py:764
 msgid "[Installers] Overwriting a package via drag and drop"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:771
+#: Mopy/bash/basher/settings_dialog.py:766
 msgid "[Installers] Overwriting a BCF via drag and drop"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:773
+#: Mopy/bash/basher/settings_dialog.py:768
 msgid "[Installers] Searching for a mod on Google"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:775
+#: Mopy/bash/basher/settings_dialog.py:770
 msgid "[Installers] Trying to reorder installers, but Install Order column not selected"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:778
+#: Mopy/bash/basher/settings_dialog.py:773
 msgid "[Masters] Editing or updating a master list"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:780
+#: Mopy/bash/basher/settings_dialog.py:775
 msgid "[Mods] Adding or removing the ESL flag from a plugin"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:782
+#: Mopy/bash/basher/settings_dialog.py:777
 msgid "[Mods] Adding or removing the ESM flag from a plugin"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:784
+#: Mopy/bash/basher/settings_dialog.py:779
 msgid "[Mods] Adding or removing the ESM flag from a plugin's masters"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:786
+#: Mopy/bash/basher/settings_dialog.py:781
 msgid "[Mods] Changing a plugin's version to 0.8"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:788
+#: Mopy/bash/basher/settings_dialog.py:783
 msgid "[Mods] Exporting load order to a text file: OBMM warning"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:790
+#: Mopy/bash/basher/settings_dialog.py:785
 msgid "[Mods] Exporting NPC levels to a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:792
+#: Mopy/bash/basher/settings_dialog.py:787
 msgid "[Mods] Importing groups from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:794
+#: Mopy/bash/basher/settings_dialog.py:789
 msgid "[Mods] Importing editor IDs from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:796
+#: Mopy/bash/basher/settings_dialog.py:791
 msgid "[Mods] Importing ingredients from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:798
+#: Mopy/bash/basher/settings_dialog.py:793
 msgid "[Mods] Importing load order from a text file: OBMM warning"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:800
+#: Mopy/bash/basher/settings_dialog.py:795
 msgid "[Mods] Importing names from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:802
+#: Mopy/bash/basher/settings_dialog.py:797
 msgid "[Mods] Importing NPC levels from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:804
+#: Mopy/bash/basher/settings_dialog.py:799
 msgid "[Mods] Importing prices from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:806
+#: Mopy/bash/basher/settings_dialog.py:801
 msgid "[Mods] Importing relations from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:808
+#: Mopy/bash/basher/settings_dialog.py:803
 msgid "[Mods] Importing scripts from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:810
+#: Mopy/bash/basher/settings_dialog.py:805
 msgid "[Mods] Importing sigil stones from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:812
+#: Mopy/bash/basher/settings_dialog.py:807
 msgid "[Mods] Importing spells from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:814
+#: Mopy/bash/basher/settings_dialog.py:809
 msgid "[Mods] Importing stats from a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:816
+#: Mopy/bash/basher/settings_dialog.py:811
 msgid "[Mods] Locking or unlocking the load order"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:818
+#: Mopy/bash/basher/settings_dialog.py:813
 msgid "[Mods] Removing world orphans"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:820
+#: Mopy/bash/basher/settings_dialog.py:815
 #, python-format
 msgid "[Mods] Renaming a plugin to something that %(game_name)s can't load"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:823
+#: Mopy/bash/basher/settings_dialog.py:818
 msgid "[Mods] Reordering plugins by name"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:825
+#: Mopy/bash/basher/settings_dialog.py:820
 msgid "[Mods] Replacing a plugin's FormIDs based on a text file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:827
+#: Mopy/bash/basher/settings_dialog.py:822
 msgid "[Mods] Resetting groups to default ones"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:829
+#: Mopy/bash/basher/settings_dialog.py:824
 msgid "[Mods] Synchronizing groups to currently active ones"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:831
+#: Mopy/bash/basher/settings_dialog.py:826
 msgid "[Mods] Trying to activate plugins that can't be activated"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:833
+#: Mopy/bash/basher/settings_dialog.py:828
 msgid "[Mods] Trying to deactivate plugins that can't be deactivated"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:835
+#: Mopy/bash/basher/settings_dialog.py:830
 msgid "[Mods] Trying to reorder plugins, but Load Order column not selected"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:838
+#: Mopy/bash/basher/settings_dialog.py:833
 msgid "[Mods] Trying to reorder plugins that can't be reordered"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:840
+#: Mopy/bash/basher/settings_dialog.py:835
 msgid "[Mods] Using Decompile All to undo a 'Recompile All'"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:842
+#: Mopy/bash/basher/settings_dialog.py:837
 msgid "[Saves] Disabling a save"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:844
+#: Mopy/bash/basher/settings_dialog.py:839
 msgid "[Saves] Updating NPC levels in a save based on current plugins"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:846
+#: Mopy/bash/basher/settings_dialog.py:841
 msgid "[Settings] Switching the currently managed game"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:859
+#: Mopy/bash/basher/settings_dialog.py:854
 msgid "Show Internal Keys"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:860
+#: Mopy/bash/basher/settings_dialog.py:855
 msgid "If checked, show the internal key Wrye Bash uses to store these settings as well."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:867
+#: Mopy/bash/basher/settings_dialog.py:862
 msgid "Choose what to do with files that are dropped onto the Installers tab."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:876
+#: Mopy/bash/basher/settings_dialog.py:871
 msgid "Drop Action:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:879
+#: Mopy/bash/basher/settings_dialog.py:874
 msgid "Unchecking an entry below will reenable that prompt and vice versa."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:899
+#: Mopy/bash/basher/settings_dialog.py:894
 msgid "Activating this setting will discard all changes you have made below. Are you sure you want to proceed?"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:902
+#: Mopy/bash/basher/settings_dialog.py:897
 msgid "Warning: Unapplied Changes"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:975
+#: Mopy/bash/basher/settings_dialog.py:970
 msgid "Japanese (Shift_JIS)"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:977
+#: Mopy/bash/basher/settings_dialog.py:972
 msgid "Western European (English, French, German, etc)"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:981
+#: Mopy/bash/basher/settings_dialog.py:976
 msgid "Both"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:982
+#: Mopy/bash/basher/settings_dialog.py:977
 msgid "Global Menu Only"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:983
+#: Mopy/bash/basher/settings_dialog.py:978
 msgid "Column Menu Only"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:994
+#: Mopy/bash/basher/settings_dialog.py:989
 msgid "Changes which game Wrye Bash is managing."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:998
+#: Mopy/bash/basher/settings_dialog.py:993
 msgid "Changes the encoding Wrye Bash will use to read and write plugins."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1004
+#: Mopy/bash/basher/settings_dialog.py:999
 msgid "'requests' not installed, update checking disabled."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1009
+#: Mopy/bash/basher/settings_dialog.py:1004
 msgid "Check on Startup"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1010
+#: Mopy/bash/basher/settings_dialog.py:1005
 msgid "Whether or not Wrye Bash should check to see if a newer version is available when it is launched."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1016
+#: Mopy/bash/basher/settings_dialog.py:1011
 msgid "Do not check for updates again until this many hours have elapsed since the last check. Set to 0 to check on every startup."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1022
+#: Mopy/bash/basher/settings_dialog.py:1017
 msgid "Cooldown (hours):"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1027
+#: Mopy/bash/basher/settings_dialog.py:1022
 msgid "Check for Updates"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1028
+#: Mopy/bash/basher/settings_dialog.py:1023
 msgid "Check for Wrye Bash updates right now."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1034
+#: Mopy/bash/basher/settings_dialog.py:1029
 msgid "Choose whether only the global menu, only the column header menus, or both should be enabled."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1038
+#: Mopy/bash/basher/settings_dialog.py:1033
 msgid "Global or Column Menu:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1040
+#: Mopy/bash/basher/settings_dialog.py:1035
 msgid "Restore Scroll Positions on Start"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1041
+#: Mopy/bash/basher/settings_dialog.py:1036
 msgid "Remember where you left off last time and scroll back down to that plugin/save/etc. on startup. May cause a moderate slowdown in Wrye Bash's boot process if you have a very large number of plugins/saves/etc."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1049
-#: Mopy/bash/basher/settings_dialog.py:1218
+#: Mopy/bash/basher/settings_dialog.py:1044
+#: Mopy/bash/basher/settings_dialog.py:1213
 msgid "Administrator Mode"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1050
+#: Mopy/bash/basher/settings_dialog.py:1045
 msgid "Restart Wrye Bash with administrator privileges."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1060
+#: Mopy/bash/basher/settings_dialog.py:1055
 msgid "Open a file dialog to interactively choose the path at which Wrye Bash will store temporary files."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1064
+#: Mopy/bash/basher/settings_dialog.py:1059
 msgid "Reset the path at which Wrye Bash will store temporary files back to its default value."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1070
+#: Mopy/bash/basher/settings_dialog.py:1065
 msgid "Game"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1072
+#: Mopy/bash/basher/settings_dialog.py:1067
 msgid "Managed Game:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1075
+#: Mopy/bash/basher/settings_dialog.py:1070
 msgid "Plugin Encoding:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1078
+#: Mopy/bash/basher/settings_dialog.py:1073
 msgid "Updates"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1087
-#: Mopy/bash/basher/settings_dialog.py:1205
+#: Mopy/bash/basher/settings_dialog.py:1082
+#: Mopy/bash/basher/settings_dialog.py:1200
 msgid "Temporary Folder"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1093
-#: Mopy/bash/basher/settings_dialog.py:1790
-#: Mopy/bash/basher/settings_dialog.py:1807
-#: Mopy/bash/basher/settings_dialog.py:1829
+#: Mopy/bash/basher/settings_dialog.py:1088
+#: Mopy/bash/basher/settings_dialog.py:1785
+#: Mopy/bash/basher/settings_dialog.py:1802
+#: Mopy/bash/basher/settings_dialog.py:1824
 msgid "Miscellaneous"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1142
+#: Mopy/bash/basher/settings_dialog.py:1137
 #, python-format
 msgid "You are already using the newest version of Wrye Bash, version %(wb_version)s."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1145
+#: Mopy/bash/basher/settings_dialog.py:1140
 msgid "No Newer Version Available"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1147
+#: Mopy/bash/basher/settings_dialog.py:1142
 msgid "Failed to contact GitHub for update checking. Check your Internet connection."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1149
+#: Mopy/bash/basher/settings_dialog.py:1144
 msgid "Failed To Check for Updates"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1157
+#: Mopy/bash/basher/settings_dialog.py:1152
 msgid "Choose Temporary Folder"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1172
+#: Mopy/bash/basher/settings_dialog.py:1167
 #, python-format
 msgid "Switching games this way will simply relaunch this Wrye Bash installation with the %(cli_game_detect)s command line switch."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1176
+#: Mopy/bash/basher/settings_dialog.py:1171
 msgid "That means manually added application launchers in the status bar will not change after switching."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1181
+#: Mopy/bash/basher/settings_dialog.py:1176
 #, python-format
 msgid "Managed Game: %(chosen_game)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1191
+#: Mopy/bash/basher/settings_dialog.py:1186
 #, python-format
 msgid "Plugin Encoding: %(chosen_encoding)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1227
-#: Mopy/bash/basher/settings_dialog.py:1796
-#: Mopy/bash/basher/settings_dialog.py:1820
-#: Mopy/bash/basher/settings_dialog.py:1834
+#: Mopy/bash/basher/settings_dialog.py:1222
+#: Mopy/bash/basher/settings_dialog.py:1791
+#: Mopy/bash/basher/settings_dialog.py:1815
+#: Mopy/bash/basher/settings_dialog.py:1829
 msgid "Trusted Binaries"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1228
+#: Mopy/bash/basher/settings_dialog.py:1223
 msgid "Untrusted Binaries"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1229
+#: Mopy/bash/basher/settings_dialog.py:1224
 msgid "Mark the selected binary as trusted."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1230
+#: Mopy/bash/basher/settings_dialog.py:1225
 msgid "Mark the selected binary as untrusted."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1232
+#: Mopy/bash/basher/settings_dialog.py:1227
 msgid "Import list of allowed/disallowed binaries from a .txt file. This also allows more fine-grained control over trusted binary versions."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1236
+#: Mopy/bash/basher/settings_dialog.py:1231
 msgid "Export list of allowed/disallowed binaries to a .txt file. This also allows more fine-grained control over trusted binary versions."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1260
+#: Mopy/bash/basher/settings_dialog.py:1255
 msgid "Export list of allowed/disallowed plugin DLLs to:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1261
+#: Mopy/bash/basher/settings_dialog.py:1256
 msgid "DLL permissions"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1268
+#: Mopy/bash/basher/settings_dialog.py:1263
 #, python-format
 msgid "Exported by Wrye Bash v%(wb_version)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1270
+#: Mopy/bash/basher/settings_dialog.py:1265
 msgid "Binaries whose installation you have allowed"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1271
+#: Mopy/bash/basher/settings_dialog.py:1266
 msgid "Binaries whose installation you have forbidden"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1288
+#: Mopy/bash/basher/settings_dialog.py:1283
 msgid "dll permissions"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1289
+#: Mopy/bash/basher/settings_dialog.py:1284
 msgid "Import list of allowed/disallowed plugin DLLs from:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1293
+#: Mopy/bash/basher/settings_dialog.py:1288
 msgid "Merge permissions from file with current dll permissions?"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1294
+#: Mopy/bash/basher/settings_dialog.py:1289
 msgid "('No' Replaces current permissions instead.)"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1295
+#: Mopy/bash/basher/settings_dialog.py:1290
 msgid "Merge permissions?"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1347
+#: Mopy/bash/basher/settings_dialog.py:1342
 #, python-format
 msgid "Wrye Bash could not load %(import_file)s, because it is not saved in UTF-8 format. Please resave it in UTF-8 format and try again."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1353
+#: Mopy/bash/basher/settings_dialog.py:1348
 #, python-format
 msgid "Wrye Bash could not load %(import_file)s, because there was an error in the format of the file."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1463
+#: Mopy/bash/basher/settings_dialog.py:1458
 msgid "Predefined"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1464
+#: Mopy/bash/basher/settings_dialog.py:1459
 msgid "Show the launchers that come with Wrye Bash."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1465
+#: Mopy/bash/basher/settings_dialog.py:1460
 msgid "Show the launchers you added."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1465
+#: Mopy/bash/basher/settings_dialog.py:1460
 #: Mopy/bash/patcher/patchers/base.py:60
 msgid "Custom"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1466
+#: Mopy/bash/basher/settings_dialog.py:1461
 msgid "Other Buttons"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1466
+#: Mopy/bash/basher/settings_dialog.py:1461
 msgid "Show the status bar buttons that are not launchers."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1468
+#: Mopy/bash/basher/settings_dialog.py:1463
 msgid "Hidden"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1469
+#: Mopy/bash/basher/settings_dialog.py:1464
 msgid "Show the buttons that are hidden on the status bar."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1470
+#: Mopy/bash/basher/settings_dialog.py:1465
 msgid "Not Found"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1470
+#: Mopy/bash/basher/settings_dialog.py:1465
 msgid "Show the launchers whose application was not found."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1480
-#: Mopy/bash/basher/settings_dialog.py:1482
+#: Mopy/bash/basher/settings_dialog.py:1475
+#: Mopy/bash/basher/settings_dialog.py:1477
 msgid "Launcher name"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1483
+#: Mopy/bash/basher/settings_dialog.py:1478
 msgid "Path to application"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1485
+#: Mopy/bash/basher/settings_dialog.py:1480
 msgid "Select a file to launch."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1486
+#: Mopy/bash/basher/settings_dialog.py:1481
 msgid "Path to file"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1488
-#: Mopy/bash/basher/settings_dialog.py:1489
+#: Mopy/bash/basher/settings_dialog.py:1483
+#: Mopy/bash/basher/settings_dialog.py:1484
 msgid "Command line arguments"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1491
+#: Mopy/bash/basher/settings_dialog.py:1486
 msgid "The folder of the application if empty"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1492
+#: Mopy/bash/basher/settings_dialog.py:1487
 msgid "Select the folder to start the application in."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1494
+#: Mopy/bash/basher/settings_dialog.py:1489
 msgid "Icons"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1496
+#: Mopy/bash/basher/settings_dialog.py:1491
 msgid "The usual icon if empty - add \",index\" for an exe or dll"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1499
+#: Mopy/bash/basher/settings_dialog.py:1494
 msgid "Select an icon, or an exe or dll whose icon to use."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1501
+#: Mopy/bash/basher/settings_dialog.py:1496
 msgid "Hide on the status bar"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1502
+#: Mopy/bash/basher/settings_dialog.py:1497
 msgid "Hide the selected button."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1505
+#: Mopy/bash/basher/settings_dialog.py:1500
 msgid "Save currently selected launcher."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1508
-#: Mopy/bash/basher/settings_dialog.py:1569
+#: Mopy/bash/basher/settings_dialog.py:1503
+#: Mopy/bash/basher/settings_dialog.py:1564
 msgid "Remove currently selected launcher."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1510
+#: Mopy/bash/basher/settings_dialog.py:1505
 msgid "New"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1511
+#: Mopy/bash/basher/settings_dialog.py:1506
 msgid "Clear the fields, to add a new launcher."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1516
+#: Mopy/bash/basher/settings_dialog.py:1511
 msgid "Sets the status bar icons to the selected size in pixels."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1521
+#: Mopy/bash/basher/settings_dialog.py:1516
 msgid "Show App Version"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1522
+#: Mopy/bash/basher/settings_dialog.py:1517
 msgid "Show/hide version numbers for buttons on the status bar."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1534
+#: Mopy/bash/basher/settings_dialog.py:1529
 msgid "Show:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1542
+#: Mopy/bash/basher/settings_dialog.py:1537
 msgid "Application path:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1543
+#: Mopy/bash/basher/settings_dialog.py:1538
 msgid "Command line arguments:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1545
+#: Mopy/bash/basher/settings_dialog.py:1540
 msgid "Start in:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1546
+#: Mopy/bash/basher/settings_dialog.py:1541
 msgid "Icon path:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1553
+#: Mopy/bash/basher/settings_dialog.py:1548
 msgid "Icon Size:"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1617
+#: Mopy/bash/basher/settings_dialog.py:1612
 #, python-format
 msgid "Icon Size: %(new_icon_size)d"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1636
+#: Mopy/bash/basher/settings_dialog.py:1631
 #, python-format
 msgid "[Custom] %(launcher_name)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1686
+#: Mopy/bash/basher/settings_dialog.py:1681
 msgid "Use the defaults of this launcher."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1719
+#: Mopy/bash/basher/settings_dialog.py:1714
 msgid "Launcher name and path cannot be empty."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1722
+#: Mopy/bash/basher/settings_dialog.py:1717
 msgid "The provided path is invalid."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1724
+#: Mopy/bash/basher/settings_dialog.py:1719
 msgid "The Start in folder does not exist."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1727
+#: Mopy/bash/basher/settings_dialog.py:1722
 msgid "The icon file does not exist."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1734
+#: Mopy/bash/basher/settings_dialog.py:1729
 #, python-format
 msgid "Invalid command line arguments: %(args_error)s"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1747
+#: Mopy/bash/basher/settings_dialog.py:1742
 #, python-format
 msgid "A launcher named %(launcher_name)s already exists."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1749
+#: Mopy/bash/basher/settings_dialog.py:1744
 #, python-format
 msgid "Wrye Bash uses the name %(launcher_name)s for one of its buttons - please pick another."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1775
+#: Mopy/bash/basher/settings_dialog.py:1770
 msgid "Are you sure?"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1775
+#: Mopy/bash/basher/settings_dialog.py:1770
 msgid "Remove Launcher"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1787
+#: Mopy/bash/basher/settings_dialog.py:1782
+#: Mopy/bash/basher/settings_dialog.py:1795
+#: Mopy/bash/basher/settings_dialog.py:1798
 #: Mopy/bash/basher/settings_dialog.py:1800
-#: Mopy/bash/basher/settings_dialog.py:1803
-#: Mopy/bash/basher/settings_dialog.py:1805
-#: Mopy/bash/basher/settings_dialog.py:1807
-#: Mopy/bash/basher/settings_dialog.py:1827
-#: Mopy/bash/basher/settings_dialog.py:1828
-#: Mopy/bash/basher/settings_dialog.py:1829
+#: Mopy/bash/basher/settings_dialog.py:1802
+#: Mopy/bash/basher/settings_dialog.py:1822
+#: Mopy/bash/basher/settings_dialog.py:1823
+#: Mopy/bash/basher/settings_dialog.py:1824
 msgid "Appearance"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1788
-#: Mopy/bash/basher/settings_dialog.py:1803
-#: Mopy/bash/basher/settings_dialog.py:1827
+#: Mopy/bash/basher/settings_dialog.py:1783
+#: Mopy/bash/basher/settings_dialog.py:1798
+#: Mopy/bash/basher/settings_dialog.py:1822
 msgid "Colors"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1789
-#: Mopy/bash/basher/settings_dialog.py:1805
-#: Mopy/bash/basher/settings_dialog.py:1828
+#: Mopy/bash/basher/settings_dialog.py:1784
+#: Mopy/bash/basher/settings_dialog.py:1800
+#: Mopy/bash/basher/settings_dialog.py:1823
 msgid "Language"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1792
-#: Mopy/bash/basher/settings_dialog.py:1809
-#: Mopy/bash/basher/settings_dialog.py:1831
+#: Mopy/bash/basher/settings_dialog.py:1787
+#: Mopy/bash/basher/settings_dialog.py:1804
+#: Mopy/bash/basher/settings_dialog.py:1826
 msgid "Backups"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1793
-#: Mopy/bash/basher/settings_dialog.py:1812
-#: Mopy/bash/basher/settings_dialog.py:1832
+#: Mopy/bash/basher/settings_dialog.py:1788
+#: Mopy/bash/basher/settings_dialog.py:1807
+#: Mopy/bash/basher/settings_dialog.py:1827
 msgid "Confirmations"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1795
-#: Mopy/bash/basher/settings_dialog.py:1817
-#: Mopy/bash/basher/settings_dialog.py:1830
+#: Mopy/bash/basher/settings_dialog.py:1790
+#: Mopy/bash/basher/settings_dialog.py:1812
+#: Mopy/bash/basher/settings_dialog.py:1825
 msgid "Status Bar"
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1801
+#: Mopy/bash/basher/settings_dialog.py:1796
 msgid "Personalize various aspects of how Wrye Bash looks, including colors and some GUI options."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1804
+#: Mopy/bash/basher/settings_dialog.py:1799
 msgid "Change colors of various GUI components."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1806
+#: Mopy/bash/basher/settings_dialog.py:1801
 msgid "Change the language that Wrye Bash is displayed in."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1808
+#: Mopy/bash/basher/settings_dialog.py:1803
 msgid "Change various miscellaneous appearance settings."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1810
+#: Mopy/bash/basher/settings_dialog.py:1805
 msgid "Create, manage and restore backups of Wrye Bash settings and other data. Click on a backup to manage it."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1813
+#: Mopy/bash/basher/settings_dialog.py:1808
 msgid "Enable or disable popups with a 'Don't show this in the future' option."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1816
+#: Mopy/bash/basher/settings_dialog.py:1811
 msgid "Change various general settings."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1818
+#: Mopy/bash/basher/settings_dialog.py:1813
 msgid "Manage the status bar launchers, hide its buttons and change how they look."
 msgstr ""
 
-#: Mopy/bash/basher/settings_dialog.py:1821
+#: Mopy/bash/basher/settings_dialog.py:1816
 msgid "Change which binaries (DLLs, EXEs, etc.) you trust. Untrusted binaries will be skipped by BAIN when installing packages."
 msgstr ""
 
@@ -8903,7 +8903,7 @@ msgstr ""
 msgid "References:"
 msgstr ""
 
-#: Mopy/bash/bosh/cosaves.py:477 Mopy/bash/gui/misc_components.py:483
+#: Mopy/bash/bosh/cosaves.py:477 Mopy/bash/gui/misc_components.py:477
 msgid "Save File"
 msgstr ""
 
@@ -11518,11 +11518,11 @@ msgstr ""
 msgid "Revert to Saved"
 msgstr ""
 
-#: Mopy/bash/gui/buttons.py:189
+#: Mopy/bash/gui/buttons.py:188
 msgid "Back"
 msgstr ""
 
-#: Mopy/bash/gui/buttons.py:196
+#: Mopy/bash/gui/buttons.py:195
 msgid "Next"
 msgstr ""
 
@@ -11538,83 +11538,83 @@ msgstr ""
 msgid "Reload"
 msgstr ""
 
-#: Mopy/bash/gui/misc_components.py:227
+#: Mopy/bash/gui/misc_components.py:218
 msgid "Could not parse the pasted contents as a valid table."
 msgstr ""
 
-#: Mopy/bash/gui/misc_components.py:479
+#: Mopy/bash/gui/misc_components.py:473
 msgid "Open File"
 msgstr ""
 
-#: Mopy/bash/gui/misc_components.py:497
+#: Mopy/bash/gui/misc_components.py:491
 msgid "Select Directory"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:55
+#: Mopy/bash/gui/popups.py:54
 msgid "Move or Copy?"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:131
+#: Mopy/bash/gui/popups.py:136
 msgid "Add All"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:133
+#: Mopy/bash/gui/popups.py:138
 msgid "Remove All"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:266
+#: Mopy/bash/gui/popups.py:261
 msgid "Recycle"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:267
+#: Mopy/bash/gui/popups.py:262
 msgid "Whether to move deleted items to the recycling bin or permanently delete them."
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:271
+#: Mopy/bash/gui/popups.py:273
 msgid "Uncheck items to skip deleting them if desired."
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:299
+#: Mopy/bash/gui/popups.py:290
 msgid "Delete these items to the recycling bin?"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:301
+#: Mopy/bash/gui/popups.py:292
 msgid "Permanently delete these items? This operation cannot be undone!"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:307
+#: Mopy/bash/gui/popups.py:298
 msgid "Delete Permanently"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:330
+#: Mopy/bash/gui/popups.py:321
 msgid "Choose a date and time"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:345 Mopy/bash/gui/popups.py:394
+#: Mopy/bash/gui/popups.py:336 Mopy/bash/gui/popups.py:385
 msgid "Manual (valid)"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:349
+#: Mopy/bash/gui/popups.py:340
 msgid "Date"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:352
+#: Mopy/bash/gui/popups.py:343
 msgid "Time"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:388
+#: Mopy/bash/gui/popups.py:379
 msgid "Manual (invalid)"
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:483
+#: Mopy/bash/gui/popups.py:469
 msgid "Check all currently visible items."
 msgstr ""
 
-#: Mopy/bash/gui/popups.py:487
+#: Mopy/bash/gui/popups.py:473
 msgid "Uncheck all currently visible items."
 msgstr ""
 
-#: Mopy/bash/gui/text_components.py:229
+#: Mopy/bash/gui/text_components.py:234
 msgid "Search"
 msgstr ""
 
