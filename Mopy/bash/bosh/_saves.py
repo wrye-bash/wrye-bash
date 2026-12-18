@@ -31,13 +31,14 @@ from itertools import repeat, starmap
 
 from .save_headers import OblivionSaveHeader
 from .. import bolt, bush
-from ..bolt import Flags, SubProgress, deprint, dict_sort, encode, flag, \
+from ..bolt import Flags, SubProgress, deprint, dict_sort, flag, \
     pack_byte, pack_int, pack_short, sig_to_str, struct_unpack, \
     structs_cache, unpack_int, unpack_many, unpack_short, unpack_str8, FName
 from ..brec import FormId, ModReader, MreRecord, RecordType, \
     ShortFidWriteContext, int_unpacker, unpack_header
 from ..exception import ModError, StateError
 from ..mod_files import LoadFactory, ModFile
+from ..paths import Path, encoder
 from ..wbtemp import TempFile
 
 #------------------------------------------------------------------------------
@@ -249,7 +250,7 @@ class SaveFile(object):
         enabled: bool = flag(30)
 
     def __init__(self, saveInfo, canSave=True):
-        if isinstance(saveInfo, bolt.Path): # create an info but don't load it!
+        if isinstance(saveInfo, Path): # create an info but don't load it!
             from . import saveInfos
             saveInfo = saveInfos.factory(saveInfo)
         self.fileInfo = saveInfo
@@ -788,7 +789,7 @@ class Save_NPCEdits(_SaveData):
         self._load_save()
         pc_fid = 7
         npc, version = self.saveFile.get_npc()
-        npc.full = encode(newName)
+        npc.full = encoder(newName)
         self.saveFile.header.pcName = newName
         self.saveFile.fid_recNum[pc_fid] = npc.getTuple(version)
         self.saveFile.safeSave()

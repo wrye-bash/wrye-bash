@@ -48,8 +48,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from . import bolt, exception
-from .bolt import forward_compat_path_to_fn_list, sig_to_str, FName
+from .bolt import forward_compat_path_to_fn_list, sig_to_str
 from .games_lo import LoGame, LoList, LoTuple, ParsedLo
+from .paths import FName, Path
 
 # LoGame instance providing load order operations backend ---------------------
 _lo_handler: LoGame | None = None
@@ -405,8 +406,7 @@ def filter_pinned(mod_set) -> LoList:
 def must_be_active(imods) -> set[FName]:
     return {k for k in imods if _lo_handler.pin_active_state.get(k)}
 
-def get_lo_files() -> list[bolt.Path]:
-    """Retrieve a set of all files used by this game for storing load order."""
-    # The order of these is an implementation detail, hide it ouside the game
-    # implementations
+def get_lo_files() -> list[Path]:
+    """Retrieve a list of all files used by this game for storing load order."""
+    # The order of these is an implementation detail, hide it outside _handler
     return sorted(set(_lo_handler.get_lo_files()))

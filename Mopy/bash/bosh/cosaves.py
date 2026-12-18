@@ -35,13 +35,14 @@ from functools import wraps
 from typing import get_type_hints
 from zlib import crc32
 
-from ..bolt import AFile, DelFile, GPath, Path, decoder, deprint, encode, \
+from ..bolt import AFile, DelFile, deprint, \
     pack_4s, pack_byte, pack_double, pack_float, pack_int, pack_int_signed, \
     pack_short, struct_error, struct_pack, struct_unpack, unpack_4s, \
     unpack_byte, unpack_double, unpack_float, unpack_int, unpack_int_signed, \
     unpack_short, unpack_spaced_string, unpack_str16, unpack_str32
 from ..exception import BoltError, CosaveError, InvalidCosaveError, \
     UnsupportedCosaveError, FileError
+from ..paths import decoder, encoder, GPath, Path
 from ..wbtemp import TempFile
 
 # TODO(inf) All the chunk_length stuff needs to be reworked: first encode all
@@ -52,11 +53,11 @@ from ..wbtemp import TempFile
 #------------------------------------------------------------------------------
 # Utilities
 _cosave_encoding = u'cp1252' # TODO Do Pluggy files use this encoding as well?
-# decoder() / encode() with _cosave_encoding as encoding
+# decoder() / encoder() with _cosave_encoding as encoding
 def _cosave_decode(byte_str: bytes) -> str:
     return decoder(byte_str, encoding=_cosave_encoding)
 def _cosave_encode(uni_str: str) -> bytes:
-    return encode(uni_str, firstEncoding=_cosave_encoding)
+    return encoder(uni_str, firstEncoding=_cosave_encoding)
 # Convenient methods for reading and writing that use the methods from above
 def _unpack_cosave_str16(ins): return _cosave_decode(unpack_str16(ins))
 def _pack_cosave_str16(out, uni_str: str):

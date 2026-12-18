@@ -32,11 +32,12 @@ from typing import Self
 from .. import bass, load_order
 from .. import bolt # for type hints
 from .. import bush # for game etc
-from ..bolt import Progress, SubProgress, deprint, dict_sort, readme_url, FName
+from ..bolt import Progress, SubProgress, deprint, dict_sort, readme_url
 from ..exception import BoltError, CancelError, ModError
 from ..plugin_types import MergeabilityCheck
 from ..localize import format_date
 from ..mod_files import LoadFactory, ModFile
+from ..paths import FName
 
 class PatchFile(ModFile):
     """Base class of patch files. Wraps an executing bashed Patch."""

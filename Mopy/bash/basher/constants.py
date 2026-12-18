@@ -23,7 +23,7 @@
 
 """This module contains some constants ripped out of basher.py"""
 from .. import bush
-from ..bolt import GPath
+from ..paths import GPath
 from ..plugin_types import MergeabilityCheck
 from ..gui import DEFAULT_POSITION
 

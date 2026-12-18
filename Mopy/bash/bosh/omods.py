@@ -27,10 +27,10 @@ import re
 import subprocess
 
 from .. import archives, bass, bolt, env
-from ..bolt import Path, decoder, encode, pack_byte, pack_byte_signed, \
-    pack_int_signed, popen_common, startupinfo, unpack_byte, \
-    unpack_int64_signed, unpack_int_signed, unpack_short
+from ..bolt import pack_byte, pack_byte_signed, pack_int_signed, \
+    unpack_byte, unpack_int64_signed, unpack_int_signed, unpack_short
 from ..exception import StateError
+from ..paths import decoder, encoder, Path
 from ..wbtemp import TempDir, TempFile
 
 def _readNetString(open_file):
@@ -91,19 +91,19 @@ class OmodFile(object):
 
     def writeInfo(self, dest_path, filename, readme, scr_exists):
         with dest_path.open(u'wb') as out:
-            out.write(encode(filename))
+            out.write(encoder(filename))
             out.write(b'\n\n[basic info]\n')
             out.write(b'Name: ')
-            out.write(encode(filename[:-5]))
+            out.write(encoder(filename[:-5]))
             out.write(b'\nAuthor: ')
-            out.write(encode(self.omod_author))
+            out.write(encoder(self.omod_author))
             out.write(b'\nVersion:') ##: add version?
             out.write(b'\nContact: ')
-            out.write(encode(self.email))
+            out.write(encoder(self.email))
             out.write(b'\nWebsite: ')
-            out.write(encode(self.website))
+            out.write(encoder(self.website))
             out.write(b'\n\n')
-            out.write(encode(self.desc))
+            out.write(encoder(self.desc))
             out.write(b'\n\n')
             #fTime = time.gmtime(self.ftime) #-error
             #file.write(b'Date this omod was compiled: %s-%s-%s %s:%s:%s\n' % (fTime.tm_mon, fTime.tm_mday, fTime.tm_year, fTime.tm_hour, fTime.tm_min, fTime.tm_sec))
@@ -119,7 +119,7 @@ class OmodFile(object):
                                 r'[0-9]{2}:[0-9]{2}:[0-9]{2}.{6}\s+'
                                 r'([0-9]+)\s+[0-9]*\s+(.+?)$')
         cmd7z = [archives.exe7z, u'l', u'-r', u'-sccUTF-8', self.omod_path.s]
-        with popen_common(cmd7z, encoding='utf-8').stdout as ins:
+        with env.popen_common(cmd7z, encoding='utf-8').stdout as ins:
             for line in ins:
                 maFileSize = reFileSize.match(line)
                 if maFileSize:  #also matches the last line with total sizes
@@ -165,7 +165,7 @@ class OmodFile(object):
         current = 0
         cmd7z = [archives.exe7z, u'e', u'-r', u'-sccUTF-8', self.omod_path.s,
                  f'-o{extractDir}', u'-bb1']
-        with popen_common(cmd7z, encoding='utf-8').stdout as ins:
+        with env.popen_common(cmd7z, encoding='utf-8').stdout as ins:
             for line in ins:
                 maExtracting = reExtracting.match(line)
                 if maExtracting:
@@ -197,10 +197,10 @@ class OmodFile(object):
                 with ocdDir.join(u'readme.rtf').open(u'wb') as output:
                     output.write(_readNetString(ins))
         progress(0.49, prog_pref + u'\nscreenshot')
-        try: extractDir.join(u'image').moveTo(ocdDir.join(u'screenshot'))
+        try: env.move_to(extractDir.join(u'image'), ocdDir.join(u'screenshot'))
         except StateError: pass # image file does not exist
         progress(0.5, prog_pref + u'\nconfig')
-        extractDir.join(u'config').moveTo(ocdDir.join(u'config'))
+        env.move_to(extractDir.join(u'config'), ocdDir.join(u'config'))
         # Extract the files
         if self.compType == 0:
             extract = self.extractFiles7z
@@ -233,7 +233,7 @@ class OmodFile(object):
         progress(0, base_msg)
         cmd = [archives.exe7z, u'e', u'-r', u'-sccUTF-8', dataPath.s,
                f'-o{outPath}']
-        subprocess.call(cmd, startupinfo=startupinfo)
+        subprocess.call(cmd, startupinfo=env.startupinfo)
         # Split the uncompress stream into files
         progress(0.7)
         stream_path = outPath.join(u'a')

@@ -28,7 +28,7 @@ from collections import defaultdict
 from . import TabInfo
 from .constants import colorInfo, settingDefaults
 from .dialogs import UpdateNotification
-from .. import balt, barb, bass, bolt, bosh, bush, exception
+from .. import balt, barb, bass, bolt, bosh, bush, env, exception, paths
 from ..balt import BashStatusBar, Link, Resources, colors
 from ..bolt import deprint, dict_sort, readme_url, reverse_dict
 from ..env import is_uac, join_launcher_args, shellDelete, shellMove, \
@@ -111,7 +111,7 @@ class SettingsDialog(DialogWindow):
         """Handles a click on the help button by opening the readme."""
         ##: skip_local because webbrowser.open eats anchors on Windows
         advanced_radme = readme_url(mopy=bass.dirs[u'mopy'], advanced=True,
-                                    skip_local=True)
+                                    skip_local=env.os_name == 'nt')
         help_anchor = _page_anchors[self._tab_tree.get_selected_page_path()]
         webbrowser.open(f'{advanced_radme}#{help_anchor}')
 
@@ -1176,9 +1176,8 @@ class GeneralPage(_AScrollablePage):
         # Plugin Encoding
         if self._is_changed(u'plugin_encoding'):
             chosen_encoding = self._plugin_encoding.get_value()
-            internal_encoding = self._all_encodings[chosen_encoding]
-            bass.settings[u'bash.pluginEncoding'] = internal_encoding
-            bolt.pluginEncoding = internal_encoding
+            bass.settings['bash.pluginEncoding'] = paths.pluginEncoding = \
+                self._all_encodings[chosen_encoding]
             # Request a restart so that alrady loaded plugins can be reparsed
             self._request_restart(_('Plugin Encoding: %(chosen_encoding)s') % {
                 'chosen_encoding': chosen_encoding})
@@ -1409,7 +1408,7 @@ def user_launchers() -> dict:
             cor_path = json_path + f' ({bolt.timestamp()}).corrupted'
             deprint(f'Unable to load {json_path} (moved to '
                     f'"{cor_path.tail}")', traceback=True)
-            json_path.moveTo(cor_path)
+            env.move_to(json_path, cor_path)
         _user_launchers['hidden'] = {*_user_launchers['hidden']}
     return _user_launchers
 
@@ -1431,7 +1430,7 @@ def launcher_settings(uid, custom=True) -> dict[str, dict[str, str]]:
     custom launcher is one of every game."""
     # mutating them is enough for bolt.Settings.save or save_user_launchers
     game_set = bass.settings['bash.launchers.custom'].setdefault(
-        bolt.os_name, {})
+        env.os_name, {})
     return game_set if custom and uid in game_set else user_launchers()[
         'custom' if custom else 'predefined']
 

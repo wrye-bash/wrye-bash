@@ -31,17 +31,17 @@ from . import utils_constants
 from .advanced_elements import AttrValDecider, MelSimpleArray, MelSorted, \
     MelUnion
 from .basic_elements import MelBase, MelFid, MelSimpleGroups, MelFixedString, \
-    MelFloat, MelGroups, MelLString, MelNull, MelSInt32, MelString, \
-    MelStruct, MelUInt8Bool, MelUInt32, MelUInt32Flags, MelUnicode, \
-    MelUInt32Bool
+    MelFloat, MelGroups, MelLString, MelNull, MelSInt32, MelString, MelStruct, \
+    MelUInt8Bool, MelUInt32, MelUInt32Flags, MelUnicode, MelUInt32Bool
 from .common_subrecords import MelBounds, MelColor, MelColorInterpolator, \
     MelDebrData, MelDescription, MelEdid, MelImpactDataset, \
     MelValueInterpolator
 from .record_structs import MelRecord, MelSet
 from .utils_constants import FID, FormId, gen_coed_key
 from .. import bolt, bush
-from ..bolt import Flags, FName, decoder, flag, remove_newlines, struct_pack, \
-    structs_cache, to_unix_newlines, to_win_newlines
+from ..bolt import Flags, flag, remove_newlines, struct_pack, structs_cache, \
+    to_unix_newlines
+from ..paths import decoder, FName, to_win_newlines
 
 #------------------------------------------------------------------------------
 # Mixins ----------------------------------------------------------------------

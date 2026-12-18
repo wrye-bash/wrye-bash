@@ -43,7 +43,7 @@ def get_meta_value(base_file_path, meta_key):
     """Returns the value corresponding to the given meta key from the meta file
     for the specified file. Gives helpful error messages if the file is
     missing, malformed, is missing the specified key, etc."""
-    base_file_path = f'{base_file_path}' # To support bolt.Path as well
+    base_file_path = f'{base_file_path}' # To support paths.Path as well
     meta_file = f'{base_file_path}.meta'
     try:
         parsed_meta = _meta_cache[base_file_path]

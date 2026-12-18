@@ -28,7 +28,8 @@ from typing import ClassVar
 from .patcher_dialog import gpatcher_types
 from .. import bass, bolt, bosh, load_order
 from ..balt import CheckLink, SeparatorLink
-from ..bolt import FName, dict_sort, text_wrap
+from ..bolt import dict_sort, text_wrap
+from ..paths import FName
 from ..gui import TOP, AObject, Button, CheckBox, CheckListBox, \
     DeselectAllButton, FileOpenMultiple, HBoxedLayout, Label, \
     LayoutOptions, Lazy, ListBox, Links, PanelWin, SearchBar, \

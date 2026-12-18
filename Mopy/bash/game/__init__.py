@@ -34,7 +34,8 @@ from os.path import join as _j
 from .. import bolt, initialization ##:(600) decouple from initialization
 from ..plugin_types import MergeabilityCheck, PluginFlag, AMasterFlag, \
     isPBashMergeable, is_vanilla, scale_flags
-from ..bolt import FNDict, fast_cached_property
+from ..bolt import FNDict
+from ..paths import fast_cached_property, FName, Path
 from ..exception import InvalidPluginFlagsError, ModError
 
 # Constants and Helpers -------------------------------------------------------
@@ -359,7 +360,7 @@ class GameInfo(object):
     # different file here).
     version_detect_file = ''
     # The main plugin Wrye Bash should look for
-    master_file: bolt.FName = bolt.FName('')
+    master_file: FName = FName('')
     # The name of the directory in which mods and other data files reside. This
     # will be shown to the user and should be the simple name of the directory
     mods_dir_name = 'Data'
@@ -735,7 +736,7 @@ class GameInfo(object):
         saves_dir = 'Saves'
 
         @classmethod
-        def base_saves_path(cls, personal: bolt.Path, my_games_name: str,
+        def base_saves_path(cls, personal: Path, my_games_name: str,
                             bass_dirs):
             """Determines the saveBase directory for this game."""
             return personal.join('My Games', my_games_name)

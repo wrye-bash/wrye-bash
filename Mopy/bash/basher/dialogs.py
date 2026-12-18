@@ -24,11 +24,9 @@ import webbrowser
 from dataclasses import dataclass
 from typing import Iterable
 
-from .. import balt, bass, bolt, bosh, bush, env, exception, load_order, \
-    wrye_text
+from .. import balt, bass, bosh, bush, env, exception, load_order, wrye_text
 from ..balt import DecoratedTreeDict, colors, Link
-from ..bolt import CIstr, FName, GPath, RefrData, text_wrap, \
-    top_level_dirs, reverse_dict
+from ..bolt import CIstr, RefrData, text_wrap, top_level_dirs, reverse_dict
 from ..bosh import faces
 from ..fomod_schema import default_moduleconfig
 from ..gui import BOTTOM, CENTER, RIGHT, AMultiListEditor, CancelButton, \
@@ -40,6 +38,7 @@ from ..gui import BOTTOM, CENTER, RIGHT, AMultiListEditor, CancelButton, \
     Tree, TreeNode, VBoxedLayout, VLayout, WrappingLabel, bell, get_image, \
     showError, showOk, ImageList
 from ..parsers import CsvParser
+from ..paths import FName, GPath
 from ..update_checker import LatestVersion
 from ..wbtemp import TempDir, cleanup_temp_file, new_temp_file
 
@@ -1072,7 +1071,7 @@ class ImportOrderDialog(DialogWindow, APackageOrderParser):
             return
         pkg_fstr, pkg_installed_yn = csv_fields
         bain_idata = self._bain_parent.data_store
-        pkg_fname = bolt.FName(pkg_fstr)
+        pkg_fname = FName(pkg_fstr)
         pkg_present = pkg_fname in bain_idata
         if pkg_fstr.startswith('==') and pkg_fstr.endswith('=='): # marker
             if self._create_markers.is_checked and not pkg_present:

@@ -49,12 +49,12 @@ from collections import defaultdict
 from enum import Enum
 
 from . import bass, bosh, bush, env # for modInfos
-from .bolt import FName, GPath, LooseVersion, Path, gen_enum_parser, \
-    GPath_no_norm
+from .bolt import LooseVersion, gen_enum_parser
 from .env import convert_separators
 from .exception import XMLParsingError
 from .fomod_schema import schema_string
 from .load_order import cached_is_active
+from .paths import FName, GPath, GPath_no_norm, Path
 
 try:
     # lxml is optional, but without it we can't validate schemata

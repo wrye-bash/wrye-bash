@@ -43,7 +43,8 @@ from .text_components import Label, SearchBar, TextAlignment, TextField, \
     WrappingLabel
 from .top_level_windows import DialogWindow, _AModal
 ##: Remove GPath, it's for file dialogs
-from ..bolt import GPath, dict_sort, Path, FName
+from ..bolt import dict_sort
+from ..paths import FName, GPath, Path
 from ..env import TASK_DIALOG_AVAILABLE, BTN_OK, BTN_CANCEL, TaskDialog, \
     GOOD_EXITS, BTN_YES, BTN_NO
 from ..exception import ArgumentError
