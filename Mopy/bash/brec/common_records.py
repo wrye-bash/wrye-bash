@@ -40,8 +40,9 @@ from .common_subrecords import MelBounds, MelColor, MelColorInterpolator, \
 from .record_structs import MelRecord, MelSet
 from .utils_constants import FID, FormId, gen_coed_key
 from .. import bolt, bush
-from ..bolt import Flags, FName, decoder, flag, remove_newlines, struct_pack, \
-    structs_cache, to_unix_newlines, to_win_newlines
+from ..bolt import Flags, flag, remove_newlines, struct_pack, structs_cache, \
+    to_unix_newlines
+from ..paths import decoder, FName, to_win_newlines
 
 #------------------------------------------------------------------------------
 # Mixins ----------------------------------------------------------------------
@@ -209,7 +210,7 @@ class AMreHeader(MelRecord):
             __unpacker=structs_cache[u'Q'].unpack
             if sub_type == b'MAST':
                 # Don't use ins.readString, because it will try to use
-                # bolt.pluginEncoding for the filename. This is one case where
+                # paths.pluginEncoding for the filename. This is one case where
                 # we want to use automatic encoding detection
                 master_name = decoder(bolt.cstrip(ins.read(size_, *debug_strs)),
                                       avoidEncodings=(u'utf8', u'utf-8'))

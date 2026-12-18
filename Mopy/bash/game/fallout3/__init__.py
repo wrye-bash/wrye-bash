@@ -26,7 +26,8 @@ from .. import WS_COMMON_FILES, GameInfo
 from ..patch_game import PatchGame
 from ..store_mixins import DiscMixin, EGSMixin, GOGMixin, SteamMixin, \
     WindowsStoreMixin
-from ...bolt import DefaultFNDict, FName, classproperty
+from ...bolt import DefaultFNDict, classproperty
+from ...paths import FName
 
 _GOG_IDS = [1454315831]
 

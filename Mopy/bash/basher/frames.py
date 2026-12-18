@@ -26,11 +26,12 @@ import re
 import string
 from collections import OrderedDict
 
-from .. import balt, bass, bolt, bosh, bush, load_order, wrye_text
+from .. import balt, bass, bosh, bush, load_order, wrye_text
 from ..balt import Link, Resources
-from ..bolt import FName, FNDict, empty_path
+from ..bolt import FNDict
+from ..paths import FName, empty_path, decoder
 from ..bosh import mods_metadata, omods
-from ..env import canonize_ci_path
+from ..env import canonize_ci_path, move_to
 from ..exception import StateError, CancelError
 from ..gui import Button, CancelButton, CheckBox, DocumentViewer, DropDown, \
     FileOpen, FileSave, GridLayout, HLayout, Label, LayoutOptions, ListBox, \
@@ -266,11 +267,11 @@ class DocBrowser(WindowFrame):
         if not dest_path or dest_path == old_path: return
         #--OS renaming
         dest_path.remove()
-        old_path.moveTo(dest_path)
+        move_to(old_path, dest_path)
         if self._doc_is_wtxt:
             old_html, new_html = (x.root + '.html' for x in # Path.__add__!
                                   (old_path, dest_path))
-            try: old_html.moveTo(new_html)
+            try: move_to(old_html, new_html)
             except StateError: new_html.remove()
         #--Remember change
         self._set_doc_prop(dest_path)
@@ -375,7 +376,7 @@ class DocBrowser(WindowFrame):
                         f'{s} Readme Template') for s in ('My', 'Bash')):
                     if template_file.exists():
                         with template_file.open(u'rb') as ins:
-                            template = bolt.decoder(ins.read())
+                            template = decoder(ins.read())
                         break
                 else:
                     template = (f'= $modName {u"=" * (74 - len(mod_name))}#\n'

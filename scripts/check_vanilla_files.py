@@ -28,6 +28,8 @@ To use, place this script in the Mopy folder, edit the script to import the
 desired GameInfo class, and the test path to the desired location.
 
 Requires the same python version and depenencies as those to run Wrye Bash."""
+import os
+
 ## Edit these to your desired values:
 game_info_name = 'WSOblivionGameInfo'
 # Should be an absolute path
@@ -42,7 +44,7 @@ from pprint import pprint
 # Initialize translations before importing any Bash modules
 gettext.NullTranslations().install()
 import bash.bush as bush
-from bash.bolt import Path
+from bash.paths import GPath_no_norm, Path
 
 def import_game_type(game_info_name):
     import pkgutil
@@ -60,7 +62,7 @@ def import_game_type(game_info_name):
 
 def get_file_list(test_path):
     if not test_path.isabs():
-        test_path = Path.getcwd().join(test_path)
+        test_path = GPath_no_norm(os.getcwd()).join(test_path)
     all_files = set()
     for root, dirs, files in test_path.walk():
         for file in files:

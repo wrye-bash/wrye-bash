@@ -38,12 +38,13 @@ from typing import get_type_hints
 
 from . import bush, load_order
 from .bass import dirs, inisettings
-from .bolt import DefaultFNDict, FName, attrgetter_cache, deprint, dict_sort, \
+from .bolt import DefaultFNDict, attrgetter_cache, deprint, dict_sort, \
     int_or_none, setattr_deep, sig_to_str, str_or_none, str_to_sig, \
     classproperty
 from .brec import FormId, RecordType, attr_csv_struct, null3
 from .exception import ModError
 from .mod_files import LoadFactory, ModFile
+from .paths import FName
 
 # Utils
 def _key_sort(di, fid_eid=False, values_key=(), by_value=False):

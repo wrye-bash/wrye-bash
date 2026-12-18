@@ -28,15 +28,16 @@ from collections.abc import Iterable
 from zlib import decompress as zlib_decompress
 from zlib import error as zlib_error
 
-from . import bolt, bush, env
-from .bolt import MasterSet, SubProgress, decoder, deprint, sig_to_str, \
-    struct_error, FName, unpack_int
+from . import bolt, bush, env, paths
+from .bolt import MasterSet, SubProgress, deprint, sig_to_str, struct_error, \
+    unpack_int
 # first import of brec for games with patchers - _dynamic_import_modules
 from .brec import ZERO_FID, FastModReader, FormIdReadContext, \
     FormIdWriteContext, MobBase, ModReader, MreRecord, RecHeader, \
     RecordHeader, RecordType, Subrecord, TopGrup, int_unpacker, null1, \
     unpack_header, FormId, SubrecordBlob
 from .exception import MasterMapError, ModError, ModReadError, StateError
+from .paths import decoder, FName, Path
 from .wbtemp import TempFile
 
 class MasterMap(object):
@@ -155,7 +156,7 @@ class ModFile(object):
     specified in its LoadFactory."""
 
     def __init__(self, fileInfo, loadFactory=None):
-        if isinstance(fileInfo, bolt.Path): # create an info but don't load it!
+        if isinstance(fileInfo, Path): # create an info but don't load it!
             from .bosh import modInfos
             fileInfo = modInfos.factory(fileInfo)
         self.fileInfo = fileInfo
@@ -364,7 +365,7 @@ class ModHeaderReader(object):
         progress = progress or bolt.Progress()
         # Store a bunch of repeatedly used constants/methods/etc. because
         # accessing via dot is slow
-        wanted_encoding = bolt.pluginEncoding
+        wanted_encoding = paths.pluginEncoding
         avoided_encodings = (u'utf8', u'utf-8')
         # PY3.13: Check if removing all the dot 'inlines' in here is faster
         # now - on py3.12 it is *slower*, even though it really should be

@@ -22,10 +22,11 @@
 # =============================================================================
 """Collection of data structures the gui package needs from outside. Keep
 those at minimum."""
+import os
 from copy import copy
 from itertools import product
 
-from ..bolt import Path as _Path, empty_path
+from ..paths import Path as _Path, empty_path, GPath_no_norm
 
 _gui_images = {} # todo defaultdict with fallback? mark final
 _image_resource_dir = empty_path
@@ -38,7 +39,7 @@ def init_image_resources(images_dir: _Path):
     global _image_resource_dir, _color_checks, _installer_icons
     # CI Hack we could move to caller or add a param
     _image_resource_dir = images_dir if images_dir.is_dir() else \
-        _Path.getcwd().join('Mopy', 'bash', 'images')
+        GPath_no_norm(os.getcwd()).join('Mopy', 'bash', 'images')
     from .images import GuiImage
     def _icc(fname, bm_px_size=16):
         """Creates an Image wrapper.

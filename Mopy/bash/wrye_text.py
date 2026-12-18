@@ -31,7 +31,8 @@ from urllib.parse import quote
 
 # no other Bash imports! called in early boot before setting game/import wx
 from . import exception
-from .bolt import Path, GPath, to_unix_newlines
+from .bolt import to_unix_newlines
+from .paths import GPath, Path
 
 html_start = """<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">

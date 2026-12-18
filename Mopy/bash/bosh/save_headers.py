@@ -42,14 +42,15 @@ from typing import final
 
 import lz4.block
 
-from .. import bolt, plugin_types
-from ..bolt import FName, cstrip, decoder, deprint, encode, pack_byte, \
-    pack_bzstr8, pack_float, pack_int, pack_short, pack_str8, \
-    remove_newlines, struct_error, struct_unpack, structs_cache, unpack_byte, \
-    unpack_float, unpack_int, unpack_many, unpack_short, unpack_str8, \
-    unpack_str16, unpack_str16_delim, unpack_str_byte_delim, \
-    unpack_str_int_delim, unpack_int64
+from .. import paths, plugin_types
+from ..bolt import cstrip, deprint, pack_byte, pack_bzstr8, \
+    pack_float, pack_int, pack_short, pack_str8, remove_newlines, \
+    struct_error, struct_unpack, structs_cache, unpack_byte, unpack_float, \
+    unpack_int, unpack_many, unpack_short, unpack_str8, unpack_str16, \
+    unpack_str16_delim, unpack_str_byte_delim, unpack_str_int_delim, \
+    unpack_int64
 from ..exception import SaveHeaderError
+from ..paths import decoder, encoder, FName
 from ..plugin_types import PluginFlag
 
 # Utilities -------------------------------------------------------------------
@@ -68,7 +69,7 @@ def _write_s16_list(out, master_bstrs):
         pack_short(out, len(master_bstr))
         out.write(master_bstr)
 def _pack_str8_1(out, val): # TODO: val = val.reencode(...)
-    val = encode(val)
+    val = encoder(val)
     pack_bzstr8(out, val)
     return len(val) + 2
 
@@ -275,7 +276,7 @@ class SaveFileHeader(object):
         self.calc_time()
         self.pcName = remove_newlines(decoder(cstrip(self.pcName)))
         self.pcLocation = remove_newlines(decoder(
-            cstrip(self.pcLocation), bolt.pluginEncoding,
+            cstrip(self.pcLocation), paths.pluginEncoding,
             avoidEncodings=(u'utf8', u'utf-8')))
         self._decode_masters()
 
@@ -299,11 +300,11 @@ class SaveFileHeader(object):
             append_master(unpack_str8(ins))
 
     def _decode_masters(self):
-        self.masters = [FName(decoder(x, bolt.pluginEncoding,
+        self.masters = [FName(decoder(x, paths.pluginEncoding,
             avoidEncodings=(u'utf8', u'utf-8'))) for x in self.masters]
 
     def _encode_masters(self):
-        self.masters = [encode(x) for x in self.masters] ##: encoding?
+        self.masters = [*map(encoder, self.masters)] ##: encoding?
 
     def remap_masters(self, master_map):
         """Remaps all masters in this save header according to the specified
@@ -475,15 +476,15 @@ class _AEslSaveHeader(SaveFileHeader):
         return unpack_str16(ins)
 
     def _decode_masters(self):
-        _dec = lambda x: FName(decoder(x, bolt.pluginEncoding,
+        _dec = lambda x: FName(decoder(x, paths.pluginEncoding,
                                        avoidEncodings=('utf8', 'utf-8')))
         self.masters_regular = [*map(_dec, self.masters_regular)]
         self.scale_masters = {pf: [*map(_dec, li)] for pf, li in
                               self.scale_masters.items()}
 
     def _encode_masters(self):
-        self.masters_regular = [*map(encode, self.masters_regular)]
-        self.scale_masters = {pf: [*map(encode, li)] for pf, li in
+        self.masters_regular = [*map(encoder, self.masters_regular)]
+        self.scale_masters = {pf: [*map(encoder, li)] for pf, li in
                               self.scale_masters.items()}
 
     def remap_masters(self, master_map):

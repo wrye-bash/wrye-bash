@@ -45,7 +45,7 @@ from collections import defaultdict
 #                          designed with this in mind
 #  - gen_ini: needed to generate bash_default.ini without adding hundreds of
 #             lines to bash
-from . import bass, bolt, exception, gen_ini, wbtemp
+from . import bass, bolt, exception, gen_ini, paths, wbtemp
 
 basher = None # need to share it in _close_dialog_windows
 bass.is_standalone = hasattr(sys, u'frozen')
@@ -82,19 +82,19 @@ def _parse_boot_settings(curr_os: str):
                      f'yet')
         return
     if xdg_conf_dir := os.getenv('XDG_CONFIG_HOME'):
-        user_config_dir = bolt.GPath(xdg_conf_dir)
+        user_config_dir = paths.GPath(xdg_conf_dir)
     else:
         match curr_os:
             case 'Windows':
                 # Use AppData\Roaming since, conceptually, we'd want these
                 # settings to be shared for all the user's computers (even if
                 # Roaming isn't being used for that)
-                user_config_dir = bolt.GPath(os.environ['APPDATA'])
+                user_config_dir = paths.GPath(os.environ['APPDATA'])
             case 'Linux':
-                user_config_dir = bolt.GPath_no_norm(os.path.expanduser(
+                user_config_dir = paths.GPath_no_norm(os.path.expanduser(
                     '~/.config'))
             case 'Darwin':
-                user_config_dir = bolt.GPath_no_norm(os.path.expanduser(
+                user_config_dir = paths.GPath_no_norm(os.path.expanduser(
                     '~/Library/Application Support'))
             case _: return # Impossible, checked above
     boot_settings_path = user_config_dir.join(wcd_name, 'boot-settings.toml')
@@ -188,7 +188,7 @@ def _import_wx():
 
 # library dependensies sorted by value (case insensitively)
 _deps = {'chardet': 'chardet', **( # Only a dependency on Windows
-    {'ifileoperation': 'ifileoperation'} if bolt.os_name == 'nt' else {}),
+    {'ifileoperation': 'ifileoperation'} if os.name == 'nt' else {}),
     'lz4': 'python-lz4', 'yaml': 'PyYAML', 'vdf': 'vdf'}
 _opt_deps = {'lxml': 'lxml', 'packaging': 'packaging', 'pyfiglet': 'pyfiglet',
     'pymupdf': 'PyMuPDF', 'requests': 'requests', 'websocket': 'websocket'}
@@ -222,7 +222,7 @@ def _import_deps():
     # Only a dependency on Windows, so skip on other operating systems
     # Note that we can't dump pywin32 because it doesn't contain a version
     # field in its modules
-    if bolt.os_name == 'nt':
+    if os.name == 'nt':
         try:
             import win32api
             import win32com
@@ -266,7 +266,7 @@ def _another_instance_running():
     we see them, or a lock file holding its PID (elsewhere). Else keep the
     mutex or lock file till we exit or restart."""
     global _instance_lock
-    if bolt.os_name == 'nt':
+    if os.name == 'nt':
         import ctypes
         kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
         _instance_lock = kernel32.CreateMutexW(None, False, 'Wrye Bash')
@@ -291,7 +291,7 @@ def _release_instance_lock():
     """Let another instance start - when we exit or before we restart."""
     global _instance_lock
     if _instance_lock is None: return
-    if bolt.os_name == 'nt':
+    if os.name == 'nt':
         import ctypes
         ctypes.WinDLL('kernel32').CloseHandle(_instance_lock)
     else:
@@ -363,7 +363,7 @@ def dump_environment():
         # 'encoding' attribute and stdin will be None
         f'Input encoding: {sys.stdin.encoding if sys.stdin else None}; '
         f'output encoding: {getattr(sys.stdout, u"encoding", None)}',
-        f'Filesystem encoding: {bolt.Path.sys_fs_enc}',
+        f'Filesystem encoding: {paths.Path.sys_fs_enc}',
         f'Command line: {sys.argv}',
     ]
     bolt.deprint('\n\t'.join(msg))
@@ -393,7 +393,7 @@ def _parse_bash_ini(bash_ini_path):
         bass.inisettings.update(v)
     # if bash.ini exists update those settings from there - bash_ini_path is
     # None if we are restoring a backup that has no bash.ini
-    if (bi_path := bolt.GPath(bash_ini_path and os.path.abspath(
+    if (bi_path := paths.GPath(bash_ini_path and os.path.abspath(
             bash_ini_path))) is None or not bi_path.is_file():
         bolt.deprint(f'No ini found at {bi_path}')
         return
@@ -515,7 +515,7 @@ def main(opts: Namespace, help_urls):
             err_msg = f'{e}'
         # No period at the end of URLs, that could cause copy-paste errors when
         # people go to copy them
-        elif isinstance(e, OSError) and e.errno == 22 and bolt.os_name == 'nt':
+        elif isinstance(e, OSError) and e.errno == 22 and os.name == 'nt':
             # On Windows, OSError 22 can occur in any number of random spots
             # when we go to access data in the Documents folder while OneDrive
             # is messing with us, so catch it here

@@ -35,8 +35,8 @@ import wx.adv
 
 from . import bass, wrye_text  # bass for dirs - track
 from . import bolt
-from .bolt import FName, Path, RefrIn, deprint, readme_url, \
-    fast_cached_property, RefrData
+from .bolt import RefrIn, deprint, readme_url, RefrData
+from .paths import fast_cached_property, FName, GPath, Path
 from .env import BTN_NO, BTN_YES, TASK_DIALOG_AVAILABLE
 from .exception import CancelError, SkipError, StateError
 from .gui import BusyCursor, Button, CancelButton, CENTER, CheckListBox, \
@@ -90,7 +90,7 @@ class StartupDialogWindow(DialogWindow):
             btn_label=_('Quit'))]
         if bugdump:
             btns.insert(0, Button(self, btn_label=_('Open BashBugDump Folder'),
-                                  on_click=bolt.GPath(bugdump).head.start))
+                                  on_click=GPath(bugdump).head.start))
         VLayout(item_border=5, items=[
             (msg_text, LayoutOptions(expand=True, weight=1)),
             (HLayout(spacing=4, items=btns), LayoutOptions(h_align=CENTER))

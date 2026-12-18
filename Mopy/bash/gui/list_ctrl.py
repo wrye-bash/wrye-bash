@@ -24,7 +24,7 @@
 mods, saves, inis, installers etc"""
 from __future__ import annotations
 
-__author__ = u'Lojack, Utumno'
+__author__ = 'Lojack, Utumno'
 
 import os
 from dataclasses import dataclass
@@ -36,6 +36,7 @@ from .base_components import Color, WithCharEvents, WithMouseEvents, \
     _AComponent, _auto_size_to_wx, _style_font, scaled
 from .events import EventHandler
 from .. import bolt, env
+from ..paths import FName
 
 class ListCtrl(_wx.ListCtrl):
     """wx gives report list controls wxBG_STYLE_PAINT, leaving their
@@ -261,8 +262,8 @@ class UIListCtrl(WithMouseEvents, WithCharEvents):
                 lambda event: [event.IsEditCancelled(), event.GetLabel(),
                     event.GetIndex(), self.FindItemAt(event.GetIndex())])
         #--Item/Id mapping
-        self._item_itemId: dict[bolt.FName | str | int, int] = {}
-        self._itemId_item: dict[int, bolt.FName | str | int] = {}
+        self._item_itemId: dict[FName | str | int, int] = {}
+        self._itemId_item: dict[int, FName | str | int] = {}
         # decorate items
         self._colors_dict = colors
         self._defaultTextBackground = Color.from_wx(

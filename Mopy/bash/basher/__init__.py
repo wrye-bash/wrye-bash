@@ -66,14 +66,13 @@ from .dialogs import CreateNewPlugin, CreateNewProject, UpdateNotification, \
     LoadOrderSanitizedDialog
 from .frames import DocBrowser
 from .gui_patchers import init_gui_patchers
-from .. import archives, balt, bass, bolt, bosh, bush, env, load_order
+from .. import archives, balt, bass, bolt, bosh, bush, env, load_order, paths
 from ..balt import AppendableLink, BashStatusBar, CheckLink, ColorChecks, \
     EnabledLink, INIListCtrl, ItemLink, Link, NotebookPanel, Resources, \
     SeparatorLink, UIList, colors
-from ..bolt import FName, GPath, RefrIn, RefrData, SubProgress, \
-    attrgetter_cache, deprint, dict_sort, fast_cached_property, \
-    forward_compat_path_to_fn, round_size, str_to_sig, to_unix_newlines, \
-    to_win_newlines, top_level_files
+from ..bolt import RefrIn, RefrData, SubProgress, attrgetter_cache, deprint, \
+    dict_sort, forward_compat_path_to_fn, round_size, str_to_sig, \
+    to_unix_newlines, top_level_files
 from ..bosh import DataStore, ModInfo, omods, read_dir_tags, read_loot_tags, \
     save_tags_to_dir
 from ..exception import BoltError, CancelError, SkipError
@@ -88,6 +87,8 @@ from ..gui import CENTER, BusyCursor, Button, CancelButton, CenteredSplash, \
     get_image, get_installer_color_checks, get_image_dir, \
     copy_text_to_clipboard
 from ..localize import format_date
+from ..paths import encoder, fast_cached_property, to_win_newlines, FName, \
+    GPath, GPathPurge, Path
 from ..plugin_types import active_keys, ST_MERGED
 from ..update_checker import LatestVersion, UCThread
 
@@ -115,14 +116,13 @@ class Installers_Link(ItemLink):
         """:rtype: InstallersPanel"""
         return self.window.panel
 
-    def _askFilename(self, message, filename, *, base_dir=None,
+    def _askFilename(self, message, filename, *, base_dir=None, no_file=False,
                      inst_type=bosh.InstallerArchive, disallow_overwrite=False,
-                     check_exists=True, no_file=False, use_default_ext=True,
-                     allowed_exts=None, __7z=archives.defaultExt):
-        """:rtype: bolt.FName"""
+                     check_exists=True, use_default_ext=True,allowed_exts=None,
+                     __7z=archives.defaultExt) -> FName | None:
         if not (result := self._askText(message, title=self._dialog_title,
                                         default=filename)):
-            return
+            return None
         #--Error checking
         warn= False
         if inst_type.file_exts: # it's an archive, we might want to change ext
@@ -138,26 +138,26 @@ class Installers_Link(ItemLink):
         archive_path, msg = f(result, allowed_exts=allowed_exts or frozenset())
         if msg is None:
             self._showError(archive_path) # it's an error message in this case
-            return
+            return None
         if warn:
             self._showWarning(warn) # warn on extension change
         base_dir = base_dir or self.idata.store_dir
         fmt_pf = {'package_filename': archive_path}
         if not disallow_overwrite and base_dir.join(archive_path).is_dir():
             self._showError(_('%(package_filename)s is a directory.') % fmt_pf)
-            return
+            return None
         if no_file and base_dir.join(archive_path).is_file():
             self._showError(_('%(package_filename)s is a file.') % fmt_pf)
-            return
+            return None
         if check_exists and base_dir.join(archive_path).exists():
             if disallow_overwrite:
                 self._showError(_('%(package_filename)s already '
                                   'exists.') % fmt_pf)
-                return
+                return None
             msg = _('%(package_filename)s already exists. Overwrite it?'
                     ) % fmt_pf
             if not self._askYes(msg, self._dialog_title, default_is_yes=False):
-                return
+                return None
         return archive_path
 
 #------------------------------------------------------------------------------
@@ -779,7 +779,7 @@ class INIList(UIList):
             return False
         try:
             ini_infos = bosh.iniInfos
-            default_ini.copyTo(target_ini_file.abs_path)
+            env.copy_to(default_ini, target_ini_file.abs_path)
             if ini_uilist := balt.Link.Frame.all_uilists[ini_infos]:
                 ini_uilist.panel.ShowPanel()
             else:
@@ -1437,7 +1437,7 @@ class ModDetails(_ModsSavesDetails):
     def _set_author_label(self, new_author_str):
         """Helper method for setting the right count etc. in the Author
         label."""
-        curr_author_len = len(bolt.encode(new_author_str)) # auto-encoding
+        curr_author_len = len(encoder(new_author_str)) # auto-encoding
         self._author_label.label_text = _(
             'Author - [%(curr_bytes)d/%(max_bytes)d bytes]:') % {
             'curr_bytes': curr_author_len, 'max_bytes': self._max_author_len}
@@ -1449,7 +1449,7 @@ class ModDetails(_ModsSavesDetails):
     def _set_desc_label(self, new_desc_str):
         """Helper method for setting the right count etc. in the Description
         label."""
-        curr_desc_len = len(bolt.encode(new_desc_str)) # auto-encoding
+        curr_desc_len = len(encoder(new_desc_str)) # auto-encoding
         self._desc_label.label_text = _(
             'Description - [%(curr_bytes)d/%(max_bytes)d bytes]:') % {
             'curr_bytes': curr_desc_len, 'max_bytes': self._max_desc_len}
@@ -1772,7 +1772,7 @@ class INIDetailsPanel(_DetailsMixin, SashPanel):
         return list(self.target_inis.values())[settings['bash.ini.choice']]
 
     @property
-    def target_inis(self) -> OrderedDict[str, bolt.Path]:
+    def target_inis(self) -> OrderedDict[str, Path]:
         """Return settings['bash.ini.choices'], set in IniInfos.__init__."""
         return settings[u'bash.ini.choices']
 
@@ -2350,7 +2350,7 @@ class InstallersList(UIList):
         if packages or converters:
             action = self._askCopyOrMove(packages, converters)
             if action in ('COPY', 'MOVE'):
-                sources_dests: dict[bolt.Path, bolt.Path] = {}
+                sources_dests: dict[Path, Path] = {}
                 pkgs_dir = bass.dirs['installers']
                 # Ask the user to confirm any overwrites for projects, for
                 # archives (converters, archive installers) we can let
@@ -3023,7 +3023,7 @@ class InstallersPanel(BashTab):
                         if omod_path.exists():
                             bosh.omods.failedOmods.add(FName(omod_path.stail))
             # Move bad omods
-            def _move_omods(failed: Iterable[bolt.Path]):
+            def _move_omods(failed: Iterable[Path]):
                 env.shellMove({omod: dirInstallersJoin(
                     'Bash', 'Failed OMODs', omod.tail) for omod in failed},
                     parent=self)
@@ -3700,7 +3700,7 @@ class BashFrame(WindowFrame):
     def SaveSettings(self, destroy=False):
         """Save application data."""
         # Purge some memory
-        bolt.GPathPurge()
+        GPathPurge()
         # Clean out unneeded settings
         self.CleanSettings()
         if Link.Frame.docBrowser: Link.Frame.docBrowser.DoSave()
@@ -3826,13 +3826,13 @@ def InitSettings(): # this must run first !
     # because init_global_skips below bakes them into Installer._{bad,good}Dlls
     for key_suffix in (u'goodDlls', u'badDlls'):
         dict_key = u'bash.installers.' + key_suffix
-        bass.settings[dict_key] = {k: v for k, v
-                                   in bass.settings[dict_key].items()
-                                   if not k.endswith(u':')}
+        bass.settings[dict_key] = { # the archives load as str or old Paths
+            k: [[FName(str(str(a))), b, c] for a, b, c in v] for k, v
+            in bass.settings[dict_key].items() if not k.endswith(':')}
     bosh.bain.Installer.init_global_skips(askYes) # must be after loadDefaults - grr #178
     bosh.bain.Installer.init_attributes_process()
     # Plugin encoding used to decode mod string fields
-    bolt.pluginEncoding = bass.settings[u'bash.pluginEncoding']
+    paths.pluginEncoding = bass.settings['bash.pluginEncoding']
     init_gui_patchers()
 
 def InitImages():

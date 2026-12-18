@@ -35,8 +35,9 @@ from .patchers import checkers, mergers, multitweak_actors, \
 from .patchers.base import AliasPluginNamesPatcher, MultiTweaker, \
     MergePatchesPatcher, ReplaceFormIDsPatcher
 from .. import bosh
-from ..bolt import forward_compat_path_to_fn, FName, FNDict, \
+from ..bolt import forward_compat_path_to_fn, FNDict, \
     forward_compat_path_to_fn_list
+from ..paths import FName
 from ..plugin_types import MergeabilityCheck
 
 class PatcherConfig:

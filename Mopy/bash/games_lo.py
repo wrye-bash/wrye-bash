@@ -40,9 +40,10 @@ from functools import partial
 from itertools import chain
 
 from . import bass, bolt, env, exception
-from .bolt import AFile, FName, DelFile, Path, deprint, dict_sort
+from .bolt import AFile, DelFile, deprint, dict_sort
 from .ini_files import get_ini_type_and_encoding
 from .plugin_types import PluginFlag
+from .paths import FName, Path
 
 # Typing
 LoTuple = tuple[FName, ...]
@@ -75,12 +76,11 @@ class LoFile(AFile):
                     # Oblivion/Skyrim saves the plugins.txt file in cp1252
                     # format. It wont accept filenames in any other encoding
                     try:
-                        mod_fn = FName(modname.decode(encoding='cp1252'))
+                        mod_fn = FName(modname.decode(encoding='cp1252')
+                            ).unghost() # Vortex keeps the .ghost extension
                     except UnicodeError:
                         bolt.deprint(f'{modname!r} failed to properly decode')
                         continue
-                    if mod_fn.fn_ext == '.ghost':
-                        mod_fn = mod_fn.fn_body # Vortex keeps the .ghost ext
                     if mod_fn in existing:
                         ##:(743) we keep the first load order/active state
                         # encountered - test with game
@@ -127,8 +127,8 @@ class LoFile(AFile):
                 bolt.deprint(f'Failed to back up {apath}', traceback=True)
         try:
             self.__write_plugins(*args)
-        except OSError:
-            env.clear_read_only(apath)
+        except PermissionError: # a read-only file - not a missing one
+            if not env.clear_read_only(apath): raise
             self.__write_plugins(*args)
         if mark_unchanged:
             self.do_update()
@@ -157,7 +157,7 @@ class LoFile(AFile):
         # Move the new plugins.txt here for use
         move = self._resolve_case_ambiguity(new_dir.join(pl_path.stail))
         try: # copy will not change mtime - do_update must detect the change
-            move.copyTo(pl_path, set_time=time.time())
+            env.copy_to(move, pl_path, set_time=time.time())
             return True
         except FileNotFoundError:
             return False
@@ -644,7 +644,7 @@ class LoGame:
                 bolt.deprint(f' - Load order: {acti_lo.pop(0)}')
 
 def _mk_ini(ini_key, star, ini_fpath):
-    """Creates a new IniFile from the specified bolt.Path object."""
+    """Creates a new IniFile from the specified paths.Path object."""
     # We don't support OBSE INIs here, only regular IniFile objects
     ini_type, ini_encoding = get_ini_type_and_encoding(ini_fpath)
     class _IniLoFile(LoFile, ini_type):

@@ -110,7 +110,7 @@ class ModSizeError(ModError):
             expected_sizes: tuple[int, ...], actual_size: int):
         """Indicates that a record or subrecord has the wrong size.
 
-        :type in_name: bolt.FName"""
+        :type in_name: paths.FName"""
         debug_str = _join_sigs(debug_str)
         message_form = (f'{debug_str}: Expected one of sizes '
                         f'{sorted(expected_sizes)}, but got {actual_size}')

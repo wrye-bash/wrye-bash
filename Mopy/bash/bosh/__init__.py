@@ -43,10 +43,10 @@ from .cosaves import PluggyCosave, xSECosave, ACosave
 from .save_headers import get_save_header_type
 from .. import archives, bass, bolt, bush, env, load_order
 from ..bass import dirs, inisettings
-from ..bolt import AFile, AFileInfo, DataDict, FName, FNDict, GPath, \
-    ListInfo, Path, RefrIn, RefrData, SubProgress, deprint, dict_sort, \
-    forward_compat_path_to_fn_list, os_name, struct_error, \
-    OrderedLowerDict, attrgetter_cache, top_level_files, classproperty
+from ..bolt import AFile, AFileInfo, DataDict, FNDict, ListInfo, \
+    OrderedLowerDict, RefrIn, RefrData, SubProgress, attrgetter_cache, \
+    deprint, dict_sort, forward_compat_path_to_fn_list, struct_error, \
+    top_level_files, classproperty
 from ..brec import FormIdReadContext, FormIdWriteContext, ModReader, \
     RecordHeader, RemapWriteContext, unpack_header
 from ..exception import BoltError, BSAError, CancelError, \
@@ -57,6 +57,7 @@ from ..ini_files import AIniInfo, GameIni, IniFileInfo, OBSEIniFile, \
 from ..load_order import LordDiff, LoadOrder
 from ..loot_parser import LOOTParser
 from ..mod_files import ModFile, ModHeaderReader
+from ..paths import FName, GPath, Path
 from ..plugin_types import MergeabilityCheck, PluginFlag, ST_ACTIVE, \
     ST_MERGED, ST_IMPORTED, ST_INACTIVE, active_keys
 from ..wbtemp import TempFile
@@ -512,12 +513,12 @@ class ModInfo(_WithMastersInfo):
         # None otherwise
         self.str_bsas_sorted = None
         if itsa_ghost is None:
-            if fullpath.cs[-6:] == '.ghost':
-                fullpath = fullpath.root
-                itsa_ghost = True
+            path_dir, fn = fullpath.headTail
+            if itsa_ghost := (fn.s != (fn := FName(fn.s).unghost())):
+                fullpath = path_dir.join(fn)
             else:
                 itsa_ghost = not fullpath.is_file() and os.path.isfile(
-                    f'{fullpath}.ghost')
+                    fullpath.ghost)
         self.is_ghost = itsa_ghost
         self.act_st = None # cache active/merged/imported/inactive status
         super().__init__(fullpath, load_cache=load_cache, **kwargs)
@@ -679,8 +680,7 @@ class ModInfo(_WithMastersInfo):
     @FileInfo.abs_path.getter
     def abs_path(self):
         """Return joined dir and name, adding .ghost if the file is ghosted."""
-        return (self._file_key + '.ghost' # Path.__add__
-                ) if self.is_ghost else self._file_key
+        return self._file_key.ghost if self.is_ghost else self._file_key
 
     def setGhost(self, ghostify):
         """Set file to/from ghost mode. Return True if ghost status changed."""
@@ -689,12 +689,11 @@ class ModInfo(_WithMastersInfo):
             ghostify and self.fn_key == bush.game.master_file):
             return False
         # Current status != what we want, so change it
-        ghost = (normal := self._file_key) + '.ghost' # Path.__add__ !
+        normal, ghost = self._file_key, self._file_key.ghost
         # Determine source and target, then perform the move
-        ghost_source = normal if ghostify else ghost
-        ghost_target = ghost if ghostify else normal
+        src, targ = (normal, ghost) if ghostify else (ghost, normal)
         try:
-            ghost_source.moveTo(ghost_target)
+            env.move_to(src, targ)
         except:
             deprint(f'Failed to {"" if ghostify else "un"}ghost file '
                     f'{normal if ghostify else ghost}', traceback=True)
@@ -703,7 +702,7 @@ class ModInfo(_WithMastersInfo):
         # reset cache info as un/ghosting should not make do_update return True
         self._reset_cache((self.fsize, self.ftime, self.ctime))
         # This is necessary if BAIN externally tracked the (un)ghosted file
-        self._store()._notify_bain({ghost_source}, altered={ghost_target})
+        self._store()._notify_bain({src}, altered={targ})
         return True
 
     #--Bash Tags --------------------------------------------------------------
@@ -731,7 +730,7 @@ class ModInfo(_WithMastersInfo):
             if has_tags_source else f'    {_("No tags")}'
         tags_list.append(res)
 
-    def tags_path(self) -> bolt.Path:
+    def tags_path(self) -> Path:
         return bass.dirs['tag_files'].join(f'{self.fn_key.fn_body}.txt')
 
     def setBashTagsDesc(self, keys, *, __re_bash_tags=re.compile(
@@ -1081,7 +1080,7 @@ class ModInfo(_WithMastersInfo):
         renaming = rename_dir is None # rename, not the rest of rename_op uses
         mod_infos = self._store()
         if rename_dir == (st_dir := mod_infos.store_dir) or renaming:
-            new_ghost = old_new_paths[0][1] + '.ghost' # Path.__add__!
+            new_ghost = old_new_paths[0][1].ghost
             # a backup or a copy over a plugin takes its ghost state
             ghost_dest = getattr(mod_infos.get(new_name), 'is_ghost', False)
             if self.is_ghost or ghost_dest: # add ghost extension to dest path
@@ -1090,7 +1089,7 @@ class ModInfo(_WithMastersInfo):
                 # Add ghosts - the file may exist in both states (bug, or user
                 # mistake) in this case the file is marked as normal but let's
                 # rename the ghost too - else will appear and frighten the user
-                old_new_paths.append((self.abs_path + '.ghost', new_ghost))
+                old_new_paths.append((self.abs_path.ghost, new_ghost))
             if self.info_dir == st_dir: # renaming or duplicating in store dir
                 # Note that if duplicating over an existing mod and we haven't
                 # got a tags file, the other mods tags file will be removed in
@@ -1520,7 +1519,7 @@ def _check_renamed(paths_per_file):
             continue
         deprint(f'Renaming {inf} to {new_name} failed', traceback=True)
         del paths_per_file[inf]
-        # When using moveTo I would get "WindowsError:[Error 32]The process
+        # When using move_to I would get "WindowsError:[Error 32]The process
         # cannot access ..." -  the code below was reverting the changes.
         # With shellMove I mostly get CancelError so below not needed -
         # except if a save is locked and user presses Skip - so cosaves are
@@ -1528,7 +1527,7 @@ def _check_renamed(paths_per_file):
         for old, new in rename_paths:
             if (nex := new.exists()) and not (oex := old.exists()):
                 # some cosave move failed, restore files
-                new.moveTo(old, check_exist=False)  # just checked
+                env.move_to(new, old, check_exist=False)  # just checked
             elif nex and oex:
                 # move copies then deletes, so the delete part failed
                 new.remove()
@@ -1748,7 +1747,7 @@ class DataStore(DataDict):
         inst_dupl = isinstance(insert_after, int) ##: moveArchives must be moved
         for inf, (rename_paths, new_name, infdir) in paths_per_file.items():
             set_ghost = (ap := getattr(inf, 'abs_path', None)) and \
-                        all_rename_paths[ap].cext == '.ghost'
+                all_rename_paths[ap].cext == '.ghost'
             rd_ren |= RefrData(renames={(old_key := inf.fn_key): new_name},
                 to_del={old_key} if not copy_inf and self.pop(
                     old_key, None) else set(), # pop if not unhiding/restoring
@@ -1853,8 +1852,8 @@ class _AFileInfos(DataStore):
                 elif self is modInfos: # modInfos needs be set here!
                     if (isg := kwargs.get('itsa_ghost')) is None:
                         isg = not cor_path.is_file() and os.path.isfile(
-                            f'{cor_path}.ghost')
-                    if isg: cor_path = cor_path + '.ghost'  # Path.__add__ !
+                            cor_path.ghost)
+                    if isg: cor_path = cor_path.ghost
                 self.corrupted[fn] = cor = _Corrupted(cor_path, er, fn, **kwargs)
                 cor_path = cor.abs_path
             deprint(f'Failed to load {fn} from {cor_path}: {er}', traceback=True)
@@ -2004,7 +2003,7 @@ class INIInfos(_AFileInfos):
             # will still be in here, but in English.  It wont get picked
             # up by the previous check, so we'll just delete any non-Path
             # objects.  That will take care of it.
-            if not isinstance(ini_path,bolt.Path) or not ini_path.is_file():
+            if not isinstance(ini_path, Path) or not ini_path.is_file():
                 if get_game_ini(ini_path):
                     continue # don't remove game inis even if missing
                 del _target_inis[ini_name]
@@ -2111,8 +2110,7 @@ class INIInfos(_AFileInfos):
         return self._ini
 
     @ini.setter
-    def ini(self, ini_path):
-        """:type ini_path: bolt.Path"""
+    def ini(self, ini_path: Path):
         if self._ini is not None and self._ini.abs_path == ini_path:
             return # nothing to do
         self._ini = BestIniFile(ini_path)
@@ -2272,8 +2270,8 @@ class ModInfos(_AFileInfos):
         self.mergeScanned = [] #--Files that have been scanned for mergeability.
         masterpath = dirs['mods'].join(bush.game.master_file)
         if (master_missing := not masterpath.is_file()) and (
-                ghost := masterpath + '.ghost').is_file():  # Path.__add__ !
-            ghost.moveTo(masterpath)
+                ghost := masterpath.ghost).is_file():
+            env.move_to(ghost, masterpath)
             deprint(f'Unghosted master file - was: {ghost}')
         elif master_missing:
             raise FileError(bush.game.master_file,
@@ -2377,11 +2375,9 @@ class ModInfos(_AFileInfos):
     # _AFileInfos overrides that are used in refresh - ghosts ahead
     @classmethod
     def check_filename(cls, fname, *, _inodes=None, **kwargs):
-        if itsa_ghost := fname[-6:].lower() == '.ghost':
-            fname = fname[:-6]
-        fname = FName(fname)
+        itsa_ghost = fname != (fname := FName(fname).unghost())
         if _inodes and fname in _inodes:
-            ##: we need to propagate this warning once refresh dust settles
+            ##:(701) we need to propagate this warning
             deprint(f'File {fname} and its ghost exist. The ghost will be '
                     f'ignored but this may lead to undefined behavior - please '
                     f'remove one or the other')
@@ -3537,7 +3533,7 @@ def initBosh(game_info):
     gameInis = [oblivionIni, *(GameIni(dirs['saveBase'].join(x), 'cp1252')
                                for x in game_info.Ini.dropdown_inis[1:])]
     load_order.initialize_load_order_files(dirs)
-    if os_name != 'nt':
+    if env.os_name != 'nt':
         archives.exe7z = bass.inisettings['Command7z']
     Installer.init_bain_dirs()
     from ..patcher.config_patchers import init_patcher_types
@@ -3557,10 +3553,10 @@ def initSettings(ask_yes, readOnly=False, _dat='BashSettings.dat',
         if delBackup: _bak.remove()
         # bolt machinery will automatically load the backup - bypass it if
         # user did, by temporarily renaming the .bak file
-        if ignoreBackup: _bak.moveTo(f'{_bak}.ignore')
+        if ignoreBackup: env.move_to(_bak, f'{_bak}.ignore')
         # load the .bak file, or an empty settings dict saved to disc at exit
         loaded = _load()
-        if ignoreBackup: GPath(f'{_bak}.ignore').moveTo(_bak)
+        if ignoreBackup: env.move_to(GPath(f'{_bak}.ignore'), _bak)
         return loaded
     #--Set bass.settings ------------------------------------------------------
     try:

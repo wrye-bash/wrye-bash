@@ -24,7 +24,9 @@ import os
 import re
 
 from . import bass
-from .bolt import FName, deprint, os_name, popen_common
+from .bolt import deprint
+from .env import clear_read_only_tree, os_name, popen_common
+from .paths import FName
 from .exception import StateError
 from .wbtemp import TempFile
 
@@ -101,19 +103,23 @@ def extract7z(src_archive, extract_dir, progress=None, read_exts=None,
     proc = popen_common(command, bufsize=1, encoding='utf-8')
     # Error checking, progress feedback and subArchives for recursive unpacking
     index, lines, subArchives = 0, [], []
-    with proc.stdout as out:
-        for line in out.readlines():
-            lines.append(line)
-            maExtracting = regExtractMatch(line)
-            if maExtracting:
-                extracted = maExtracting.group(1).strip()
-                if read_exts and extracted.endswith(read_exts):
-                    subArchives.append(extracted)
-                if not progress: continue
-                progress(index, f'{src_archive.tail}\n' + _(
-                    'Extracting files…') + f'\n{extracted}')
-                index += 1
-    returncode = proc.wait()
+    try:
+        with proc.stdout as out:
+            for line in out.readlines():
+                lines.append(line)
+                maExtracting = regExtractMatch(line)
+                if maExtracting:
+                    extracted = maExtracting.group(1).strip()
+                    if read_exts and extracted.endswith(read_exts):
+                        subArchives.append(extracted)
+                    if not progress: continue
+                    progress(index, f'{src_archive.tail}\n' + _(
+                        'Extracting files…') + f'\n{extracted}')
+                    index += 1
+        returncode = proc.wait()
+    finally: # 7z keeps the read-only flags of archived files: BAIN would
+        # install them read-only, and on Windows wbtemp could not delete them
+        clear_read_only_tree(extract_dir)
     if returncode:
         raise StateError(f'{src_archive.tail}: Extraction failed:\n'
             f'7z.exe return value: {returncode:d}\n{"".join(lines)}')

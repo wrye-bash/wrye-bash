@@ -36,9 +36,10 @@ from .utils_constants import FID, ZERO_FID, ambient_lighting_attrs, \
     color_attrs, color3_attrs, int_unpacker, null1, gen_coed_key, \
     PackGeneralFlags, PackInterruptFlags, position_attrs, rotation_attrs, \
     EnableParentFlags
-from ..bolt import Flags, TrimmedFlags, dict_sort, encode, flag, struct_pack, \
+from ..bolt import Flags, TrimmedFlags, dict_sort, flag, struct_pack, \
     structs_cache
 from ..exception import ModError
+from ..paths import encoder
 
 #------------------------------------------------------------------------------
 class _MelCoed(MelStruct):
@@ -1338,7 +1339,7 @@ class MelMODS(MelBase):
             # Sort by 3D Name and 3D Index
             mods_data.sort(key=lambda e: (e[0], e[2]))
             return b''.join([__packer(len(mods_data)), *(chain(*(
-                [__packer(len(string)), encode(string), __fid_packer(int_fid),
+                [__packer(len(string)), encoder(string), __fid_packer(int_fid),
                  __packer(index)] for (string, int_fid, index) in
             mods_data)))])
 

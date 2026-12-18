@@ -42,13 +42,13 @@ from . import DataStore, InstallerConverter, ModInfos, common_image_exts, \
 from .. import archives, bass, bolt, bush, env
 from ..archives import compress7z, defaultExt, extract7z, list_archive, \
     readExts
-from ..bolt import AFile, AFileInfo, CIstr, DefaultFNDict, FName, \
-    GPath_no_norm, ListInfo, Path, RefrData, RefrIn, SubProgress, \
-    copy_or_reflink2, deprint, dict_sort, forward_compat_path_to_fn, \
-    forward_compat_path_to_fn_list, round_size
+from ..bolt import AFile, AFileInfo, CIstr, DefaultFNDict, ListInfo, \
+    RefrData, RefrIn, SubProgress, deprint, dict_sort, \
+    forward_compat_path_to_fn, forward_compat_path_to_fn_list, round_size
 from ..exception import ArgumentError, BSAError, CancelError, \
     InstallerArchiveError, SkipError, StateError
 from ..ini_files import OBSEIniFile
+from ..paths import FName, GPath_no_norm, Path
 from ..wbtemp import TempFile, cleanup_temp_dir, new_temp_dir
 
 os_sep = os.path.sep ##: track
@@ -226,11 +226,10 @@ class Installer(ListInfo):
     def getGhosted():
         """Returns map of real to ghosted files in mods directory."""
         dataDir = bass.dirs[u'mods']
-        inodes = [*dataDir.ilist()] ##: will cache all of those as FName use glob?
-        ghosts = [x.fn_body for x in inodes if x.fn_ext == u'.ghost']
-        limbo = set(ghosts) & set(inodes) # they exist in both states
-        return bolt.LowerDict(
-            (x, x + u'.ghost') for x in ghosts if x not in limbo)
+        inodes = {*dataDir.ilist()} ##: will cache all those as FName use glob?
+        ghosts = {unghosted for x in inodes if x != (unghosted := x.unghost())}
+        limbo = ghosts & inodes  # they exist in both states
+        return bolt.LowerDict((x, x + '.ghost') for x in ghosts - limbo)
 
     @staticmethod
     def calc_crcs(to_calc, rootName, new_sizeCrcDate, progress):
@@ -491,17 +490,19 @@ class Installer(ListInfo):
     @staticmethod
     def goodDlls(force_recalc=False):
         if force_recalc:
-            Installer._goodDlls.clear()
+            # may be the same dict as the one in settings
             dlls = {k: [[FName(str(str(a))), b, c] for a, b, c in v] for k, v
                     in bass.settings['bash.installers.goodDlls'].items()}
+            Installer._goodDlls.clear()
             Installer._goodDlls.update(dlls)
         return Installer._goodDlls
     @staticmethod
     def badDlls(force_recalc=False):
         if force_recalc:
-            Installer._badDlls.clear()
+            # may be the same dict as the one in settings
             dlls = {k: [[FName(str(str(a))), b, c] for a, b, c in v] for k, v
                     in bass.settings['bash.installers.badDlls'].items()}
+            Installer._badDlls.clear()
             Installer._badDlls.update(dlls)
         return Installer._badDlls
     # while checking for skips process some installer attributes
@@ -1366,7 +1367,7 @@ class _InstallerPackage(Installer, AFileInfo):
                 full_dest.remove()
                 del_numb += 1
             else:
-                full_src.copyTo(full_dest)
+                env.copy_to(full_src, full_dest)
                 upt_numb += 1
         if upt_numb or del_numb:
             # Remove empty directories from project directory
@@ -1646,13 +1647,8 @@ class InstallerArchive(_InstallerPackage):
             with open(tl, 'w', encoding='utf8') as out:
                 out.write('\n'.join(fileNames))
             unpack_dir = new_temp_dir(bolt_path=True)
-            try:
-                extract7z(self.abs_path, unpack_dir, progress,
-                    recursive=recurse, filelist_to_extract=tl)
-            finally:
-                ##: Why are we doing this at all? We have a ton of extract7z
-                # calls, but only two do clearReadOnly afterwards
-                bolt.clearReadOnly(unpack_dir)
+            extract7z(self.abs_path, unpack_dir, progress,
+                recursive=recurse, filelist_to_extract=tl)
         return unpack_dir
 
     def _install_source_args(self, dest_src, progress):
@@ -1687,7 +1683,7 @@ class InstallerArchive(_InstallerPackage):
             srcFull = tempDirJoin(file_)
             destFull = destDirJoin(file_)
             try:
-                srcFull.moveTo(destFull) # will try and clean read only flag
+                env.move_to(srcFull, destFull)
                 count += 1
             except StateError: # Path does not exist
                 pass
@@ -1788,7 +1784,7 @@ class InstallerProject(_InstallerPackage):
     def fs_copy(self, dest_path, **kwargs):
         # does not preserve mtimes so next do_update will return True?
         shutil.copytree(self.abs_path.s, dest_path.s, ##: are .s needed?
-                        copy_function=copy_or_reflink2)
+                        copy_function=env.copy_or_reflink2)
 
     def _file_changed(self, stat_tuple):
         """Check if the total size and/or max mod time changed, then check
@@ -2295,7 +2291,7 @@ class InstallersData(DataStore):
                 SubProgress(progress, i, i + 0.5))
             srcBcfFile = unpack_dir.join(installer.hasBCF)
             bcfFile = bass.dirs['converters'].join(f'temp-{srcBcfFile.stail}')
-            srcBcfFile.moveTo(bcfFile)
+            env.move_to(srcBcfFile, bcfFile)
             cleanup_temp_dir(unpack_dir)
             #--Create the converter, apply it
             converter = InstallerConverter.from_path(bcfFile)
@@ -2632,7 +2628,7 @@ class InstallersData(DataStore):
                       f'[{installer.fn_key}]{iniAbsDataPath.cext}'
             baseName = bass.dirs[u'ini_tweaks'].join(co_path)
             tweakPath = self.__tweakPath(baseName)
-            iniAbsDataPath.copyTo(tweakPath)
+            env.copy_to(iniAbsDataPath, tweakPath)
             tweaksCreated.add((tweakPath, iniAbsDataPath))
 
     @staticmethod
@@ -2901,7 +2897,7 @@ class InstallersData(DataStore):
             bp_doc = modInfos[bpatch].get_table_prop('doc')
             if bp_doc: # path is absolute, convert to relative to the Data/ dir
                 try:
-                    bp_doc = bp_doc.relpath(bass.dirs[u'mods'])
+                    bp_doc = bp_doc.relpath(bass.dirs['mods'])
                 except ValueError:
                     # https://github.com/python/cpython/issues/51444
                     # bp_doc on a different drive, will be skipped anyway
@@ -2933,7 +2929,7 @@ class InstallersData(DataStore):
             else:
                 full_path = bass.dirs['mods'].join(ci_rel_path)
             try:
-                full_path.moveTo(destDir.join(ci_rel_path)) # will drop .ghost
+                env.move_to(full_path, destDir.join(ci_rel_path)) # unghosts
                 if store_inf:
                     store_del[store].add(store_inf)
                 self.data_sizeCrcDate.pop(ci_rel_path, None)
@@ -2969,7 +2965,7 @@ class InstallersData(DataStore):
         for i, ci_rel_path in enumerate(ci_files):
             subprogress(i, ci_rel_path)
             try:
-                srcJoin(ci_rel_path).copyTo(dstJoin(ci_rel_path))
+                env.copy_to(srcJoin(ci_rel_path), dstJoin(ci_rel_path))
             except FileNotFoundError: # modInfos MUST BE UPDATED
                 if minf := modinfos.get(str(ci_rel_path)): # try the ghost
                     minf.fs_copy(dstJoin(ci_rel_path))

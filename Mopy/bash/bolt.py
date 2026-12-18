@@ -28,16 +28,11 @@ import datetime
 import io
 import os
 import pickle
-import platform
 import re
-import shutil
-import stat
 import struct
-import subprocess
 import sys
 import textwrap
 import traceback as _traceback
-import webbrowser
 from collections.abc import Callable, Iterable
 from contextlib import contextmanager, redirect_stdout
 from dataclasses import dataclass, field
@@ -46,21 +41,11 @@ from functools import partial
 from itertools import chain
 from keyword import iskeyword
 from operator import attrgetter
-from typing import ClassVar, Self, TypeVar, get_type_hints, overload, Iterator
-from zlib import crc32
-
-try:
-    import chardet
-except ImportError:
-    chardet = None # We will raise an error on boot in bash._import_deps
-
-try:
-    from reflink import reflink, ReflinkImpossibleError
-except ImportError:
-    # Optional, no reflink copies will be possible if missing
-    reflink = ReflinkImpossibleError = None
-
+from typing import ClassVar, Self, TypeVar, get_type_hints
+# only allowed internal imports - paths used to be part of bolt
 from . import exception
+from .paths import decoder, FName, GPath, Path
+from .paths import GPath_no_norm #734: unpickles old FNames
 from .wbtemp import TempFile
 
 # structure aliases, mainly introduced to reduce uses of 'pack' and 'unpack'
@@ -69,172 +54,9 @@ struct_unpack = struct.unpack
 struct_error = struct.error
 struct_calcsize = struct.calcsize
 
-#-- To make commands executed with Popen hidden
-startupinfo = None
-os_name = os.name ##: usages probably belong to env
-if os_name == u'nt':
-    startupinfo = subprocess.STARTUPINFO()
-    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-
 # Typing ----------------------------------------------------------------------
 K = TypeVar('K')
 V = TypeVar('V')
-
-# Unicode ---------------------------------------------------------------------
-#--decode unicode strings
-#  This is only useful when reading fields from mods, as the encoding is not
-#  known.  For normal filesystem interaction, these functions are not needed
-encodingOrder = (
-    u'ascii',    # Plain old ASCII (0-127)
-    u'gbk',      # GBK (simplified Chinese + some)
-    u'cp932',    # Japanese
-    u'cp949',    # Korean
-    u'cp1252',   # English (extended ASCII)
-    u'utf8',
-    u'cp500',
-    u'UTF-16LE',
-)
-if os_name == u'nt':
-    encodingOrder += (u'mbcs',)
-
-_encodingSwap = {
-    # The encoding detector reports back some encodings that
-    # are subsets of others.  Use the better encoding when
-    # given the option
-    # 'reported encoding':'actual encoding to use',
-    u'GB2312': u'gbk',        # Simplified Chinese
-    u'SHIFT_JIS': u'cp932',   # Japanese
-    u'windows-1252': u'cp1252',
-    u'windows-1251': u'cp1251',
-    u'utf-8': u'utf8',
-}
-
-# Preferred encoding to use when decoding/encoding strings in plugin files
-# None = auto
-# setting it tries the specified encoding first
-pluginEncoding = None
-
-# Encodings that we can't use because Python doesn't even support them
-_blocked_encodings = {u'EUC-TW'}
-
-def getbestencoding(bitstream):
-    """Tries to detect the encoding a bitstream was saved in.  Uses Mozilla's
-       detection library to find the best match (heuristics)"""
-    if not bitstream:
-        # Default to UTF-8 if the stream we're given is empty and hence no
-        # inference can be made (chardet returns None, which breaks when passed
-        # to decode())
-        return 'utf8', 1.0
-    # If we're fed a really big stream, go through it 16 KB at a time so as to
-    # not time out (really only here so we don't freeze on boot when we get
-    # malformed data fed in, no bytestring we pass in under normal
-    # circumstances is *this* large)
-    if len(bitstream) > 16384:
-        bitstream_view = io.BytesIO(bitstream)
-        result = result_sentinel = {
-            'encoding': None,
-            'confidence': 0.0,
-            'language': None,
-        }
-        while block := bitstream_view.read(16384):
-            result = chardet.detect(block)
-            # If we got a useful result out of chardet here, we're done and can
-            # return it
-            if result != result_sentinel:
-                break
-    else:
-        result = chardet.detect(bitstream)
-    encoding_, confidence = result[u'encoding'], result[u'confidence']
-    encoding_ = _encodingSwap.get(encoding_,encoding_)
-    return encoding_, confidence
-
-def decoder(byte_str, encoding=None, avoidEncodings=()) -> str:
-    """Decode a byte string to unicode, using heuristics on encoding."""
-    if isinstance(byte_str, str) or byte_str is None: return byte_str
-    # Try the user specified encoding first
-    if encoding:
-        # TODO(ut) monkey patch
-        if encoding == u'cp65001':
-            encoding = u'utf-8'
-        try: return str(byte_str, encoding)
-        except UnicodeDecodeError: pass
-    # Try to detect the encoding next
-    encoding, confidence = getbestencoding(byte_str)
-    if encoding and confidence >= 0.55 and (
-            encoding not in avoidEncodings or confidence == 1.0) and (
-            encoding not in _blocked_encodings):
-        try: return str(byte_str, encoding)
-        except UnicodeDecodeError: pass
-    # If even that fails, fall back to the old method, trial and error
-    for encoding in encodingOrder:
-        try: return str(byte_str, encoding)
-        except UnicodeDecodeError: pass
-    raise UnicodeError(f'{byte_str=} could not be decoded using any method')
-
-def encode(text_str, encodings=encodingOrder, firstEncoding=None,
-           returnEncoding=False):
-    """Encode unicode string to byte string, using heuristics on encoding."""
-    if isinstance(text_str, bytes) or text_str is None:
-        if returnEncoding: return text_str, None
-        else: return text_str
-    # Try user specified encoding
-    if firstEncoding:
-        try:
-            text_str = text_str.encode(firstEncoding)
-            if returnEncoding: return text_str, firstEncoding
-            else: return text_str
-        except UnicodeEncodeError:
-            pass
-    goodEncoding = None
-    # Try the list of encodings in order
-    for encoding in encodings:
-        try:
-            test_encoded = text_str.encode(encoding)
-            detectedEncoding = getbestencoding(test_encoded)
-            if detectedEncoding[0] == encoding:
-                # This encoding also happens to be detected
-                # By the encoding detector as the same thing,
-                # which means use it!
-                if returnEncoding: return test_encoded, encoding
-                else: return test_encoded
-            # The encoding detector didn't detect it, but
-            # it works, so save it for later
-            if not goodEncoding: goodEncoding = (test_encoded, encoding)
-        except UnicodeEncodeError:
-            pass
-    # Non of the encodings also where detectable via the
-    # detector, so use the first one that encoded without error
-    if goodEncoding:
-        if returnEncoding: return goodEncoding
-        else: return goodEncoding[0]
-    raise UnicodeError(f'{text_str=!r} could not be encoded using any of the '
-                       f'following encodings: {encodings}')
-
-def encode_complex_string(string_val: str, max_size: int | None = None,
-        min_size: int | None = None,
-        preferred_encoding: str | None = None) -> bytes:
-    """Handles encoding of a string that must satisfy certain conditions. Any
-    of the keyword arguments may be omitted, in which case they will simply not
-    apply.
-
-    :param string_val: The unicode string to encode.
-    :param max_size: The maximum size (in bytes) of the encoded string. If the
-        result of encoding string_val is longer than this, it will be
-        truncated.
-    :param min_size: The minimum size (in bytes) of the encoded string. If the
-        result of encoding string_val is shorter than this, it will be
-        right-padded with null bytes.
-    :param preferred_encoding: The encoding to try first. Defaults to
-        bolt.pluginEncoding.
-    :return: The encoded string."""
-    preferred_encoding = preferred_encoding or pluginEncoding
-    bytes_val = encode(to_win_newlines(string_val.rstrip()),
-        firstEncoding=preferred_encoding)
-    if max_size is not None:
-        bytes_val = bytes_val[:max_size]
-    if min_size is not None and (num_nulls := min_size - len(bytes_val)) > 0:
-        bytes_val += b'\x00' * num_nulls
-    return bytes_val
 
 class Tee:
     """Similar to the Unix utility tee, this class redirects writes etc. to two
@@ -259,10 +81,6 @@ def to_unix_newlines(s: str) -> str:
     """Replaces non-Unix newlines in the specified string with Unix newlines.
     Handles both CR-LF (Windows) and pure CR (macOS)."""
     return s.replace('\r\n', '\n').replace('\r', '\n')
-
-def to_win_newlines(s):
-    """Converts LF (Unix) newlines to CR-LF (Windows) newlines."""
-    return reUnixNewLine.sub('\r\n', s)
 
 def remove_newlines(s: str) -> str:
     """Removes all newlines (whether they are in LF, CR-LF or CR form) from the
@@ -414,25 +232,6 @@ def gen_enum_parser(enum_type: type[Enum]):
 
 _not_cached = object()
 
-# Still 2x faster on 3.12 - PY3.13: retest?
-class fast_cached_property:
-    """Similar to functools.cached_property, but ~2x faster because it lacks
-    that decorator's runtime error checking."""
-    def __init__(self, wrapped_func):
-        self._wrapped_func = wrapped_func
-        self._wrapped_attr = None # set later
-
-    def __set_name__(self, owner_, name):
-        self._wrapped_attr = name
-
-    def __get__(self, instance, owner_=None):
-        try:
-            wrapped_val = instance.__dict__[self._wrapped_attr]
-        except KeyError:
-            wrapped_val = self._wrapped_func(instance)
-            instance.__dict__[self._wrapped_attr] = wrapped_val
-        return wrapped_val
-
 class classproperty:
     """Defines a property on the class rather than an instance. Does not
     support writing to the property though."""
@@ -523,105 +322,6 @@ class CIstr(str):
     #--repr
     def __repr__(self):
         return f'{type(self).__name__}({super(CIstr, self).__repr__()})'
-
-class FName(str):
-    """Class modeling the case insensitive key in data stores, usually a
-    filename. It only accepts an instance of type str in its constructor.
-    FName is-a str as it is being used mostly as a plain str instance, apart
-    from comparisons. It compares case insensitive with both FName and str
-    which has a catch: classes that compare with str will compare with FName,
-    while FName won't compare with those. Special code was added to bolt.Path
-    for that purpose, but there is no way to make this work with types in the
-    wild. Note:
-      - currently we triple storage for each string (self, cache key and
-      fn_body). Apart from bsas code fn_body appears rarely
-      - we added no other special methods like __add__ or slice operations
-      to return FName - too much magic
-      - pickling: eventually we want to pickle strings as string type and
-      convert to internal format on load. Reason: backwards and forward
-      compatibility. Of course on unpickling we must ensure __new__ is called.
-      - __slots__ is not an option for variable length builtin overrides,
-      keep an eye for that.
-    """
-    _filenames_cache: dict[str, FName] = {}
-    _hash: int # Lazily cached since it's needed so often
-
-    def __new__(cls, unicode_str: None | FName | str, *args,
-                __cache=_filenames_cache, **kwargs):
-        if type(unicode_str) is FName or unicode_str is None:
-            return unicode_str
-        try:
-            return __cache[unicode_str]
-        except KeyError:
-            if type(unicode_str) is not str:
-                raise ValueError(f'{unicode_str!r} type is '
-                                 f'{type(unicode_str)} - a str is required')
-            return __cache.setdefault(unicode_str, super().__new__(
-                cls, unicode_str, *args, **kwargs))
-
-    @fast_cached_property
-    def _lower(self): return super().lower()
-
-    def lower(self): return self._lower
-
-    @fast_cached_property
-    def fn_ext(self):
-        return FName('' if (dot := self.rfind('.')) == -1 else self[dot:])
-
-    @fast_cached_property
-    def fn_body(self):
-        return FName(self[:-len(self.fn_ext)]) if self.fn_ext else self
-
-    def __reduce__(self):##: [backwards compat] drop in 312+ (GPath_no_norm -> str)
-        return GPath_no_norm, (str(self),)
-
-    def __deepcopy__(self, memodict={}):
-        return self # immutable
-
-    def __copy__(self):
-        return self # immutable
-
-    #--Hash/Compare
-    def __hash__(self):
-        try:
-            return self._hash
-        except AttributeError:
-            self._hash = hash(self._lower)
-            return self._hash
-    def __eq__(self, other):
-        try:
-            return self._lower == other._lower # (self is other) or self...
-        except AttributeError:
-            # this will blow if other is not a str even if it defines lower
-            return other is not None and self._lower == str.lower(other)
-    def __ne__(self, other):
-        try:
-            return self._lower != other._lower
-        except AttributeError:
-            return other is None or self._lower != str.lower(other)
-    def __lt__(self, other):
-        try:
-            return self._lower < other._lower
-        except AttributeError:
-            return self._lower < str.lower(other)
-    def __ge__(self, other):
-        try:
-            return self._lower >= other._lower
-        except AttributeError:
-            return self._lower >= str.lower(other)
-    def __gt__(self, other):
-        try:
-            return self._lower > other._lower
-        except AttributeError:
-            return self._lower > str.lower(other)
-    def __le__(self, other):
-        try:
-            return self._lower <= other._lower
-        except AttributeError:
-            return self._lower <= str.lower(other)
-    #--repr
-    def __repr__(self):
-        return f'{type(self).__name__}({super().__repr__()})'
 
 class LowerDict(dict):
     """Dictionary that transforms its keys to CIstr instances.
@@ -827,526 +527,6 @@ def top_level_items(directory):
         return [], []
     return map(FName, folders), map(FName, files)
 
-# Paths -----------------------------------------------------------------------
-#------------------------------------------------------------------------------
-_gpaths: dict[str | os.PathLike[str], Path] = {}
-
-@overload
-def GPath(str_or_uni: None) -> None: ...
-@overload
-def GPath(str_or_uni: str | os.PathLike[str]) -> Path: ...
-def GPath(str_or_uni: str | os.PathLike[str] | None) -> Path | None:
-    """Path factory and cache."""
-    if isinstance(str_or_uni, Path) or str_or_uni is None: return str_or_uni
-    if not str_or_uni: return empty_path # needed, os.path.normpath('') = '.'!
-    if str_or_uni in _gpaths: return _gpaths[str_or_uni]
-    return _gpaths.setdefault(str_or_uni, Path(os.path.normpath(str_or_uni)))
-
-##: generally points at file names, masters etc. using Paths, which they should
-# not - hunt down and just use strings
-def GPath_no_norm(str_or_uni: str) -> Path:
-    """Alternative to GPath that does not call normpath. It is up to the caller
-    to ensure that the precondition name == os.path.normpath(name) holds for
-    all values passed into this method. Only str instances accepted!"""
-    if str_or_uni in _gpaths: return _gpaths[str_or_uni]
-    return _gpaths.setdefault(str_or_uni, Path(str_or_uni))
-
-def GPathPurge():
-    """Cleans out the _gpaths dictionary of any unused bolt.Path objects.
-       We cannot use a weakref.WeakValueDictionary in this case for 2 reasons:
-        1) bolt.Path, due to its class structure, cannot be made into weak
-           references
-        2) the objects would be deleted as soon as the last reference goes
-           out of scope (not the behavior we want).  We want the object to
-           stay alive as long as we will possibly be needing it, IE: as long
-           as we're still on the same tab.
-       So instead, we'll manually call our flushing function a few times:
-        1) When switching tabs
-        2) Prior to building a bashed patch
-        3) Prior to saving settings files
-    """
-    for key in list(_gpaths):
-        # Using list() allows us to modify the dictionary while iterating
-        if sys.getrefcount(_gpaths[key]) == 2:
-            # 1 for the reference in the _gpaths dictionary,
-            # 1 for the temp reference passed to sys.getrefcount
-            # meanin the object is not reference anywhere else
-            del _gpaths[key]
-
-#------------------------------------------------------------------------------
-_conv_seps = None
-class Path(os.PathLike):
-    """Paths are immutable objects that represent file directory paths.
-     May be just a directory, filename or full path."""
-
-    #--Class Vars/Methods -------------------------------------------
-    sys_fs_enc = sys.getfilesystemencoding() or u'mbcs'
-    invalid_chars_re = re.compile(r'(.*)([/\\:*?"<>|]+)(.*)', re.I) # \\ needed
-
-    @staticmethod
-    def getNorm(str_or_path: str | bytes | Path) -> str:
-        """Return the normpath for specified basename/Path object."""
-        if isinstance(str_or_path, Path): return str_or_path._s
-        elif not str_or_path: return u'' # and not maybe b''
-        elif isinstance(str_or_path, bytes): str_or_path = decoder(str_or_path)
-        return os.path.normpath(str_or_path)
-
-    @staticmethod
-    def getcwd():
-        return GPath_no_norm(os.getcwd())
-
-    @staticmethod
-    def has_invalid_chars(path_str):
-        ma_invalid_chars = Path.invalid_chars_re.match(path_str)
-        if not ma_invalid_chars: return None
-        return ma_invalid_chars.groups()[1]
-
-    #--Instance stuff --------------------------------------------------
-    #--Slots: _s is normalized path. All other slots are just pre-calced
-    #  variations of it.
-    __slots__ = ('_s', '_cs', '_sroot', '_shead', '_stail', '_ext',
-                 '_cext', '_sbody', '_hash')
-    # Since these are made on-the-fly, most type-checkers / IDEs will not
-    # be able to infer the correct return type from .s, .cs, etc without these
-    # hints.
-    _cs: str
-    _sroot: str
-    _shead: str
-    _stail: str
-    _ext: str
-    _cext: str
-    _sbody: str
-    _hash: int
-
-    def __init__(self, norm_str: str):
-        """Initialize with unicode - call only in GPath."""
-        self._s = norm_str # path must be normalized
-        self._cs = norm_str.lower()
-
-    def __getstate__(self):
-        """Used by pickler. _cs is redundant,so don't include."""
-        return self._s
-
-    def __setstate__(self, norm):
-        """Used by unpickler. Reconstruct _cs."""
-        # Older pickle files stored filename in bytes, not unicode
-        norm = decoder(norm)  # decoder will check for unicode
-        global _conv_seps
-        try:
-            self._s = _conv_seps(norm)
-            self._cs = _conv_seps(norm.lower())
-        except TypeError:
-            from .env import convert_separators
-            _conv_seps = convert_separators
-            self._s = _conv_seps(norm)
-            self._cs = _conv_seps(norm.lower())
-
-    def __len__(self):
-        return len(self._s)
-
-    def __repr__(self):
-        return f'bolt.Path({self._s!r})'
-
-    def __str__(self):
-        return self._s
-
-    def __fspath__(self):
-        return self._s
-
-    #--Properties--------------------------------------------------------
-    #--String/unicode versions.
-    @property
-    def s(self):
-        """Returns this path as a string."""
-        return self._s
-    @property
-    def cs(self):
-        """Returns this path as a string in lowercase."""
-        return self._cs
-    @property
-    def sroot(self):
-        """For alpha/beta.gamma returns alpha/beta as a string."""
-        try:
-            return self._sroot
-        except AttributeError:
-            self._sroot, self._ext = os.path.splitext(self._s)
-            return self._sroot
-    @property
-    def shead(self):
-        """For alpha/beta.gamma, returns alpha as a string."""
-        try:
-            return self._shead
-        except AttributeError:
-            self._shead, self._stail = os.path.split(self._s)
-            return self._shead
-    @property
-    def stail(self):
-        """For alpha/beta.gamma, returns beta.gamma as a string."""
-        try:
-            return self._stail
-        except AttributeError:
-            self._shead, self._stail = os.path.split(self._s)
-            return self._stail
-    @property
-    def sbody(self):
-        """For alpha/beta.gamma returns beta as a string."""
-        try:
-            return self._sbody
-        except AttributeError:
-            self._sbody = os.path.basename(self.sroot)
-            return self._sbody
-
-    #--Head, tail
-    @property
-    def headTail(self):
-        """For alpha/beta.gamma, returns (alpha, beta.gamma)"""
-        return GPath(self.shead), GPath(self.stail)
-    @property
-    def head(self):
-        """For alpha/beta.gamma, returns alpha."""
-        return GPath(self.shead)
-    @property
-    def tail(self):
-        """For alpha/beta.gamma, returns beta.gamma."""
-        return GPath_no_norm(self.stail)
-    @property
-    def body(self):
-        """For alpha/beta.gamma, returns beta."""
-        return GPath_no_norm(self.sbody)
-
-    #--Root, ext
-    @property
-    def root(self):
-        """For alpha/beta.gamma, returns alpha/beta."""
-        return GPath(self.sroot)
-    @property
-    def ext(self):
-        """For alpha/beta.gamma, returns .gamma as a string (including leading
-        period, e.g. '.txt')."""
-        try:
-            return self._ext
-        except AttributeError:
-            self._sroot, self._ext = os.path.splitext(self._s)
-            return self._ext
-    @property
-    def cext(self):
-        """For alpha/beta.gamma, returns .gamma as a lowercase string (e.g.
-        foo.TxT becomes '.txt')."""
-        try:
-            return self._cext
-        except AttributeError:
-            self._cext = self.ext.lower()
-            return self._cext
-
-    def replace_with_temp(self, temp_path: str | os.PathLike):
-        """Replace this file with a temporary version created via TempFile or
-        new_temp_file, optionally making a backup of this file first. Note that
-        this *does not work for directories!* It is only intended for files.
-
-        This also does not remove the temporary file from the internal caches
-        so as to work with TempFile."""
-        try:
-            shutil.move(temp_path, self._s)
-        except PermissionError:
-            self.clearRO()
-            shutil.move(temp_path, self._s)
-        # Do *not* call cleanup_temp_file here! This method needs to work with
-        # TempFile, which will already call cleanup_temp_file for us
-
-    @property
-    def backup(self):
-        """Returns a copy of this path with .bak appended to the end."""
-        return self + '.bak' # Path.__add__ !
-
-    #--size, atime
-    @property
-    def psize(self):
-        """Size of file or directory."""
-        if self.is_dir():
-            join = os.path.join
-            op_size = os.path.getsize
-            try:
-                return sum(sum(op_size(join(x, f)) for f in files)
-                           for x, _y, files in os.walk(self._s))
-            except ValueError:
-                return 0
-        else:
-            return os.path.getsize(self._s)
-
-    @property
-    def atime(self):
-        return os.path.getatime(self._s)
-
-    #--Mtime
-    def _getmtime(self):
-        """Return mtime for path."""
-        return os.path.getmtime(self._s)
-    def _setmtime(self, new_time):
-        os.utime(self._s, (self.atime, new_time))
-    mtime = property(_getmtime, _setmtime, doc='Time file was last modified.')
-
-    def size_mtime(self):
-        lstat = os.lstat(self._s)
-        return lstat.st_size, lstat.st_mtime
-
-    def size_mtime_ctime(self):
-        lstat = os.lstat(self._s)
-        return lstat.st_size, lstat.st_mtime, lstat.st_ctime
-
-    @property
-    def stat(self):
-        """File stats"""
-        return os.stat(self._s)
-
-    #--crc
-    @property
-    def crc(self):
-        """Calculates and returns crc value for self."""
-        crc = 0
-        with self.open(u'rb') as ins:
-            while block := ins.read(2097152): # 2MB at a time
-                crc = crc32(block, crc)
-        return crc
-
-    #--Path stuff -------------------------------------------------------
-    #--New Paths, subpaths
-    def __add__(self,other):
-        # you can't add to None: ValueError - that's good
-        return GPath(self._s + Path.getNorm(other))
-    def join(*args: str | os.PathLike[str]) -> Path:
-        norms = [Path.getNorm(x) for x in args] # join(..,None,..) -> TypeError
-        return GPath(os.path.join(*norms))
-
-    def ilist(self) -> Iterator[FName] | list[FName]:
-        """For directory: Return list of files - bit weird this returns
-        FName but let's say Path and FName are friend classes."""
-        try:
-            return map(FName, os.listdir(self._s))
-        except FileNotFoundError:
-            return []
-
-    def walk(self, topdown=True, onerror=None, *, relative=False):
-        """Like os.walk."""
-        if relative:
-            start = len(self._s) + 1 # + 1 for the os.sep
-            for root_dir,dirs,files in os.walk(self._s, topdown, onerror):
-                yield (GPath(root_dir[start:]), [*map(GPath_no_norm, dirs)],
-                       [*map(GPath_no_norm, files)])
-        else:
-            for root_dir,dirs,files in os.walk(self._s, topdown, onerror):
-                yield (GPath(root_dir), ##: leaves the leading path separator?
-                    [*map(GPath_no_norm, dirs)], [*map(GPath_no_norm, files)])
-
-    def relpath(self,path): # os.path.relpath(p,[s]): AttributeError if s==None
-        return GPath(os.path.relpath(self._s,Path.getNorm(path)))
-
-    def drive(self):
-        """Returns the drive part of the path string."""
-        return GPath(os.path.splitdrive(self._s)[0])
-
-    #--File system info
-    def exists(self):
-        return os.path.exists(self._s)
-    def is_dir(self):
-        return os.path.isdir(self._s)
-    def is_file(self):
-        return os.path.isfile(self._s)
-    def is_absolute(self):
-        return os.path.isabs(self._s)
-
-    #--File system manipulation
-    @staticmethod
-    def _onerror(func,path,exc_info):
-        """shutil error handler: remove RO flag"""
-        if not os.access(path,os.W_OK):
-            os.chmod(path,stat.S_IWUSR|stat.S_IWOTH)
-            func(path)
-        else:
-            raise
-
-    def clearRO(self): ##: we need an (env) decorator for this one
-        """Clears RO flag on self"""
-        if not self.is_dir():
-            os.chmod(self._s,stat.S_IWUSR|stat.S_IWOTH)
-        else:
-            clearReadOnly(self)
-
-    def open(self, *args, **kwdargs): # use regular open() where possible
-        try:
-            return open(self._s, *args, **kwdargs)
-        except FileNotFoundError:
-            # We rarely need to do this, so avoid the stat call from
-            # os.path.exists unless it's unavoidable
-            if self.shead and not os.path.exists(self.shead):
-                os.makedirs(self.shead)
-                return open(self._s, *args, **kwdargs)
-            raise
-
-    def open_bom(self, mode='r', **kwargs):
-        if mode == 'w':
-            return self.open(mode, encoding='utf-8-sig', **kwargs)
-        with self.open('rb') as ins:
-            contents = ins.read()
-        # WB versions before 309 wrote a BOM into some files - drop it
-        if contents.startswith(b'\xef\xbb\xbf'):
-            contents = contents[3:]
-        return io.StringIO(contents.decode('utf-8'))
-
-    def makedirs(self):
-        os.makedirs(self._s, exist_ok=True)
-
-    def remove(self):
-        try:
-            os.remove(self._s)
-        except FileNotFoundError:
-            pass # does not exist
-        except OSError:
-            self.clearRO()
-            os.remove(self._s)
-    def removedirs(self, raise_error=True):
-        try:
-            os.removedirs(self._s)
-        except FileNotFoundError:
-            pass # does not exist
-        except OSError:
-            try:
-                self.clearRO()
-                os.removedirs(self._s)
-            except OSError:
-                if raise_error: raise
-
-    def rmtree(self,safety=u'PART OF DIRECTORY NAME'):
-        """Removes directory tree. As a safety factor, a part of the directory name must be supplied."""
-        if self.is_dir() and safety and safety.lower() in self._cs:
-            shutil.rmtree(self._s,onerror=Path._onerror)
-
-    #--start, move, copy
-    def start(self, exe_cli=None):
-        """Starts file as if it had been doubleclicked in file explorer."""
-        if self.cext == u'.exe':
-            if not exe_cli:
-                subprocess.Popen([self._s], close_fds=True)
-            else:
-                subprocess.Popen(exe_cli, executable=self._s, close_fds=True)
-        else:
-            if sys.platform == 'darwin':
-                webbrowser.open(f'file://{self._s}')
-            elif platform.system() == u'Windows':
-                os.startfile(self._s)
-            else: ##: TTT linux - WIP move this switch to env launch_file
-                subprocess.call(['xdg-open', f'{self._s}'])
-    def copyTo(self, dest_path, set_time=None):
-        """Copy self to dest_path make dirs if necessary and preserve ftime."""
-        dest_path = GPath(dest_path)
-        if self.is_dir():
-            ##: Does not preserve mtimes - is that a problem?
-            shutil.copytree(self._s, dest_path._s,
-                copy_function=copy_or_reflink2)
-            return
-        try:
-            copy_or_reflink(self._s, dest_path._s)
-            dest_path.mtime = set_time or self.mtime
-        except FileNotFoundError:
-            if not (dest_par := dest_path.shead) or os.path.exists(dest_par):
-                raise
-            os.makedirs(dest_par)
-            self.copyTo(dest_path, set_time)
-    def moveTo(self, destName, *, check_exist=True):
-        if check_exist and not self.exists():
-            raise exception.StateError(f'{self._s} cannot be moved because it '
-                                       f'does not exist.')
-        destPath = GPath(destName)
-        if destPath._cs == self._cs: return
-        if destPath.exists(): ##: needed for dirs? (files will just replace)
-            destPath.remove()
-        try:
-            shutil.move(self._s,destPath._s)
-        except FileNotFoundError:
-            if not (dest_par := destPath.shead) or os.path.exists(dest_par):
-                raise
-            os.makedirs(dest_par)
-            shutil.move(self._s,destPath._s)
-        except OSError:
-            self.clearRO()
-            shutil.move(self._s,destPath._s)
-
-    #--Hash/Compare, based on the _cs attribute so case insensitive. NB: Paths
-    # directly compare to str|Path|None and will blow for anything else
-    def __hash__(self):
-        try:
-            return self._hash
-        except AttributeError:
-            self._hash = hash(self._cs)
-            return self._hash
-    def __eq__(self, other):
-        try:
-            return self._cs == other._cs
-        except AttributeError:
-            # Only compare with unicode or None - will blow on other types -
-            # similar code in rest of the methods below
-            if (typ := type(other)) is str:
-                other = os.path.normpath(other).lower() if other else other
-            elif other is not None:
-                raise TypeError(
-                    f'Comparing Path with {typ} not supported: {other!r}')
-        return self._cs == other
-    def __ne__(self, other):
-        try:
-            return self._cs != other._cs
-        except AttributeError:
-            if (typ := type(other)) is str:
-                other = os.path.normpath(other).lower() if other else other
-            elif other is not None:
-                raise TypeError(
-                    f'Comparing Path with {typ} not supported: {other!r}')
-        return self._cs != other
-    def __lt__(self, other):
-        try:
-            return self._cs < other._cs
-        except AttributeError:
-            if (typ := type(other)) is str:
-                other = os.path.normpath(other).lower() if other else other
-            else: raise TypeError(f'Comparing Path with {typ} not supported: '
-                                  f'{other!r}')
-        return self._cs < other
-    def __ge__(self, other):
-        try:
-            return self._cs >= other._cs
-        except AttributeError:
-            if (typ := type(other)) is str:
-                other = os.path.normpath(other).lower() if other else other
-            else: raise TypeError(f'Comparing Path with {typ} not supported: '
-                                  f'{other!r}')
-        return self._cs >= other
-    def __gt__(self, other):
-        try:
-            return self._cs > other._cs
-        except AttributeError:
-            if (typ := type(other)) is str:
-                other = os.path.normpath(other).lower() if other else other
-            else: raise TypeError(f'Comparing Path with {typ} not supported: '
-                                  f'{other!r}')
-        return self._cs > other
-    def __le__(self, other):
-        try:
-            return self._cs <= other._cs
-        except AttributeError:
-            if (typ := type(other)) is str:
-                other = os.path.normpath(other).lower() if other else other
-            else: raise TypeError(f'Comparing Path with {typ} not supported: '
-                                  f'{other!r}')
-        return self._cs <= other
-
-    # avoid setstate/getstate round trip
-    def __deepcopy__(self, memodict={}):
-        return self # immutable
-
-    def __copy__(self):
-        return self # immutable
-
-undefinedPath = GPath(r'C:\not\a\valid\path.exe')
-empty_path = GPath_no_norm('') # evaluates to False in boolean expressions
-
 # We need to split every time we hit a new 'type' of component. So greedily
 # match as many of one type as possible (except dots and dashes, since those
 # are guaranteed to start a new component)
@@ -1411,30 +591,6 @@ class LooseVersion:
     @property
     def version_tuple(self):
         return self._parsed_version
-
-def popen_common(popen_cmd, **kwargs):
-    """Wrapper around subprocess.Popen with commonly needed parameters."""
-    return subprocess.Popen(popen_cmd, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            startupinfo=startupinfo, **kwargs)
-
-def clearReadOnly(dirPath):
-    """Recursively (/S) clear ReadOnly flag if set - include folders (/D)."""
-    if os_name == 'nt':
-        cmd = fr'attrib -R "{dirPath}\*" /S /D'
-        subprocess.call(cmd, startupinfo=startupinfo)
-        return
-    # elif platform.system() == u'Darwin':
-    #     cmd = f'chflags -R nouchg {dirPath}'
-    else: # https://stackoverflow.com/a/36285142/281545 - last & needed on mac
-        cmds = (
-            fr'find "{dirPath}" -not -executable -exec chmod a=rw {{}} \; &',
-            fr'find "{dirPath}" -executable -exec chmod a=rwx {{}} \; &')
-    for cmd in cmds: os.system(cmd) # returns 0 with the final &, 256 otherwise
-
-# Util Constants --------------------------------------------------------------
-#--Unix new lines
-reUnixNewLine = re.compile(r'(?<!\r)\n', re.U)
 
 # Util Classes ----------------------------------------------------------------
 #------------------------------------------------------------------------------
@@ -1729,9 +885,9 @@ class AFile:
         """Copy/move file to dup_path. If set_time is None, we set the mtime
         of the duplicate path to ftime. This should really be a
         _mark_not_changed internal API (what about ctime?)."""
-        op = self.abs_path.moveTo if do_move else partial(
-            self.abs_path.copyTo, set_time=set_time or self.ftime)
-        op(dupl_path)
+        from .env import copy_to, move_to # env imports bolt
+        if do_move: move_to(self.abs_path, dupl_path)
+        else: copy_to(self.abs_path, dupl_path, set_time or self.ftime)
 
     def __repr__(self):
         return f'{self.__class__.__name__}<{self.abs_path.stail}>'
@@ -1903,24 +1059,21 @@ class AFileInfo(AFile, ListInfo):
         return [(self.abs_path, (rename_dir or self.info_dir).join(new_name))]
 
     def fs_copy(self, dupl_path, *, set_time=None, do_move=False):
-        ##:(241) note all the subtleties below - moveTo/copyTo must land in env
+        from .env import copy_to, move_to # env imports bolt
         dest_dir, dest_fn = dupl_path.headTail
         src_dst = iter(self.get_rename_paths(FName(dest_fn.s), dest_dir,
                                              False))
         src, dst = next(src_dst) # base info path always exists
-        sys_op = src.moveTo if do_move else partial(src.copyTo,
-            set_time=set_time or self.ftime)
-        sys_op(dst)
+        if do_move: move_to(src, dst)
+        else: copy_to(src, dst, set_time or self.ftime)
         # rest is for cosaves - for mods, as we pass a destDir, we only get one
         # path back from get_rename_paths
         for src, dst in src_dst:
-            if dst.exists(): ##: moveTo repeats this check - needed for copyTo?
-                ##: for makeBackup and Save_Move, the latter needs some thought
-                dst.remove() # remove existing file in case self has no cosave
+            ##: for makeBackup and Save_Move, the latter needs some thought
+            dst.remove() # stale if self has none - copy_to would write into it
             if not src.exists(): continue
-            sys_op = partial(src.moveTo, check_exist=False) if do_move else \
-                src.copyTo
-            sys_op(dst)
+            if do_move: move_to(src, dst, check_exist=False)
+            else: copy_to(src, dst)
 
     def set_path_keys(self, new_fn: FName, *, infodir=None):
         super().set_path_keys(new_fn)
@@ -2062,6 +1215,7 @@ class PickleDict(object):
           1: Data read from file
           2: Data read from backup file
         """
+        from .env import copy_to, move_to # env imports bolt
         self.vdata.clear()
         self.pickled_data.clear()
         cor = cor_name =  None
@@ -2070,7 +1224,7 @@ class PickleDict(object):
             self.pickled_data.update(pickle.load(ins, encoding='bytes'))
         for path in (self._pkl_path, self._backup):
             if cor is not None:
-                cor.moveTo(cor_name)
+                move_to(cor, cor_name)
                 cor = None
             try:
                 resave = False
@@ -2098,7 +1252,7 @@ class PickleDict(object):
                 if resave:
                     # Make a permanent backup copy of the VDATA2 version before
                     # saving over it
-                    path.copyTo(path.root + '-vdata2.dat.bak') # Path.__add__!
+                    copy_to(path, path.root + '-vdata2.dat.bak') # Path.__add__
                     self.save()
                 return 1 + (path == self._backup)
             except (OSError, EOFError, ValueError,
@@ -2106,7 +1260,7 @@ class PickleDict(object):
                 pass
         else:
             if cor is not None:
-                cor.moveTo(cor_name)
+                move_to(cor, cor_name)
         #--No files and/or files are corrupt
         return 0
 
@@ -2117,17 +1271,21 @@ class PickleDict(object):
         pickled_data dictionaries, in this order. Current version string is
         VDATA3."""
         if self.readOnly: return False
+        from .env import copy_to # env imports bolt
         #--Pickle it
         with TempFile() as temp_pkl:
             with open(temp_pkl, 'wb') as out:
                 for pkl in ('VDATA3', self.vdata, self.pickled_data):
                     pickle.dump(pkl, out, -1)
             try:
-                self._pkl_path.copyTo(self._backup)
+                copy_to(self._pkl_path, self._backup)
             except FileNotFoundError:
                 pass # No settings file to back up yet, this is fine
             self._pkl_path.replace_with_temp(temp_pkl)
         return True
+
+    def __repr__(self):
+        return f'PickleDict<{self._pkl_path}>'
 
 #------------------------------------------------------------------------------
 class Settings(DataDict):
@@ -2823,52 +1981,14 @@ def dict_sort(di, *, key_f=None, values_dex=(), by_value=False, reverse=False):
 
 #------------------------------------------------------------------------------
 def readme_url(mopy, advanced=False, skip_local=False):
-    """Return the URL of the WB readme based on the specified Mopy folder. Note
-    that skip_local is ignored on non-Windows systems, as the bug it works
-    around only exists on Windows."""
+    """Return the URL of the WB readme in the specified Mopy folder - or of
+    the hosted one, if it is missing or skip_local is set."""
     readme_name = (u'Wrye Bash Advanced Readme.html' if advanced else
                    u'Wrye Bash General Readme.html')
     readme = mopy.join(u'Docs', readme_name)
-    skip_local = skip_local and os_name == 'nt' # Windows-only bug
     if not skip_local and readme.is_file():
         readme = u'file:///' + readme.s.replace(u'\\', u'/')
     else:
         # Fallback to hosted version
         readme = f'http://wrye-bash.github.io/docs/{readme_name}'
     return readme.replace(u' ', u'%20')
-
-# Reflinks --------------------------------------------------------------------
-if reflink is not None:
-    def copy_or_reflink(a: str | os.PathLike, b: str | os.PathLike):
-        """Behaves like shutil.copyfile, but uses a reflink if possible. See
-        https://en.wikipedia.org/wiki/Data_deduplication#reflink for more
-        information."""
-        a, b = os.fspath(a), os.fspath(b) # reflink needs strings
-        try:
-            reflink(a, b)
-        except (OSError, ReflinkImpossibleError, NotImplementedError):
-            shutil.copyfile(a, b)
-    def copy_or_reflink2(a: str | os.PathLike, b: str | os.PathLike):
-        """Behaves like shutil.copy2, but uses a reflink if possible. See
-        https://en.wikipedia.org/wiki/Data_deduplication#reflink for more
-        information."""
-        a, b = os.fspath(a), os.fspath(b) # reflink needs strings
-        try:
-            # Don't alter b itself in case we need to fall back to copy2
-            if os.path.isdir(final_b := b):
-                final_b = os.path.join(final_b, os.path.basename(a))
-            reflink(a, final_b)
-            shutil.copystat(a, final_b)
-        except (OSError, ReflinkImpossibleError, NotImplementedError):
-            shutil.copy2(a, b)
-else:
-    def copy_or_reflink(a: str | os.PathLike, b: str | os.PathLike):
-        """Behaves like shutil.copyfile, but uses a reflink if possible. See
-        https://en.wikipedia.org/wiki/Data_deduplication#reflink for more
-        information."""
-        shutil.copyfile(a, b)
-    def copy_or_reflink2(a: str | os.PathLike, b: str | os.PathLike):
-        """Behaves like shutil.copy2, but uses a reflink if possible. See
-        https://en.wikipedia.org/wiki/Data_deduplication#reflink for more
-        information."""
-        shutil.copy2(a, b)
