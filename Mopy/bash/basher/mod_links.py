@@ -27,12 +27,13 @@ import io
 import re
 import traceback
 from collections import defaultdict
+from functools import partial
 from itertools import chain
 from typing import ClassVar
 
 from .constants import settingDefaults
 from .dialogs import DeactivateBeforePatchEditor, ExportScriptsDialog, \
-    ListDependentDialog, MasterErrorsDialog
+    ListDependentDialog, MasterErrorsDialog, retry_plugin_save
 from .files_links import File_Duplicate, File_Redate, RestoreInfo
 from .frames import DocBrowser
 from .patcher_dialog import PatchDialog, gpatcher_types
@@ -1323,7 +1324,11 @@ class Mod_RemoveWorldOrphans(_NotObLink, _LoadLink):
                 if orphans:
                     progress(0.1, _('Saving %(saving_plugin)s.') % {
                         'saving_plugin': fileInfo})
-                    modFile.safeSave() ##: todo setChanged?
+                    try:
+                        retry_plugin_save(self.window, modFile.safeSave,
+                                          fileName)
+                    except CancelError:
+                        continue # skip this plugin, do the rest
                 progress(1.0, _('Done.'))
             #--Log
             if orphans:
@@ -1438,7 +1443,11 @@ class Mod_DecompileAll(_NotObLink, _LoadLink):
                             newRecords[rfid] = record
                     scpt_grp.id_records = newRecords
                 if len(removed) >= 50 or badGenericLore:
-                    modFile.safeSave()
+                    try:
+                        retry_plugin_save(self.window, modFile.safeSave,
+                                          fileInfo)
+                    except CancelError:
+                        continue # skip this plugin, do the rest
                     self.reread_sel([fileInfo.fn_key], ghosts=True)
                     msg = '\n'.join([
                         _('Scripts removed: %(num_scripts_removed)d.'),
@@ -1595,7 +1604,8 @@ class Mod_Fids_Replace(OneItemLink):
             replacer.read_csv(textPath)
             progress(0.2, _('Applying to %(applying_plugin)s.') % {
                 'applying_plugin': self._selected_item})
-            fids_changed = replacer.updateMod(self._selected_info)
+            fids_changed = retry_plugin_save(self.window, partial(
+                replacer.updateMod, self._selected_info), self._selected_item)
             progress(1.0,_(u'Done.'))
         #--Log
         if not fids_changed: self._showOk(_(u'No changes required.'))
@@ -1625,7 +1635,9 @@ class Mod_Face_Import(OneItemLink):
         srcFace = bosh.faces.PCFaces.save_getPlayerFace(srcInfo)
         #--Save Face
         try:
-            npc = bosh.faces.PCFaces.mod_addFace(self._selected_info, srcFace)
+            npc = retry_plugin_save(self.window, partial(
+                bosh.faces.PCFaces.mod_addFace, self._selected_info, srcFace),
+                self._selected_item)
         except FileError as e: # we failed to load the plugin
             bolt.deprint('Import failed:', traceback=True)
             self._showError(f'{e}')
@@ -1717,7 +1729,8 @@ class _Mod_Import_Link(_Import_Export_Link, OneItemLink):
                 parser.readFromMod(srcInfo, self._data_store)
             progress(0.2, _('Applying to %(applying_plugin)s.') % {
                 'applying_plugin': self._selected_item})
-            changes = parser.writeToMod(self._selected_info)
+            changes = retry_plugin_save(self.window, partial(
+                parser.writeToMod, self._selected_info), self._selected_item)
             progress(1.0, _('Done.'))
         return changes
 
@@ -1919,7 +1932,9 @@ class Mod_Scripts_Import(_Mod_Import_Link):
         scriptText: ScriptText = self._parser()
         with balt.Progress(_(u'Import Scripts')) as progress:
             scriptText.read_script_folder(textDir, progress)
-        altered, added = scriptText.writeToMod(self._selected_info, makeNew)
+        altered, added = retry_plugin_save(self.window, partial(
+            scriptText.writeToMod, self._selected_info, makeNew),
+            self._selected_item)
         #--Log
         if not (altered or added):
             self._showOk(_(u'No changed or new scripts to import.'),
@@ -2141,7 +2156,9 @@ class Mod_EditorIds_Import(_Mod_Import_Link):
                 editorIds.read_csv(textPath)
                 progress(0.2, _('Applying to %(applying_plugin)s.') % {
                     'applying_plugin': self._selected_item})
-                changes = editorIds.writeToMod(self._selected_info)
+                changes = retry_plugin_save(self.window, partial(
+                    editorIds.writeToMod, self._selected_info),
+                    self._selected_item)
                 progress(1.0,_(u'Done.'))
             #--Log
             if not changes:
@@ -2164,6 +2181,8 @@ class Mod_EditorIds_Import(_Mod_Import_Link):
                         buff.append(f"  '{badEid}'")
                 log_text = '\n'.join(buff)
                 self._showLog(f'{log_text}\n', title=_('Objects Changed'))
+        except CancelError:
+            pass # the user gave up saving
         except (BoltError, NotImplementedError) as e:
             self._showWarning(f'{e!r}')
 

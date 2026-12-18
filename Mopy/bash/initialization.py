@@ -25,6 +25,7 @@ functions to initialize bass.dirs that need be initialized high up into the
 boot sequence to be able to backup/restore settings."""
 from __future__ import annotations
 
+import errno
 import io
 from configparser import ConfigParser, MissingSectionHeaderError
 
@@ -33,9 +34,9 @@ from . import bass
 from .bass import dirs, get_path_from_ini
 from .bolt import deprint, top_level_dirs
 from .env import get_legacy_ws_game_info, get_local_app_data_path, \
-    get_personal_path, shellMakeDirs, is_case_sensitive, \
+    get_personal_path, make_dirs, is_case_sensitive, \
     get_case_sensitivity_advice, os_name
-from .exception import BoltError, NonExistentDriveError
+from .exception import BoltError, BootError, NonExistentDriveError
 from .paths import decoder, GPath
 # no other Bash imports!
 
@@ -225,8 +226,30 @@ def init_dirs(game_info, opts, init_warnings):
     deprint(f'{game_info.mods_dir_name} folder set to {dirs["mods"]}')
     dirs['lo'] = lo_dir
     deprint(f'Load order folder set to {dirs["lo"]}')
-    # Check and warn if the Data folder is case-sensitive
-    if is_case_sensitive(dirs['mods']):
+    # Check and warn if the Data folder is case-sensitive - this creates
+    # files in it, so it also tells us if we can write to it at all
+    try:
+        data_is_cs = is_case_sensitive(dirs['mods'])
+    except OSError as e:
+        if not isinstance(e, PermissionError) and e.errno != errno.EROFS:
+            raise
+        from .games_lo import TimestampGame
+        msg = (_('Wrye Bash cannot create files in the %(data_folder)s '
+                 'folder (%(data_path)s), so it could not install mods, '
+                 'change the load order or build the Bashed Patch.')
+               if lo_dir == dirs['mods'] or issubclass(game_info.lo_handler,
+                   TimestampGame) else
+               _('Wrye Bash cannot create files in the %(data_folder)s '
+                 'folder (%(data_path)s), so it could not install mods or '
+                 'build the Bashed Patch.')) % {
+            'data_folder': game_info.mods_dir_name, 'data_path': dirs['mods']}
+        if os_name == 'nt':
+            msg += ' ' + _('This usually means the game is installed in a '
+                           'protected folder like Program Files.')
+        raise BootError(msg + ' ' + _('Install the game somewhere else, or '
+            'give your user account permission to modify the game folder - '
+            'see the File Permissions section of the General Readme.')) from e
+    if data_is_cs:
         ci_warn = _(
             'The %(data_folder)s folder is case sensitive. This will cause '
             'serious problems for Wrye Bash, like BAIN not working if the '
@@ -273,9 +296,9 @@ def init_dirs(game_info, opts, init_warnings):
         for dir_key in dir_keys:
             wanted_dir = dirs[dir_key]
             deprint(f' - {wanted_dir}')
-            shellMakeDirs([wanted_dir])
+            make_dirs([wanted_dir])
     except NonExistentDriveError as e:
-        # NonExistentDriveError is thrown by shellMakeDirs if any of the
+        # NonExistentDriveError is thrown by make_dirs if any of the
         # directories cannot be created due to residing on a non-existing
         # drive (in posix if permission is denied). Find which keys are
         # causing the errors
