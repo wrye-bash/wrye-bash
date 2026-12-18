@@ -612,9 +612,10 @@ class ActorLevels(_HandleAliases):
             real = self.id_stored_data
             # noinspection PyTypeChecker
             self.id_stored_data = {b'NPC_': id_levels}
-            changed_stats = super().writeToMod(mod_inf)
-            self.id_stored_data = real
-            return changed_stats
+            try:
+                return super().writeToMod(mod_inf)
+            finally: # also if the save fails, so that we can be called again
+                self.id_stored_data = real
         return 0
 
     _changed_type = list
@@ -1030,15 +1031,20 @@ class ScriptText(PluginParser):
 
     _changed_type = list
     def writeToMod(self, mod_inf, makeNew=False):
-        """Writes scripts to specified mod."""
+        """Writes scripts to specified mod. _write_record deletes the scripts
+        it finds from a copy of eid_data, so that we can be called again."""
         self.makeNew = makeNew
-        changed_stats = super(ScriptText, self).writeToMod(mod_inf)
+        real, self.eid_data = self.eid_data, self.eid_data.copy()
+        try:
+            changed_stats = super(ScriptText, self).writeToMod(mod_inf)
+        finally:
+            self.eid_data = real
         return ([], []) if changed_stats is None else changed_stats
 
     def _check_write_record(self, rfid, record, eid_data, changed_stats):
-        # the keys are eids here!
+        # the keys are eids here - look them up in our copy!
         eid = record.eid
-        data_ = eid_data.get(eid, None)
+        data_ = self.eid_data.get(eid, None)
         if data_:
             self._write_record(record, data_, changed_stats)
 
