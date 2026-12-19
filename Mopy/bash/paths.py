@@ -42,13 +42,6 @@ try:
 except ImportError:
     chardet = None # We will raise an error on boot in bash._import_deps
 
-#-- To make commands executed with Popen hidden
-startupinfo = None
-os_name = os.name ##:(600) usages belong to env
-if os_name =='nt':
-    startupinfo = subprocess.STARTUPINFO()
-    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-
 # Unicode ---------------------------------------------------------------------
 #--decode unicode strings
 #  This is only useful when reading fields from mods, as the encoding is not
@@ -63,7 +56,7 @@ encodingOrder = (
     'cp500',
     'UTF-16LE',
 )
-if os_name =='nt':
+if os.name == 'nt':
     encodingOrder += ('mbcs',)
 _encodingSwap = {
     # The encoding detector reports back some encodings that
@@ -804,9 +797,3 @@ Path.__module__ = 'bash.bolt' #734: backwards compat, Path used to be in bolt
 
 undefinedPath = GPath(r'C:\not\a\valid\path.exe')
 empty_path = GPath_no_norm('') # evaluates to False in boolean expressions
-
-def popen_common(popen_cmd, **kwargs):
-    """Wrapper around subprocess.Popen with commonly needed parameters."""
-    return subprocess.Popen(popen_cmd, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            startupinfo=startupinfo, **kwargs)

@@ -30,7 +30,7 @@ from .. import archives, bass, bolt, env
 from ..bolt import pack_byte, pack_byte_signed, pack_int_signed, \
     unpack_byte, unpack_int64_signed, unpack_int_signed, unpack_short
 from ..exception import StateError
-from ..paths import decoder, encoder, popen_common, startupinfo, Path
+from ..paths import decoder, encoder, Path
 from ..wbtemp import TempDir, TempFile
 
 def _readNetString(open_file):
@@ -119,7 +119,7 @@ class OmodFile(object):
                                 r'[0-9]{2}:[0-9]{2}:[0-9]{2}.{6}\s+'
                                 r'([0-9]+)\s+[0-9]*\s+(.+?)$')
         cmd7z = [archives.exe7z, u'l', u'-r', u'-sccUTF-8', self.omod_path.s]
-        with popen_common(cmd7z, encoding='utf-8').stdout as ins:
+        with env.popen_common(cmd7z, encoding='utf-8').stdout as ins:
             for line in ins:
                 maFileSize = reFileSize.match(line)
                 if maFileSize:  #also matches the last line with total sizes
@@ -165,7 +165,7 @@ class OmodFile(object):
         current = 0
         cmd7z = [archives.exe7z, u'e', u'-r', u'-sccUTF-8', self.omod_path.s,
                  f'-o{extractDir}', u'-bb1']
-        with popen_common(cmd7z, encoding='utf-8').stdout as ins:
+        with env.popen_common(cmd7z, encoding='utf-8').stdout as ins:
             for line in ins:
                 maExtracting = reExtracting.match(line)
                 if maExtracting:
@@ -233,7 +233,7 @@ class OmodFile(object):
         progress(0, base_msg)
         cmd = [archives.exe7z, u'e', u'-r', u'-sccUTF-8', dataPath.s,
                f'-o{outPath}']
-        subprocess.call(cmd, startupinfo=startupinfo)
+        subprocess.call(cmd, startupinfo=env.startupinfo)
         # Split the uncompress stream into files
         progress(0.7)
         stream_path = outPath.join(u'a')

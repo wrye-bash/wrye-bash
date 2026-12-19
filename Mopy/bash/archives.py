@@ -25,8 +25,8 @@ import re
 
 from . import bass
 from .bolt import deprint
-from .env import clear_read_only_tree
-from .paths import os_name, popen_common, FName
+from .env import clear_read_only_tree, os_name, popen_common
+from .paths import FName
 from .exception import StateError
 from .wbtemp import TempFile
 

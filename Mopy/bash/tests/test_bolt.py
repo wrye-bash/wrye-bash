@@ -26,7 +26,8 @@ import pytest
 
 from ..bolt import CIstr, DefaultFNDict, DefaultLowerDict, FNDict, \
     LooseVersion, LowerDict, OrderedLowerDict, Rounder, SigToStr, StrToSig
-from ..paths import os_name, getbestencoding, decoder, encoder, FName, GPath, \
+from ..env import os_name
+from ..paths import getbestencoding, decoder, encoder, FName, GPath, \
     GPath_no_norm, Path
 
 def test_getbestencoding():

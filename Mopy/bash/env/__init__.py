@@ -34,7 +34,7 @@ from .common import *
 from .common import file_operation as _default_file_operation
 from ..bolt import deprint
 from ..exception import NonExistentDriveError
-from ..paths import os_name, Path, empty_path
+from ..paths import Path, empty_path
 from ..wbtemp import cleanup_temp_dir, new_temp_dir
 
 _TShellWindow = '_AComponent | _Window | None'

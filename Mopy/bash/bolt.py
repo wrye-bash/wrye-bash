@@ -44,7 +44,7 @@ from operator import attrgetter
 from typing import ClassVar, Self, TypeVar, get_type_hints
 # only allowed internal imports - paths used to be part of bolt
 from . import exception
-from .paths import decoder, os_name, FName, GPath, Path
+from .paths import decoder, FName, GPath, Path
 from .paths import GPath_no_norm #734: unpickles old FNames
 from .wbtemp import TempFile
 
@@ -1979,13 +1979,11 @@ def dict_sort(di, *, key_f=None, values_dex=(), by_value=False, reverse=False):
 
 #------------------------------------------------------------------------------
 def readme_url(mopy, advanced=False, skip_local=False):
-    """Return the URL of the WB readme based on the specified Mopy folder. Note
-    that skip_local is ignored on non-Windows systems, as the bug it works
-    around only exists on Windows."""
+    """Return the URL of the WB readme in the specified Mopy folder - or of
+    the hosted one, if it is missing or skip_local is set."""
     readme_name = (u'Wrye Bash Advanced Readme.html' if advanced else
                    u'Wrye Bash General Readme.html')
     readme = mopy.join(u'Docs', readme_name)
-    skip_local = skip_local and os_name == 'nt' # Windows-only bug
     if not skip_local and readme.is_file():
         readme = u'file:///' + readme.s.replace(u'\\', u'/')
     else:
