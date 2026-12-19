@@ -111,7 +111,7 @@ class SettingsDialog(DialogWindow):
         """Handles a click on the help button by opening the readme."""
         ##: skip_local because webbrowser.open eats anchors on Windows
         advanced_radme = readme_url(mopy=bass.dirs[u'mopy'], advanced=True,
-                                    skip_local=True)
+                                    skip_local=env.os_name == 'nt')
         help_anchor = _page_anchors[self._tab_tree.get_selected_page_path()]
         webbrowser.open(f'{advanced_radme}#{help_anchor}')
 
@@ -1433,7 +1433,7 @@ def launcher_settings(uid, custom=True) -> dict[str, dict[str, str]]:
     custom launcher is one of every game."""
     # mutating them is enough for bolt.Settings.save or save_user_launchers
     game_set = bass.settings['bash.launchers.custom'].setdefault(
-        bolt.os_name, {})
+        env.os_name, {})
     return game_set if custom and uid in game_set else user_launchers()[
         'custom' if custom else 'predefined']
 

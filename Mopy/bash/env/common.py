@@ -29,13 +29,15 @@ from __future__ import annotations
 __all__ = ['FileOperationType', 'copy_or_reflink2', 'copy_to',
            'file_operation', 'get_egs_game_paths',
            'get_game_version_fallback', 'get_legacy_ws_game_paths',
-           'is_case_sensitive', 'move_to', 'set_cwd']
+           'is_case_sensitive', 'move_to', 'os_name', 'popen_common',
+           'set_cwd', 'startupinfo']
 
 import datetime
 import functools
 import json
 import os
 import shutil
+import subprocess
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
@@ -46,9 +48,12 @@ from typing import TypeVar, Any
 from .. import bass # for _AppLauncher.find_launcher
 from ..bolt import deprint
 from ..exception import StateError
-from ..paths import GPath as _GPath, Path as _Path, decoder, os_name, \
-    undefinedPath
+from ..paths import GPath as _GPath, Path as _Path, decoder, undefinedPath
 from ..wbtemp import TempDir
+
+os_name = os.name ##:(600) usages belong to env
+startupinfo = subprocess.STARTUPINFO( # hide the windows of commands we run
+    dwFlags=subprocess.STARTF_USESHOWWINDOW) if os_name == 'nt' else None
 
 try:
     from send2trash import send2trash, TrashPermissionError
@@ -276,6 +281,12 @@ def move_to(src: _Path, dest: _Path | str, *, check_exist=True):
             raise
         os.makedirs(dest_par)
         shutil.move(src.s, dest.s)
+
+def popen_common(popen_cmd, **kwargs):
+    """Wrapper around subprocess.Popen with commonly needed parameters."""
+    return subprocess.Popen(popen_cmd, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            startupinfo=startupinfo, **kwargs)
 
 def get_game_version_fallback(test_path, ws_info):
     """A fallback method of determining the game version for Windows Store

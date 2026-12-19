@@ -57,7 +57,7 @@ from ..ini_files import AIniInfo, GameIni, IniFileInfo, OBSEIniFile, \
 from ..load_order import LordDiff, LoadOrder
 from ..loot_parser import LOOTParser
 from ..mod_files import ModFile, ModHeaderReader
-from ..paths import os_name, FName, GPath, Path
+from ..paths import FName, GPath, Path
 from ..plugin_types import MergeabilityCheck, PluginFlag, ST_ACTIVE, \
     ST_MERGED, ST_IMPORTED, ST_INACTIVE, active_keys
 from ..wbtemp import TempFile
@@ -3531,7 +3531,7 @@ def initBosh(game_info):
     gameInis = [oblivionIni, *(GameIni(dirs['saveBase'].join(x), 'cp1252')
                                for x in game_info.Ini.dropdown_inis[1:])]
     load_order.initialize_load_order_files(dirs)
-    if os_name != 'nt':
+    if env.os_name != 'nt':
         archives.exe7z = bass.inisettings['Command7z']
     Installer.init_bain_dirs()
     from ..patcher.config_patchers import init_patcher_types

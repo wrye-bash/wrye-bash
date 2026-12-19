@@ -188,7 +188,7 @@ def _import_wx():
 
 # library dependensies sorted by value (case insensitively)
 _deps = {'chardet': 'chardet', **( # Only a dependency on Windows
-    {'ifileoperation': 'ifileoperation'} if paths.os_name == 'nt' else {}),
+    {'ifileoperation': 'ifileoperation'} if os.name == 'nt' else {}),
     'lz4': 'python-lz4', 'yaml': 'PyYAML', 'vdf': 'vdf'}
 _opt_deps = {'lxml': 'lxml', 'packaging': 'packaging', 'pyfiglet': 'pyfiglet',
     'pymupdf': 'PyMuPDF', 'requests': 'requests', 'websocket': 'websocket'}
@@ -222,7 +222,7 @@ def _import_deps():
     # Only a dependency on Windows, so skip on other operating systems
     # Note that we can't dump pywin32 because it doesn't contain a version
     # field in its modules
-    if bolt.os_name == 'nt':
+    if os.name == 'nt':
         try:
             import win32api
             import win32com
@@ -266,7 +266,7 @@ def _another_instance_running():
     we see them, or a lock file holding its PID (elsewhere). Else keep the
     mutex or lock file till we exit or restart."""
     global _instance_lock
-    if bolt.os_name == 'nt':
+    if os.name == 'nt':
         import ctypes
         kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
         _instance_lock = kernel32.CreateMutexW(None, False, 'Wrye Bash')
@@ -291,7 +291,7 @@ def _release_instance_lock():
     """Let another instance start - when we exit or before we restart."""
     global _instance_lock
     if _instance_lock is None: return
-    if bolt.os_name == 'nt':
+    if os.name == 'nt':
         import ctypes
         ctypes.WinDLL('kernel32').CloseHandle(_instance_lock)
     else:
@@ -515,7 +515,7 @@ def main(opts: Namespace, help_urls):
             err_msg = f'{e}'
         # No period at the end of URLs, that could cause copy-paste errors when
         # people go to copy them
-        elif isinstance(e, OSError) and e.errno == 22 and paths.os_name == 'nt':
+        elif isinstance(e, OSError) and e.errno == 22 and os.name == 'nt':
             # On Windows, OSError 22 can occur in any number of random spots
             # when we go to access data in the Documents folder while OneDrive
             # is messing with us, so catch it here

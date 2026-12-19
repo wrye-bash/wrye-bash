@@ -34,9 +34,9 @@ from .bass import dirs, get_path_from_ini
 from .bolt import deprint, top_level_dirs
 from .env import get_legacy_ws_game_info, get_local_app_data_path, \
     get_personal_path, shellMakeDirs, is_case_sensitive, \
-    get_case_sensitivity_advice
+    get_case_sensitivity_advice, os_name
 from .exception import BoltError, NonExistentDriveError
-from .paths import os_name, decoder, GPath
+from .paths import decoder, GPath
 # no other Bash imports!
 
 def _get_ini_option(ini_parser, option_key) -> str | None:
