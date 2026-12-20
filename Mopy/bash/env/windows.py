@@ -32,11 +32,11 @@ import os
 import shlex
 import shutil
 import stat
-import subprocess
 import sys
 import webbrowser
 import winreg
 from collections.abc import Iterable
+from contextlib import suppress
 from ctypes import POINTER, WINFUNCTYPE, Structure, Union, byref, c_int, \
     c_long, c_longlong, c_uint, c_ulong, c_ushort, c_void_p, c_wchar, \
     c_wchar_p, sizeof, windll, wintypes, wstring_at
@@ -62,7 +62,7 @@ from .common import file_operation as _default_file_operation
 # some hiding as pycharm is confused in __init__.py by the import *
 from ..bolt import top_level_files
 from ..paths import GPath as _GPath, GPath_no_norm as _GPath_no_norm, \
-    Path as _Path, startupinfo as _startupinfo, undefinedPath
+    Path as _Path, undefinedPath
 from ..bolt import deprint as _deprint
 from ..bolt import unpack_int as _unpack_int
 from ..exception import CancelError, SkipError
@@ -1216,10 +1216,18 @@ def clear_read_only(path: str | os.PathLike) -> bool:
     return True
 
 def clear_read_only_tree(dir_path: str | os.PathLike):
-    """Recursively (/S) clear the read-only attribute of the contents of
-    dir_path - folders included (/D)."""
-    subprocess.call(fr'attrib -R "{dir_path}\*" /S /D',
-                    startupinfo=_startupinfo)
+    """Recursively clear the read-only attribute of the contents of dir_path
+    - folders included, and hidden or system files, which attrib -R skips -
+    passing over what is gone or not ours: what needs it will fail."""
+    with suppress(OSError), os.scandir(dir_path) as entries:
+        for entry in entries: # has the attributes - no system call per file
+            ent_stat = entry.stat(follow_symlinks=False)
+            if ent_stat.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
+                with suppress(OSError):
+                    os.chmod(entry.path, stat.S_IWUSR | stat.S_IWOTH)
+            if entry.is_dir(follow_symlinks=False) and ent_stat.st_reparse_tag\
+                    != stat.IO_REPARSE_TAG_MOUNT_POINT: # not into junctions
+                clear_read_only_tree(entry.path)
 
 def _remove_with(path: _Path, rm_func):
     """Override Path._remove_with: Windows won't delete what is read-only -
