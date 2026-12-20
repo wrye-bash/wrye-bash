@@ -514,7 +514,7 @@ class ModInfo(_WithMastersInfo):
         self.str_bsas_sorted = None
         if itsa_ghost is None:
             path_dir, fn = fullpath.headTail
-            if itsa_ghost := (fn.s != (fn := FName(fn).unghost())):
+            if itsa_ghost := (fn.s != (fn := FName(fn.s).unghost())):
                 fullpath = path_dir.join(fn)
             else:
                 itsa_ghost = not fullpath.is_file() and os.path.isfile(
