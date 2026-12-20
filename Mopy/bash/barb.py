@@ -354,8 +354,8 @@ class RestoreSettings(object):
     def _get_backup_game(self):
         """Get the game this backup was for - hack, this info belongs to backup.dat."""
         for node in os.listdir(self._extract_dir):
-            if node != u'My Games' and not node.endswith(
-                    u'Mods') and self._extract_dir.join(node).is_dir():
+            if node not in ('My Games', 'WryeBash') and not node.endswith(
+                    'Mods') and self._extract_dir.join(node).is_dir():
                 return node
         raise BoltError(f'{self._extract_dir} does not contain a game dir')
 
