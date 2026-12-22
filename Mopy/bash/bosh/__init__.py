@@ -3396,7 +3396,7 @@ class BSAInfos(_AFileInfos):
         problem prior to enabling WB's BSA Redirection."""
         dirs['app'].join('ArchiveInvalidation.txt').remove()
 
-    def set_bsa_redirection(self, *, do_redirect: bool):
+    def set_bsa_redirection(self, *, do_redirect: bool) -> RefrData | None:
         """Activate or deactivate BSA redirection - game ini must exist!"""
         if oblivionIni.isCorrupted: return
         br_section, br_key = bush.game.Ini.bsa_redirection_key
@@ -3428,6 +3428,8 @@ class BSAInfos(_AFileInfos):
             bsa_archs.insert(0, self._aii_name)
         sArchives = ', '.join(bsa_archs)
         oblivionIni.saveSetting('Archive', 'sArchiveList', sArchives)
+        if do_redirect and not aii_bsa: # we copied it - for the UI to show
+            return self.refresh(RefrIn.from_added([FName(self._aii_name)]))
 
 #------------------------------------------------------------------------------
 class ScreenInfos(_AFileInfos):

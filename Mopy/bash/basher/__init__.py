@@ -2948,6 +2948,13 @@ class InstallersPanel(BashTab):
                 what.update('ISC')
             fresh_load = not self.listData.dat_loaded
             if what:
+                if settings['bash.bsaRedirection'] and (
+                        bosh.oblivionIni.abs_path.exists()):
+                    # just keeps the redirector in the ini - undoing the other
+                    # invalidation methods is the link's, when it is turned on
+                    self.uiList.propagate_refresh(None, ui_refreshes={
+                        bosh.bsaInfos: bosh.bsaInfos.set_bsa_redirection(
+                            do_redirect=True)})
                 with balt.Progress(_('Refreshing Installers…'),
                                    abort=canCancel) as prog:
                     try:

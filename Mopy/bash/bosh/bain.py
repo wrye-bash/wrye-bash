@@ -2050,12 +2050,7 @@ class InstallersData(DataStore):
         """Refresh context parameters are used for updating installers. Note
         that if any of those are not None "changed" will be always True,
         triggering the rest of the refreshes in irefresh."""
-        #--Archive invalidation
-        from . import modInfos, oblivionIni, bsaInfos
-        if (bass.settings['bash.bsaRedirection'] and
-                oblivionIni.abs_path.exists()):
-            ##: What about all the other stuff the "BSA Redirection" link does?
-            bsaInfos.set_bsa_redirection(do_redirect=True)
+        from . import modInfos
         changes = not self.dat_loaded
         if fullRefresh: # BAIN uses modInfos crc cache
             sub = SubProgress(progress, 0.0, 0.05) if progress else progress
