@@ -42,6 +42,7 @@ from .bolt import DefaultFNDict, FName, attrgetter_cache, deprint, dict_sort, \
     int_or_none, setattr_deep, sig_to_str, str_or_none, str_to_sig, \
     classproperty
 from .brec import FormId, RecordType, attr_csv_struct, null3
+from .exception import ModError
 from .mod_files import LoadFactory, ModFile
 
 # Utils
@@ -134,9 +135,13 @@ class PluginParser(_TextParser):
         :param mod_info: The ModInfo object to read.
         :param target_types: An iterable yielding record signatures to load.
         :return: An object representing the loaded plugin."""
+        if keepAll and getattr(mod_info.header.flags1, 'localized', False):
+            raise ModError(mod_info.fn_key, 'Cannot write localized plugins: '
+                'the strings of the records we change would go inline.')
         mod_file = ModFile(mod_info, load_fact or self._load_factory(
             keepAll, target_types))
-        mod_file.load_plugin()
+        # we save keepAll loads - don't drop the groups after a bad one
+        mod_file.load_plugin(catch_errors=not keepAll)
         return mod_file
 
     def _load_factory(self, keepAll, target_types=None):
@@ -696,6 +701,12 @@ class EditorIds(_HandleAliases):
         # game/oblivion/patcher/preservers.py:30
         return [*RecordType.simpleTypes]
 
+    def _load_factory(self, keepAll, target_types=None):
+        """writeToMod also loads the scripts changeScripts renames eids in."""
+        if target_types and bush.game.scripts_types:
+            target_types = {*target_types, b'SCPT', b'QUST'}
+        return super()._load_factory(keepAll, target_types)
+
     def _read_record(self, record, id_data, **kwargs):
         if record.eid: id_data[record.fid] = record.eid
 
@@ -718,7 +729,8 @@ class EditorIds(_HandleAliases):
     def changeScripts(modFile, old_new):
         """Changes scripts in modfile according to changed."""
         changed_stats = []
-        if not old_new: return changed_stats
+        # Papyrus games (no scripts_types) keep script sources out of plugins
+        if not old_new or not bush.game.scripts_types: return changed_stats
         reWord = re.compile(r'\w+')
         def subWord(ma_word):
             word = ma_word.group(0)

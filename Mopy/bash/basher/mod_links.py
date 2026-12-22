@@ -42,7 +42,7 @@ from ..balt import AppendableLink, CheckLink, ChoiceLink, EnabledLink, \
 from ..bolt import FName, SubProgress, dict_sort, sig_to_str, FNDict, RefrIn, \
     RefrData
 from ..brec import RecordType
-from ..exception import BoltError, CancelError
+from ..exception import BoltError, CancelError, FileError
 from ..gui import BmpFromStream, BusyCursor, copy_text_to_clipboard, askText, \
     showError
 from ..localize import format_date
@@ -1614,7 +1614,7 @@ class Mod_Face_Import(OneItemLink):
         srcDir = bosh.saveInfos.store_dir
         wildcard = (_('%(game_name)s Saves') +
                     ' (*%(save_ext_on)s;*%(save_ext_off)s)|*%(save_ext_on)s;'
-                    '*%(save_ext_off)s') % {**self._selected_info.sexts,
+                    '*%(save_ext_off)s') % {**bosh.SaveInfo.sexts,
             'game_name': bush.game.display_name}
         #--File dialog
         srcPath = self._askOpen(_('Face Source:'), defaultDir=srcDir,
@@ -1624,7 +1624,12 @@ class Mod_Face_Import(OneItemLink):
         srcInfo = bosh.saveInfos.get_update_info(srcPath)
         srcFace = bosh.faces.PCFaces.save_getPlayerFace(srcInfo)
         #--Save Face
-        npc = bosh.faces.PCFaces.mod_addFace(self._selected_info, srcFace)
+        try:
+            npc = bosh.faces.PCFaces.mod_addFace(self._selected_info, srcFace)
+        except FileError as e: # we failed to load the plugin
+            bolt.deprint('Import failed:', traceback=True)
+            self._showError(f'{e}')
+            return
         self.reread_sel(ghosts=True)
         ##: Saves an image of the save file's screenshot for some reason?
         imagePath = bosh.modInfos.store_dir.join(u'Docs', u'Images', npc.eid + u'.jpg')
@@ -1747,8 +1752,13 @@ class _Mod_Import_Link(_Import_Export_Link, OneItemLink):
             self._showError(csv_err)
             return
         #--Import
-        if changes := self._import(ext, textPath):
-            self.reread_sel(ghosts=True)
+        try:
+            changes = self._import(ext, textPath)
+        except FileError as e: # a localized plugin, or one we failed to load
+            bolt.deprint('Import failed:', traceback=True)
+            self._showError(f'{e}')
+            return
+        if changes: self.reread_sel(ghosts=True)
         #--Log
         self.show_change_log(changes, self._selected_item)
 

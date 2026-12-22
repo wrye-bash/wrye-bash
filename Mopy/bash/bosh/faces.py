@@ -392,7 +392,7 @@ class PCFaces(object):
         """Writes a pcFace to a mod file."""
         #--Mod File
         modFile = ModFile(modInfo, LoadFactory(True, by_sig=[b'NPC_']))
-        modFile.load_plugin()
+        modFile.load_plugin(catch_errors=False) # we save - drop no groups
         #--Tes4
         tes4 = modFile.tes4
         if not tes4.author:
