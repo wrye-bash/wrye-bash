@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 
 RESULTS_NAME = 'wbnexus.json'
@@ -89,6 +90,11 @@ class NexusResults:
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return {}
 
+    def look_again(self):
+        """Look at the file on disk at the next entry() call - right after
+        the downloader wrote it."""
+        self._looked = None
+
     def entry(self, archive_name: str, archive_size: int):
         """The entry for an archive, or None if there is none or it was
         written for an archive of another size."""
@@ -138,18 +144,29 @@ def results_for(installers_dir, game_domain_: str) -> NexusResults | None:
         res = _results_cache[key] = NexusResults(*key)
     return res
 
+def game_results() -> NexusResults | None:
+    """The results file of this game's Bash Installers; None for a game with
+    no Nexus site."""
+    from .. import bass, bush
+    return results_for(bass.dirs['installers'],
+                       game_domain(bush.game.nexusUrl))
+
+def package_entry(inst):
+    """The package's entry in this game's results file, or None."""
+    if inst.is_marker or (res := game_results()) is None:
+        return None
+    return res.entry(inst.fn_key, inst.fsize)
+
+def package_files(inst, have_name) -> tuple[str, list[tuple]]:
+    """nexus_mark for a package in this game's Bash Installers."""
+    return nexus_mark(package_entry(inst), ignored_file_ids(inst), have_name)
+
 def package_mark(inst, have_name) -> tuple[str, str]:
     """The mark for a package's icon in this game's Bash Installers, and the
     text that tells what it means ('' and '' for none).
 
     :param have_name: tells if a file name is in Bash Installers."""
-    from .. import bass, bush
-    res = results_for(bass.dirs['installers'],
-                      game_domain(bush.game.nexusUrl))
-    if res is None or inst.is_marker:
-        return '', ''
-    mark, files = nexus_mark(res.entry(inst.fn_key, inst.fsize),
-                             ignored_file_ids(inst), have_name)
+    mark, files = package_files(inst, have_name)
     if mark == UPDATE:
         _fid, name, version = files[0]
         return mark, _('Update on Nexus: %(file_name)s (version '
@@ -160,3 +177,43 @@ def package_mark(inst, have_name) -> tuple[str, str]:
         return mark, _('Newer files on its Nexus page: %(files)s.') % {
             'files': listed}
     return '', ''
+
+def run_check(exe: str, installers_dir, domain: str, ids: dict[str, int],
+              only=(), wait=None) -> tuple[int | None, str]:
+    """Run the downloader's update check on Bash Installers - every archive,
+    or only these names - and wait for it to end.
+
+    :param ids: archive name -> Mod ID, used before the name's.
+    :param wait: called about ten times a second while it runs; if it
+        raises, the downloader is stopped and the exception goes on.
+    :return: the exit code (0 all checked, 1 some not, 2 could not start)
+        and what it printed. OSError if it could not be started."""
+    from ..env import popen_common
+    from ..wbtemp import TempFile
+    printed = []
+    with TempFile(temp_prefix='wbnexus_ids', temp_suffix='.json') as ids_path:
+        with open(ids_path, 'w', encoding='utf-8') as out:
+            json.dump(ids, out)
+        cmd = [exe, '--check-updates', os.fspath(installers_dir), domain,
+               '--ids', ids_path]
+        for name in only:
+            cmd += ['--only', str(name)]
+        proc = popen_common(cmd, cwd=os.path.dirname(exe) or None,
+                            encoding='utf-8', errors='replace')
+        # Read what it prints as it goes, so that a full pipe never stops it
+        reader = threading.Thread(target=lambda: printed.extend(proc.stdout),
+                                  daemon=True)
+        reader.start()
+        try:
+            while proc.poll() is None:
+                if wait:
+                    wait()
+                time.sleep(0.1)
+        except BaseException:
+            proc.terminate()
+            proc.wait()
+            raise
+        reader.join(5)
+    if (res := results_for(installers_dir, domain)) is not None:
+        res.look_again()
+    return proc.returncode, ''.join(printed)

@@ -395,6 +395,14 @@ class Progress(bolt.Progress):
             self.prevState = state
             self.prevTime = time.time()
 
+    def pulse(self, message):
+        """Show that work of unknown length goes on. Raises CancelError if
+        the user cancelled."""
+        if not self.dialog:
+            raise StateError('Dialog already destroyed.')
+        if not self.dialog.Pulse(message)[0]:
+            raise CancelError
+
     @staticmethod
     def _ellipsize(message):
         """A really ugly way to ellipsize messages that would cause the

@@ -23,6 +23,10 @@
 """Tests for the wbnexus module. All names and numbers are made up."""
 import json
 import os
+import sys
+import time
+
+import pytest
 
 from ...bosh import wbnexus
 from ...bosh.wbnexus import MAYBE, RESULTS_NAME, UPDATE, NexusResults, \
@@ -174,3 +178,57 @@ def test_package_mark(tmp_path, monkeypatch):
     assert wbnexus.package_mark(_Inst(_NAME, 99), _no_name) == ('', '')
     monkeypatch.setattr(bush.game, 'nexusUrl', '')
     assert wbnexus.package_mark(_Inst(_NAME, 100), _no_name) == ('', '')
+
+# Running the downloader ------------------------------------------------------
+_FAKE = """import json, sys, time
+args = sys.argv[1:]
+assert args[0] == '--check-updates', args
+folder, game = args[1], args[2]
+ids = json.load(open(args[args.index('--ids') + 1], encoding='utf-8'))
+only = [args[i + 1] for i, a in enumerate(args) if a == '--only']
+if 'sleep' in only:
+    time.sleep(30)
+print('ids', sorted(ids.items()), 'only', only)
+json.dump({'format': 1, 'game_domain': game, 'packages': {
+    'A.7z': {'size': 1, 'mod_id': ids.get('A.7z', 9)}}},
+    open(folder + '/wbnexus.json', 'w', encoding='utf-8'))
+sys.exit(1)
+"""
+
+@pytest.fixture
+def fake_downloader(tmp_path):
+    """A stand-in for the downloader: a .bat that runs a Python script."""
+    script = tmp_path / 'fake.py'
+    script.write_text(_FAKE, encoding='utf-8')
+    bat = tmp_path / 'fake.bat'
+    bat.write_text(f'@"{sys.executable}" "{script}" %*\n', encoding='utf-8')
+    folder = tmp_path / 'installers'
+    folder.mkdir()
+    return str(bat), folder
+
+@pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
+def test_run_check(fake_downloader):
+    exe, folder = fake_downloader
+    results = wbnexus.results_for(folder, _GAME)
+    assert results.entry('A.7z', 1) is None # looked just now: no file
+    waited = []
+    code, printed = wbnexus.run_check(exe, folder, _GAME, {'A.7z': 5},
+        only=['A.7z'], wait=lambda: waited.append(1))
+    assert code == 1
+    assert "ids [('A.7z', 5)] only ['A.7z']" in printed
+    # Seen at once, though it was looked at less than a second ago
+    assert results.entry('A.7z', 1)['mod_id'] == 5
+
+@pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
+def test_run_check_stopped(fake_downloader):
+    exe, folder = fake_downloader
+    class Stop(Exception): pass
+    def _stop(): raise Stop
+    start = time.monotonic()
+    with pytest.raises(Stop):
+        wbnexus.run_check(exe, folder, _GAME, {}, only=['sleep'], wait=_stop)
+    assert time.monotonic() - start < 10
+
+def test_run_check_no_exe(tmp_path):
+    with pytest.raises(OSError):
+        wbnexus.run_check(str(tmp_path / 'missing.exe'), tmp_path, _GAME, {})

@@ -20,31 +20,180 @@
 #  https://github.com/wrye-bash
 #
 # =============================================================================
-"""Menu items of the Installers tab that deal with Nexus Mods: the Nexus..
-submenu of a package. Shown only for games that have a Nexus site."""
+"""Menu items of the Installers tab that deal with Nexus Mods: the Nexus menu
+of the tab and the Nexus.. submenu of a package. They run the Wrye Bash
+Nexus Downloader, which does all the talking to Nexus and writes what it
+learns to wbnexus.json in Bash Installers. Shown only for games that have
+a Nexus site."""
+import os
+
 from . import Installers_Link
-from .. import balt, bush
+from .. import balt, bass, bush
 from ..balt import AppendableLink, EnabledLink, OneItemLink
-from ..bosh import mod_info
+from ..bosh import mod_info, wbnexus
+from ..exception import CancelError
+from ..paths import FName
 
-__all__ = ['Installer_NexusMenu', 'Installer_ResetModID']
+__all__ = ['Installer_NexusMenu', 'Installer_ResetModID',
+           'Installer_GetModID', 'Installer_IgnoreUpdate',
+           'Installer_StopIgnoringUpdates', 'Installers_CheckForUpdates',
+           'Installers_SetDownloaderLocation', 'has_nexus']
 
-def _has_nexus():
+_DOWNLOADER_KEY = 'bash.installers.nexus.downloader'
+_DOWNLOADER_NAME = 'Wrye Bash Nexus Downloader.exe'
+
+def has_nexus():
     return bool(bush.game.nexusUrl)
 
+def _downloader_path() -> str:
+    """The downloader the user picked, else the one in Mopy\\Apps, if
+    there; '' if neither is."""
+    if (picked := bass.settings.get(_DOWNLOADER_KEY, '')) and \
+            os.path.isfile(picked):
+        return picked
+    in_apps = bass.dirs['mopy'].join('Apps', _DOWNLOADER_NAME)
+    return in_apps.s if in_apps.is_file() else ''
+
+class _NexusLink(Installers_Link):
+    """Runs the downloader's update check."""
+    _check_title = _('Check for Updates')
+
+    def _pick_downloader(self) -> str:
+        """Ask for the downloader's .exe; '' if the user cancelled."""
+        current = _downloader_path()
+        start_dir = os.path.dirname(current) if current else \
+            bass.dirs['mopy'].join('Apps').s
+        picked = self._askOpen(title=_('Choose the Wrye Bash Nexus '
+                                       'Downloader'),
+                               defaultDir=start_dir,
+                               defaultFile=_DOWNLOADER_NAME,
+                               wildcard='*.exe')
+        if not picked:
+            return ''
+        bass.settings[_DOWNLOADER_KEY] = picked.s
+        return picked.s
+
+    def _run_check(self, only=()):
+        """Run the downloader's check on Bash Installers - all archives, or
+        only these names - under a progress dialog. Returns its exit code
+        (None if it did not run or was cancelled) and what it printed."""
+        if not (exe := _downloader_path() or self._pick_downloader()):
+            return None, ''
+        ids = {str(k): mid for k, inst in self.idata.items()
+               if inst.is_archive and (mid := mod_info.saved_mod_id(inst))}
+        msg = (_('Checking %(num)d packages on Nexus…') % {
+            'num': len(only)} if only else
+               _('Checking Bash Installers on Nexus…'))
+        with balt.Progress(self._check_title, abort=True) as progress:
+            try:
+                return wbnexus.run_check(exe, bass.dirs['installers'],
+                    wbnexus.game_domain(bush.game.nexusUrl), ids, only,
+                    wait=lambda: progress.pulse(msg))
+            except CancelError:
+                return None, ''
+            except OSError as e:
+                self._showError(_('Could not start %(exe)s:\n%(error)s') % {
+                    'exe': exe, 'error': e}, title=self._check_title)
+                return None, ''
+
+    def _report(self, code, printed, summary=''):
+        """Tell the user how the check went, with what the downloader
+        printed."""
+        if code == 2:
+            self._showError(_("The Wrye Bash Nexus Downloader could not "
+                              "check:") + f'\n\n{printed.strip()}',
+                            title=self._check_title)
+            return
+        head = summary or (_('All packages were checked.') if code == 0
+                           else _('Some packages could not be checked - '
+                                  'see "Not checked" below. Run the check '
+                                  'again later.'))
+        self._showLog(f'{head}\n\n{printed}', title=self._check_title)
+
+    def _refresh_list(self):
+        self.window.RefreshUI(
+            detail_item=self.iPanel.detailsPanel.detail_fn)
+
+    def _have_name(self, name):
+        return FName(name) in self.idata
+
+# The tab's Nexus menu --------------------------------------------------------
+class Installers_CheckForUpdates(_NexusLink):
+    """Check every archive in Bash Installers for newer files on Nexus."""
+    _text = _('Check for Updates…')
+    _help = _('Ask Nexus for newer files of the archives in Bash Installers. '
+              'Uses the Wrye Bash Nexus Downloader and your Nexus API key; '
+              'large folders can hit the hourly limit of Nexus.')
+
+    @balt.conversation
+    def Execute(self):
+        code, printed = self._run_check()
+        if code is None:
+            return
+        self._refresh_list()
+        self._report(code, printed)
+
+class Installers_SetDownloaderLocation(_NexusLink):
+    """Pick the Wrye Bash Nexus Downloader's .exe."""
+    _text = _('Set Downloader Location…')
+
+    @property
+    def link_help(self):
+        return _('Choose the Wrye Bash Nexus Downloader to run. Now: '
+                 '%(exe)s') % {'exe': _downloader_path() or _('none')}
+
+    def Execute(self):
+        self._pick_downloader()
+
+# A package's Nexus.. submenu -------------------------------------------------
 class Installer_NexusMenu(AppendableLink, balt.MenuLink):
     """The Nexus.. submenu of a package."""
     _text = _('Nexus..')
 
-    def _append(self, window): return _has_nexus()
+    def _append(self, window): return has_nexus()
 
-class _NexusPackageLink(Installers_Link, EnabledLink):
+class _NexusPackageLink(_NexusLink, EnabledLink):
     """A Nexus.. item that changes what the selected packages remember."""
 
-    def _refresh_details(self):
+    def _changed(self):
         self.idata.hasChanged = True
-        self.window.RefreshUI(
-            detail_item=self.iPanel.detailsPanel.detail_fn)
+        self._refresh_list()
+
+class Installer_GetModID(_NexusPackageLink):
+    """Find the selected archives' Mod IDs on Nexus and remember them."""
+    _text = _('Get Mod ID from Nexus')
+    _help = _('Find the selected archives on Nexus - by the Mod ID they '
+              'have, else by their MD5 - and remember the Mod ID, so that '
+              'checks for updates and Open At.. use it.')
+
+    def _enable(self):
+        return all(inst.is_archive for inst in self.iselected_infos())
+
+    @balt.conversation
+    def Execute(self):
+        names = list(self.selected)
+        code, printed = self._run_check(only=names)
+        if code is None or code == 2:
+            if code == 2:
+                self._report(code, printed)
+            return
+        found, missing = [], []
+        for name in names:
+            inst = self.idata[name]
+            ent = wbnexus.package_entry(inst)
+            if ent and isinstance(mid := ent.get('mod_id'), int) and mid > 0:
+                fid = ent.get('file_id')
+                mod_info.set_nexus_ids(inst, mid,
+                                       fid if isinstance(fid, int) else 0)
+                found.append(f'{name}: {mid}')
+            else:
+                missing.append(str(name))
+        if found:
+            self._changed()
+        summary = '\n'.join([
+            _('Mod IDs found: %(num)d') % {'num': len(found)}, *found,
+            _('Not found: %(num)d') % {'num': len(missing)}, *missing])
+        self._report(code, printed, summary=summary)
 
 class Installer_ResetModID(OneItemLink, _NexusPackageLink):
     """Forget the Mod ID typed in Mod Information or found on Nexus."""
@@ -59,4 +208,42 @@ class Installer_ResetModID(OneItemLink, _NexusPackageLink):
 
     def Execute(self):
         if mod_info.reset_mod_id(self._selected_info):
-            self._refresh_details()
+            self._changed()
+
+class Installer_IgnoreUpdate(_NexusPackageLink):
+    """Hide the arrow or question mark of the selected packages until a
+    newer file than those shown now is uploaded."""
+    _text = _('Ignore Update')
+    _help = _('Hide the update mark of the selected packages. A file '
+              'uploaded later brings it back.')
+
+    def _marked(self):
+        for inst in self.iselected_infos():
+            mark, files = wbnexus.package_files(inst, self._have_name)
+            if mark:
+                yield inst, files
+
+    def _enable(self):
+        return any(True for _m in self._marked())
+
+    def Execute(self):
+        for inst, files in list(self._marked()):
+            ignored = wbnexus.ignored_file_ids(inst) | {f[0] for f in files}
+            inst.extras_dict[wbnexus.IGNORED_KEY] = sorted(ignored)
+        self._changed()
+
+class Installer_StopIgnoringUpdates(_NexusPackageLink):
+    """Show the update marks the user ignored on the selected packages
+    again."""
+    _text = _('Stop Ignoring Updates')
+    _help = _('Show the update marks you ignored on the selected packages '
+              'again.')
+
+    def _enable(self):
+        return any(wbnexus.ignored_file_ids(inst)
+                   for inst in self.iselected_infos())
+
+    def Execute(self):
+        for inst in self.iselected_infos():
+            inst.extras_dict.pop(wbnexus.IGNORED_KEY, None)
+        self._changed()

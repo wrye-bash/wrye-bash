@@ -320,7 +320,11 @@ def InitInstallerLinks():
         InstallersList.context_links.append_link(openAtMenu)
     if True: #--Nexus - only for games with a Nexus site
         nexus_menu = Installer_NexusMenu()
+        nexus_menu.links.append_link(Installer_GetModID())
         nexus_menu.links.append_link(Installer_ResetModID())
+        nexus_menu.links.append_link(SeparatorLink())
+        nexus_menu.links.append_link(Installer_IgnoreUpdate())
+        nexus_menu.links.append_link(Installer_StopIgnoringUpdates())
         InstallersList.context_links.append_link(nexus_menu)
     #--Install, uninstall, etc.
     InstallersList.context_links.append_link(SeparatorLink())
@@ -424,6 +428,12 @@ def InitInstallerLinks():
     edit_menu.append_link(SeparatorLink())
     edit_menu.append_link(Installers_ExportOrder())
     edit_menu.append_link(Installers_ImportOrder())
+    # Nexus Menu - only for games with a Nexus site
+    if has_nexus():
+        tab_nexus_menu = InstallersList.global_links[_('Nexus')]
+        tab_nexus_menu.append_link(Installers_CheckForUpdates())
+        tab_nexus_menu.append_link(SeparatorLink())
+        tab_nexus_menu.append_link(Installers_SetDownloaderLocation())
     # View Menu
     view_menu = InstallersList.global_links[_('View')]
     view_menu.append_link(SortByMenu(
