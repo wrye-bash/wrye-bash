@@ -38,6 +38,7 @@ import time
 from collections import defaultdict
 from functools import partial
 from itertools import chain
+from typing import final
 
 from . import bass, bolt, env, exception
 from .bolt import AFile, DelFile, deprint, dict_sort
@@ -259,6 +260,7 @@ class LoGame:
         self._exit_on_boot_error = exit_on_boot
 
     # API: Get and helpers ----------------------------------------------------
+    @final
     def get_load_order(self, cached_load_order: LoTuple | None,
                        cached_active_ordered: LoTuple | None, rdata_mods,
                        booting) -> ParsedLo:
@@ -298,8 +300,8 @@ class LoGame:
         savact = None if fix_lo.act_changed() or fix_lo.do_save_act else active
         savlo = None if fix_lo.lo_changed() or fix_lo.do_save_lo else lo
         self._persist_if_changed(lo, savlo, active, savact, fixlo=fix_lo)
-        for msg in fix_lo.do_save_lo, fix_lo.do_save_act:
-            if msg: bolt.deprint(msg)
+        for msg in filter(None, (fix_lo.do_save_lo, fix_lo.do_save_act)):
+            bolt.deprint(msg)
         fix_lo.lo_deprint()
         # only abort on the boot load order - from now on fix problems as usual
         self._exit_on_boot_error = False
@@ -341,6 +343,7 @@ class LoGame:
         return dict.fromkeys(fo, True), fo
 
     # API: Set and helpers ----------------------------------------------------
+    @final
     def set_load_order(self, lord: LoList | None, active: LoList | None,
                        previous_cache: ParsedLo | None = None):
         """Set the load order and/or active plugins (or just validate, if
@@ -411,6 +414,7 @@ class LoGame:
                     fixlo.do_save_act.startswith('Created'))
 
     # VALIDATION --------------------------------------------------------------
+    @final
     def _fix_load_order(self, lord: LoList, fix_lo, _saving=False):
         """Fix inconsistencies between given loadorder and actually installed
         mod files as well as impossible load orders. We need a refreshed
@@ -419,7 +423,7 @@ class LoGame:
         Called in get_load_order() to fix a newly fetched LO and in
         set_load_order() to check if a load order passed in is valid. Needs
         rethinking as saving load and active should be an atomic operation."""
-        if _saving: # we come from set_load_order - maybe move this check?
+        if _saving: # we come from set_load_order
             fix_lo.lo_duplicates = self._check_for_duplicates(lord)
         deduplicated = lord[:]
         # game's master might be out of place (if using timestamps for load
@@ -471,6 +475,7 @@ class LoGame:
         if ord_change:
             fix_lo.lo_reordered = deduplicated, lord
 
+    @final
     def _fix_active_plugins(self, acti, lord, fix_active: _FixInfo, _saving):
         """Always called with a valid load order (in set_load_order lord has
         been already fixed, if called in get_load_order we either fetched and
@@ -506,12 +511,14 @@ class LoGame:
                 if _saving else 'Invalid Plugin txt corrected:'
 
     # API: Exposed validation helpers - see load_order.py
+    @final
     def lo_sort_key(self, *, ds=None, by_time=False):
         ds = self._mod_infos if ds is None else ds
         smk = self._game_handle.master_flags.sort_masters_key
         return (lambda fn: (*smk(ds[fn], self), ds[fn].ftime)) if by_time \
             else lambda fn: smk(ds[fn], self)
 
+    @final
     def check_active_limit(self, acti_filtered, *, filter_list=None,
                            fix_active=None):
         pl_type_active, cached_minfs = defaultdict(list), self._mod_infos
@@ -543,15 +550,6 @@ class LoGame:
                 x for x in acti_filtered if x in filtered]
         return filtered
 
-    def _check_active_order(self, acti, lord, fix_active: _FixInfo):
-        old = acti[:] if self._order_active else acti
-        dex_dict = {mod: index for index, mod in enumerate(lord)}
-        acti.sort(key=dex_dict.__getitem__)
-        if acti != old: # active mods order that disagrees with lord ?
-            fix_active.act_order_differs_from_load_order = [
-                f'Reordered active plugins', f'from: ({_pl(old)})',
-                f'to  : ({_pl(acti)})']
-
     # API: Helpers
     def get_lo_files(self) -> list[Path]:
         """Returns the paths of the files used by this game for storing load
@@ -563,7 +561,7 @@ class LoGame:
         newPath directory (if present)."""
         return self._plugins_txt.upd_on_swap(old_dir, new_dir)
 
-    # HELPERS -----------------------------------------------------------------
+    # HELPERS - no overrides --------------------------------------------------
     @staticmethod
     def _check_for_duplicates(plugins_list: LoList):
         mods, duplicates, j = set(), set(), 0
@@ -597,6 +595,15 @@ class LoGame:
             create = f'Created {lo_file.abs_path} based on cached info'
             setattr(fix_lo, 'do_save_act' if is_plug else 'do_save_lo', create)
             return None, self._creating
+
+    def _check_active_order(self, acti, lord, fix_active: _FixInfo):
+        old = acti[:] if self._order_active else acti
+        dex_dict = {mod: index for index, mod in enumerate(lord)}
+        acti.sort(key=dex_dict.__getitem__)
+        if acti != old: # active mods order that disagrees with lord ?
+            fix_active.act_order_differs_from_load_order = [
+                f'Reordered active plugins', f'from: ({_pl(old)})',
+                f'to  : ({_pl(acti)})']
 
     def _handle_desync(self, act, lo, pl_path, fix_lo):
         # handle desync with plugins txt - lo is fixed at this point
@@ -773,27 +780,16 @@ class TimestampGame(LoGame):
             lord[:] = lo_new
 
     def _set_mtimes(self, wanted_lord):
-        """Set the mtimes of the mods in self._mod_infos to match wanted_lord
-        order. If set(wanted_lord) != set(modInfos) a ValueError is raised."""
-        current_lord = self._calculate_mtime_order(modinfos := self._mod_infos)
-        # mods's mtimes match the current lord's order - break conflicts
-        mods_it = map(modinfos.__getitem__, current_lord)
-        older = next(mods_it).ftime # initialize to older mod's ftime
-        for info in mods_it:
-            # mods_it is ordered in ftime so conflicts come in chunks
-            if older == (older := info.ftime):
-                # respace this and next mods in 60 sec intervals
-                for inf in (info, *mods_it):
-                    older += 60.0
-                    inf.setmtime(older, mark_redated=True)
-                break
-        restamp = []
-        # set(wanted_lord) == set(current_lord) - collect modification times
-        for ordered, mod in zip(wanted_lord, current_lord, strict=True):
-            if ordered != mod:
-                restamp.append((ordered, modinfos[mod].ftime))
-        for ordered, modification_time in restamp:
-            modinfos[ordered].setmtime(modification_time)
+        """Redate the mods in self._mod_infos to match wanted_lord order. If
+        set(wanted_lord) != set(modInfos) a ValueError is raised."""
+        modinfos, older = self._mod_infos, 0.0 # setmtime ignores 0
+        # hand out the existing ftimes oldest first, ignoring the master block,
+        # so the order also holds for tools that only sort by date
+        for ordered, newer in zip(wanted_lord, sorted(
+                inf.ftime for inf in modinfos.values()), strict=True):
+            older = newer if newer > older else older + 60.0 # break conflicts
+            if (inf := modinfos[ordered]).ftime != older:
+                inf.setmtime(older, mark_redated=True)
 
 class TextfileGame(LoGame):
     # If True, the game master (e.g. Skyrim.esm) must never be written to
@@ -858,14 +854,14 @@ class TextfileGame(LoGame):
         return [*super().get_lo_files(), self._loadorder_txt.abs_path]
 
 class AsteriskGame(LoGame):
-    """Stores active state in the lo file - active plugins are marked with a
+    """Stores active state in the lo file. Active plugins are marked with a
     star."""
+    _star = True
     # Creation Club content file - if empty, indicates that this game has no CC
-    _ccc_filename = u''
+    _ccc_filename = ''
     # Hardcoded list used if the file specified above does not exist or could
     # not be read
     _ccc_fallback = ()
-    _star = True
     _ccc_dirs = 'app',
 
     def __init__(self, *args, **kwargs):

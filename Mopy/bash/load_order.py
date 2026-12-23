@@ -25,8 +25,8 @@
 
 Notes:
 - _cached_lord is a cache exported to the next level of the load order API,
-namely ModInfos. Do _not_ use outside of ModInfos. Must be valid at all
-times. Should be updated on tabbing out and back in to Bash and on setting
+namely ModInfos. Do _not_ use outside ModInfos. Must be valid at all times.
+Should be updated on tabbing out and back in to Bash and on setting
 lo/active from inside Bash.
 - active mods must always be manipulated having a valid load order at hand:
  - all active mods must be present and have a load order and
@@ -299,7 +299,8 @@ def save_lo(lord: LoList | None, acti: LoList | None, *, __index_move=0,
         fix_lo.lo_deprint()
     return _update_cache(lord, acti, __index_move=__index_move)
 
-def _update_cache(lord: LoList, acti_sorted: LoList, __index_move=0)->LordDiff:
+def _update_cache(lord: LoList, acti_sorted: LoList, *,
+                  __index_move=0) -> LordDiff:
     """Update module cache (_cached_lord and _saved_load_orders) and return
     the diff between the old and new load orders. If any of lord/acti_sorted
     is None, we are called from refresh_lo, and we need to get the load
