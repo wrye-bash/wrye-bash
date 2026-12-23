@@ -30,6 +30,8 @@ Stored in the package's extras_dict:
    'url', 'use_url'). A field that is not there was not typed.
  - 'mod_info_read': what was read from info.xml, with the package's size and
    modified time; read again when those change.
+ - 'mod_info_nexus': the Mod ID (and file ID) the Wrye Bash Nexus Downloader
+   found for the package; used before info.xml and the name.
 Both dicts are replaced, never changed in place: Duplicate makes a shallow
 copy of extras_dict, so the two packages share them."""
 from __future__ import annotations
@@ -42,6 +44,7 @@ from ..wbtemp import cleanup_temp_dir
 
 EDITS_KEY = 'mod_info'
 READ_KEY = 'mod_info_read'
+NEXUS_KEY = 'mod_info_nexus'
 TEXT_FIELDS = ('mod_id', 'version', 'author', 'url')
 
 # info.xml with a long Description is a few KB
@@ -57,6 +60,7 @@ def _is_number(text): return text.isascii() and text.isdigit()
 
 def _src_xml(): return _('from info.xml')
 def _src_name(): return _('from name')
+def _src_nexus(): return _('from Nexus')
 def _src_edit(): return _('your edit')
 
 @dataclass(slots=True)
@@ -172,7 +176,9 @@ def resolve(inst, read: dict[str, str] | None) -> ModInfo:
     def _read_field(k):
         return Field(read[k], xml) if read.get(k) else Field()
     pkg = info.read
-    pkg['mod_id'] = _read_field('mod_id')
+    nexus_id = inst.extras_dict.get(NEXUS_KEY, {}).get('mod_id')
+    pkg['mod_id'] = (Field(str(nexus_id), _src_nexus()) if nexus_id else
+                     _read_field('mod_id'))
     if not pkg['mod_id'].value and (from_name := _mod_id_from_name(inst)):
         pkg['mod_id'] = Field(from_name, _src_name())
     for k in ('version', 'author', 'url'):
@@ -208,3 +214,40 @@ def set_edit(inst, key: str, value, read: dict[str, str] | None) -> bool:
     else:
         inst.extras_dict.pop(EDITS_KEY, None)
     return True
+
+def set_nexus_ids(inst, mod_id: int, file_id: int = 0):
+    """Save the Mod ID (and file ID, 0 if not known) Nexus gave for the
+    package."""
+    ids = {'mod_id': mod_id}
+    if file_id:
+        ids['file_id'] = file_id
+    inst.extras_dict[NEXUS_KEY] = ids
+
+def has_saved_mod_id(inst) -> bool:
+    """True if the package has a Mod ID the user typed or Nexus gave."""
+    return bool(inst.extras_dict.get(NEXUS_KEY, {}).get('mod_id') or
+                inst.extras_dict.get(EDITS_KEY, {}).get('mod_id'))
+
+def reset_mod_id(inst) -> bool:
+    """Forget the Mod ID the user typed and the one Nexus gave, so the
+    package's own (info.xml, then name) shows again. True if anything was
+    forgotten."""
+    changed = inst.extras_dict.pop(NEXUS_KEY, None) is not None
+    edits = inst.extras_dict.get(EDITS_KEY, {})
+    if 'mod_id' in edits:
+        edits = {k: v for k, v in edits.items() if k != 'mod_id'}
+        if edits:
+            inst.extras_dict[EDITS_KEY] = edits
+        else:
+            del inst.extras_dict[EDITS_KEY]
+        changed = True
+    return changed
+
+def saved_mod_id(inst) -> int:
+    """The Mod ID to hand the downloader for this package: typed, from
+    Nexus or from info.xml - not the one in its name, which the downloader
+    reads itself. 0 if none."""
+    info = resolve(inst, cached_read(inst))
+    if info.mod_id.value and info.mod_id.source != _src_name():
+        return int(info.mod_id.value)
+    return 0

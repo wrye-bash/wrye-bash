@@ -41,6 +41,7 @@ from .installers_links import *
 from .misc_links import *
 from .mod_links import *
 from .mods_links import *
+from .nexus_links import *
 from .saves_links import *
 from .settings_dialog import save_user_launchers, user_launchers
 # Rest of internal imports
@@ -317,6 +318,10 @@ def InitInstallerLinks():
         openAtMenu.links.append_link(Installer_OpenNexus())
         openAtMenu.links.append_link(Installer_OpenTESA())
         InstallersList.context_links.append_link(openAtMenu)
+    if True: #--Nexus - only for games with a Nexus site
+        nexus_menu = Installer_NexusMenu()
+        nexus_menu.links.append_link(Installer_ResetModID())
+        InstallersList.context_links.append_link(nexus_menu)
     #--Install, uninstall, etc.
     InstallersList.context_links.append_link(SeparatorLink())
     InstallersList.context_links.append_link(Installer_OpenReadme())

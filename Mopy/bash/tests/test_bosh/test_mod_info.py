@@ -185,3 +185,34 @@ def test_edits_dict_replaced_not_changed():
     dup.extras_dict = dict(inst.extras_dict)
     set_edit(dup, 'author', 'Someone Else', {})
     assert resolve(inst, {}).author.value == 'Someone'
+
+# Nexus and resetting ---------------------------------------------------------
+def test_nexus_id_before_info_xml():
+    inst = _Inst(name='Example Mod-456-1-0.7z')
+    mod_info.set_nexus_ids(inst, 789, 10)
+    assert resolve(inst, _FIELDS).mod_id == Field('789',
+                                                  mod_info._src_nexus())
+    set_edit(inst, 'mod_id', '5', _FIELDS)
+    assert resolve(inst, _FIELDS).mod_id.value == '5'
+
+def test_reset_mod_id():
+    inst = _Inst(name='Example Mod-456-1-0.7z')
+    assert not mod_info.has_saved_mod_id(inst)
+    assert not mod_info.reset_mod_id(inst)
+    mod_info.set_nexus_ids(inst, 789)
+    set_edit(inst, 'mod_id', '5', {})
+    set_edit(inst, 'author', 'Someone', {})
+    assert mod_info.has_saved_mod_id(inst)
+    assert mod_info.reset_mod_id(inst)
+    assert not mod_info.has_saved_mod_id(inst)
+    info = resolve(inst, {})
+    assert info.mod_id == Field('456', mod_info._src_name())
+    assert info.author.value == 'Someone' # other edits stay
+
+def test_saved_mod_id():
+    inst = _Inst(name='Example Mod-456-1-0.7z')
+    assert mod_info.saved_mod_id(inst) == 0 # the name's is not saved
+    store_read(inst, {'mod_id': '123'})
+    assert mod_info.saved_mod_id(inst) == 123
+    mod_info.set_nexus_ids(inst, 789)
+    assert mod_info.saved_mod_id(inst) == 789
