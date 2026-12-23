@@ -66,6 +66,7 @@ from .dialogs import CreateNewPlugin, CreateNewProject, UpdateNotification, \
     LoadOrderSanitizedDialog
 from .frames import DocBrowser
 from .gui_patchers import init_gui_patchers
+from .mod_info_pane import ModInfoPane
 from .. import archives, balt, bass, bolt, bosh, bush, env, load_order, paths
 from ..balt import AppendableLink, BashStatusBar, CheckLink, ColorChecks, \
     EnabledLink, INIListCtrl, ItemLink, Link, NotebookPanel, Resources, \
@@ -2516,9 +2517,10 @@ class InstallersList(UIList):
 #------------------------------------------------------------------------------
 class InstallersDetails(_SashDetailsPanel):
     keyPrefix = u'bash.installers.details'
-    defaultSashPos = - 32 # negative so it sets bottom panel's (comments) size
-    minimumSize = 32 # so comments don't take too much space
-    _sash_gravity = 1.0 # so comments keep their size on resizing
+    # negative so it sets the bottom panel's (Mod Information) size
+    defaultSashPos = - 240
+    minimumSize = 32 # so Mod Information doesn't take too much space
+    _sash_gravity = 1.0 # so Mod Information keeps its size on resizing
     _ui_settings = {**_SashDetailsPanel._ui_settings,
         '.checkListSplitterSashPos' : _UIsetting(lambda self: 0,
         lambda self: self.checkListSplitter.get_sash_pos(),
@@ -2530,12 +2532,13 @@ class InstallersDetails(_SashDetailsPanel):
 
     def __init__(self, parent, ui_list_panel):
         """Initialize."""
-        self.gPackage = self.gSubList = self.gEspmList = self.gComments = None
+        self.gPackage = self.gSubList = self.gEspmList = None
+        self._mod_info = None
         self.infoPages = []
         super().__init__(parent)
         self.installersPanel = ui_list_panel
         top, bottom = self.left, self.right
-        commentsPanel = PanelWin(bottom)
+        mod_info_panel = PanelWin(bottom)
         #--Package
         self.gPackage = TextArea(top, editable=False, no_border=True,
                                  auto_tooltip=True) # the name, if too long
@@ -2586,8 +2589,8 @@ class InstallersDetails(_SashDetailsPanel):
         self.gEspmList.on_mouse_left_dclick.subscribe(
             self._on_plugin_filter_dclick)
         self.gEspmList.on_context.subscribe(self._selection_menu)
-        #--Comments
-        self.gComments = TextArea(commentsPanel)
+        #--Mod Information
+        self._mod_info = ModInfoPane(mod_info_panel, self._mark_changed)
         #--Layout
         VLayout(items=[
             self.fomod_btn, self.sp_btn, self.sp_label,
@@ -2600,12 +2603,8 @@ class InstallersDetails(_SashDetailsPanel):
         VLayout(item_expand=True, items=[
             self.gPackage, (self.subSplitter, LayoutOptions(weight=1)),
         ]).apply_to(top)
-        VLayout(items=[
-            Label(commentsPanel, _(u'Comments')),
-            (self.gComments, LayoutOptions(expand=True, weight=1)),
-        ]).apply_to(commentsPanel)
         VLayout(item_expand=True, item_weight=1, items=[
-            commentsPanel,
+            mod_info_panel,
         ]).apply_to(bottom)
 
     def _get_sub_splitter(self):
@@ -2623,18 +2622,14 @@ class InstallersDetails(_SashDetailsPanel):
             super(InstallersDetails, self).ClosePanel(destroy)
             settings[u'bash.installers.page'] = \
                 self.gNotebook.get_selected_page_index()
-        self._save_comments()
+        self._mod_info.save(self.file_info)
 
-    def _save_comments(self):
-        inst = self.file_info
-        if inst and self.gComments.modified:
-            inst.comments = self.gComments.text_content
-            self.file_infos.hasChanged = True
+    def _mark_changed(self):
+        self.file_infos.hasChanged = True
 
     def SetFile(self, fileName=_same_file):
         """Refreshes detail view associated with data from item."""
-        if self.detail_fn is not None:
-            self._save_comments()
+        self._mod_info.save(self.file_info)
         fileName = super(InstallersDetails, self).SetFile(fileName)
         del self.espm_checklist_fns[:]
         if fileName:
@@ -2667,8 +2662,8 @@ class InstallersDetails(_SashDetailsPanel):
                 espm_acti = {f'*{x}' if installer.isEspmRenamed(x) else x:
                                  x not in installer.espmNots for x in fns}
                 self.gEspmList.set_all_items_keep_pos(espm_acti)
-            #--Comments
-            self.gComments.text_content = installer.comments
+            #--Mod Information
+            self._mod_info.set_package(installer)
 
     def _resetDetails(self):
         super()._resetDetails()
@@ -2679,7 +2674,7 @@ class InstallersDetails(_SashDetailsPanel):
                 gPage.text_content = ''
             self.gSubList.lb_clear()
             self.gEspmList.lb_clear()
-            self.gComments.text_content = ''
+            self._mod_info.set_package(None)
 
     def RefreshInfoPage(self,index,installer):
         """Refreshes notebook page."""
