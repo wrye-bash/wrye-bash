@@ -31,6 +31,7 @@ from enum import Enum
 
 import wx as _wx
 import wx.adv as _adv
+import wx.html as _wx_html
 from wx.lib.stattext import GenStaticText as _GenStaticTextWx
 from wx.lib.wordwrap import wordwrap as _wordwrap_wx
 
@@ -442,3 +443,32 @@ class Spinner(_AComponent):
     @spinner_value.setter
     def spinner_value(self, sp_value):
         self._native_widget.SetValue(int(sp_value))
+
+# HTML ------------------------------------------------------------------------
+class HtmlDisplay(_AComponent):
+    """Shows simple HTML with wx's own renderer - not a browser, nothing is
+    fetched. A click on a link calls on_link(address); the page itself never
+    goes anywhere."""
+    _native_widget: _wx_html.HtmlWindow
+
+    def __init__(self, parent, on_link=None):
+        super().__init__(parent, style=_wx_html.HW_SCROLLBAR_AUTO)
+        self._on_link = on_link
+        # Not skipped, or wx would load the link in the window itself
+        self._link_clicked = self._evt_handler(
+            _wx_html.EVT_HTML_LINK_CLICKED,
+            lambda event: [event.GetLinkInfo().GetHref()], skip=False)
+        self._link_clicked.subscribe(self._handle_link)
+
+    def _handle_link(self, address: str):
+        if self._on_link:
+            self._on_link(address)
+
+    def set_html(self, body_html: str):
+        """Show this HTML, in the window's own colours."""
+        native = self._native_widget
+        def _hex(c): return f'#{c.Red():02X}{c.Green():02X}{c.Blue():02X}'
+        link = _wx.SystemSettings.GetColour(_wx.SYS_COLOUR_HOTLIGHT)
+        native.SetPage(f'<body bgcolor="{_hex(native.GetBackgroundColour())}"'
+            f' text="{_hex(native.GetForegroundColour())}" '
+            f'link="{_hex(link)}">{body_html}</body>')

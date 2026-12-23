@@ -27,8 +27,10 @@ import threading
 import webbrowser
 
 from ..bosh import mod_info
-from ..gui import CENTER, Button, CheckBox, GridLayout, HLayout, Label, \
-    LayoutOptions, TextArea, TextField, VLayout, call_after
+from ..bosh.bbcode import bbcode_to_html, link_target
+from ..gui import CENTER, Button, CheckBox, GridLayout, HLayout, \
+    HtmlDisplay, Label, LayoutOptions, TextArea, TextField, VLayout, \
+    call_after
 
 class ModInfoPane:
     """Builds the pane in parent and shows the package set_package gives.
@@ -59,6 +61,9 @@ class ModInfoPane:
         self._desc_source = Label(parent, '')
         self._desc_source.enabled = False # shown grey
         self.comments = TextArea(parent)
+        # The package's Description, formatted - read-only
+        self._description = HtmlDisplay(parent, on_link=self._on_link)
+        self._description.visible = False
         center = LayoutOptions(v_align=CENTER)
         grid = GridLayout(h_spacing=4, v_spacing=2, stretch_cols=[1],
             items=[*rows, (None, (self._use_url, center)),
@@ -72,6 +77,7 @@ class ModInfoPane:
             HLayout(spacing=4, items=[Label(parent, _('Description:')),
                                       self._desc_source]),
             (self.comments, LayoutOptions(expand=True, weight=1)),
+            (self._description, LayoutOptions(expand=True, weight=1)),
         ]).apply_to(parent)
 
     def _field_row(self, parent, key, title):
@@ -145,8 +151,12 @@ class ModInfoPane:
         Description, if the comments have text."""
         comments = self._inst.comments if self._inst else ''
         desc = info.description if info else mod_info.Field()
-        if desc.value and not comments:
-            self.comments.text_content = desc.value
+        show_desc = bool(desc.value and not comments)
+        self.comments.visible = not show_desc
+        self._description.visible = show_desc
+        if show_desc:
+            self._description.set_html(bbcode_to_html(desc.value))
+            self.comments.text_content = ''
             self.comments.editable = False
             self._desc_source.label_text = desc.source
         else:
@@ -181,6 +191,11 @@ class ModInfoPane:
                 self._inst, 'use_url', checked, self._read):
             self._on_change()
         self._update_open_url()
+
+    @staticmethod
+    def _on_link(address):
+        if target := link_target(address):
+            webbrowser.open(target)
 
     def _on_open_url(self):
         self._save_field('url')
