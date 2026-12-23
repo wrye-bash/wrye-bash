@@ -75,7 +75,7 @@ from ..bolt import RefrIn, RefrData, SubProgress, attrgetter_cache, deprint, \
     dict_sort, forward_compat_path_to_fn, round_size, str_to_sig, \
     to_unix_newlines, top_level_files
 from ..bosh import DataStore, ModInfo, omods, read_dir_tags, read_loot_tags, \
-    save_tags_to_dir
+    save_tags_to_dir, wbnexus
 from ..exception import BoltError, CancelError, SkipError
 from ..gui import CENTER, BusyCursor, Button, CancelButton, CenteredSplash, \
     CheckListBox, Color, CopyOrMovePopup, DateAndTimeDialog, DropDown, \
@@ -2214,8 +2214,19 @@ class InstallersList(UIList):
     #--Item Info
     def _set_icon_text(self, inst, item_format, item_key, **kwargs):
         inst.format_item(self, item_format)
+        icon_key = super()._set_icon_text(inst, item_format, item_key,
+                                          idata=self)
+        if icon_key != 'corrupt':
+            mark, mark_text = wbnexus.package_mark(
+                inst, lambda n: FName(n) in self.data_store)
+            if mark: # before '.dir', as the image keys have it
+                is_dir = icon_key.endswith('.dir')
+                icon_key = f'{icon_key.removesuffix(".dir")}{mark}' + (
+                    '.dir' if is_dir else '')
+                self.mouseTexts[item_key] = ' '.join(filter(None, (
+                    self.mouseTexts.get(item_key, ''), mark_text)))
         # the image keys are passed as a tuple
-        return super()._set_icon_text(inst, item_format, item_key, idata=self),
+        return icon_key,
 
     def _check_rename_requirements(self):
         rename_type, rename_err = super()._check_rename_requirements()

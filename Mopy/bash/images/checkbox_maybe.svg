@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 16 16">
+   <!-- The package's Nexus page has newer files to look at: top right -->
+   <circle id="maybe" cx="12.5" cy="3.5" r="3.6" fill="#2B6CE0" stroke="#0A2050" stroke-width="0.5" />
+   <path d="M11.1,2.7 A1.45,1.45 0 1 1 13.2,4 L12.6,4.5 L12.6,5.1" fill="none" stroke="#FFFFFF" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+   <circle cx="12.6" cy="6.25" r="0.55" fill="#FFFFFF" />
+</svg>

@@ -64,18 +64,24 @@ def init_image_resources(images_dir: _Path):
     statuses = ['off', 'on']
     installer_types = {'': 'checkbox_box.svg', '.dir': 'checkbox_diamond.svg'}
     overlays = ['', '.wiz']
-    imgkeys = [*product(statuses, installer_types, overlays)]
-    for st, typ, overlay in imgkeys:
+    # Nexus: a newer file replaces the package / its page has newer files
+    nexus_marks = {'': None, '.upd': 'checkbox_update.svg',
+                   '.maybe': 'checkbox_maybe.svg'}
+    imgkeys = [*product(statuses, installer_types, overlays, nexus_marks)]
+    for st, typ, overlay, mark in imgkeys:
         layers = [installer_types[typ]]
         if st == 'on':
             layers.append('checkbox_plus.svg')
         if overlay == '.wiz':
             layers.append('checkbox_wand.svg')
+        if nexus_marks[mark]:
+            layers.append(nexus_marks[mark])
         svg = _icc(layers[0])
         svg.composite(*layers)
         for col, (primary, secondary) in box_colors.items():
-            _installer_icons[f'{st}.{col}{overlay}{typ}'] = svg.with_svg_vars(
-                primary_color=primary, secondary_color=secondary)
+            _installer_icons[f'{st}.{col}{overlay}{mark}{typ}'] = \
+                svg.with_svg_vars(primary_color=primary,
+                                  secondary_color=secondary)
     _installer_icons['corrupt'] = _icc('red_x.svg')
     _gui_images.update(_installer_icons)
     # collect color checks for the rest of the UILists
