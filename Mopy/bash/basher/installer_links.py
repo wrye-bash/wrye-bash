@@ -47,7 +47,7 @@ from .. import archives, balt, bass, bolt, bosh, bush, env
 from ..balt import AppendableLink, CheckLink, EnabledLink, OneItemLink, \
     UIList_Hide, Installer_Op
 from ..bolt import LogFile, RefrIn, SubProgress, deprint, round_size
-from ..bosh import InstallerConverter, converters
+from ..bosh import InstallerConverter, converters, mod_info
 from ..exception import CancelError, SkipError, StateError, XMLParsingError
 from ..gui import BusyCursor, copy_text_to_clipboard
 from ..paths import FName
@@ -777,6 +777,21 @@ class Installer_OpenNexus(AppendableLink, _Installer_OpenAt_Regex):
     _base_url = bush.game.nexusUrl + 'mods/'
 
     def _append(self, window): return bool(bush.game.nexusUrl)
+
+    def _enable(self):
+        """Use the Mod ID Mod Information shows - typed, from Nexus, from
+        fomod\\info.xml or from the name."""
+        inst = self._first_selected()
+        mod_id = mod_info.resolve(inst, mod_info.cached_read(inst)).mod_id
+        self._mod_url_id = mod_id.value
+        self._from_name = mod_id.source == mod_info.src_name()
+        return bool(self._mod_url_id)
+
+    def Execute(self):
+        if self._from_name: # only a guess - ask first
+            super().Execute()
+        else:
+            webbrowser.open(self._url())
 
 class Installer_OpenSearch(_Installer_OpenAt):
     _text = 'Google…'

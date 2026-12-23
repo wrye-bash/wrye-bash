@@ -59,7 +59,7 @@ _XML_FIELDS = {'mod_id': 'id', 'version': 'version', 'author': 'author',
 def _is_number(text): return text.isascii() and text.isdigit()
 
 def _src_xml(): return _('from info.xml')
-def _src_name(): return _('from name')
+def src_name(): return _('from name')
 def _src_nexus(): return _('from Nexus')
 def _src_edit(): return _('your edit')
 
@@ -180,7 +180,7 @@ def resolve(inst, read: dict[str, str] | None) -> ModInfo:
     pkg['mod_id'] = (Field(str(nexus_id), _src_nexus()) if nexus_id else
                      _read_field('mod_id'))
     if not pkg['mod_id'].value and (from_name := _mod_id_from_name(inst)):
-        pkg['mod_id'] = Field(from_name, _src_name())
+        pkg['mod_id'] = Field(from_name, src_name())
     for k in ('version', 'author', 'url'):
         pkg[k] = _read_field(k)
     info.description = _read_field('description')
@@ -248,6 +248,6 @@ def saved_mod_id(inst) -> int:
     Nexus or from info.xml - not the one in its name, which the downloader
     reads itself. 0 if none."""
     info = resolve(inst, cached_read(inst))
-    if info.mod_id.value and info.mod_id.source != _src_name():
+    if info.mod_id.value and info.mod_id.source != src_name():
         return int(info.mod_id.value)
     return 0

@@ -134,7 +134,7 @@ def test_from_info_xml():
 
 def test_mod_id_from_name():
     inst = _Inst(name='Example Mod-456-1-0.7z')
-    assert resolve(inst, {}).mod_id == Field('456', mod_info._src_name())
+    assert resolve(inst, {}).mod_id == Field('456', mod_info.src_name())
     assert resolve(inst, _FIELDS).mod_id.value == '123'
 
 def test_nothing():
@@ -206,7 +206,7 @@ def test_reset_mod_id():
     assert mod_info.reset_mod_id(inst)
     assert not mod_info.has_saved_mod_id(inst)
     info = resolve(inst, {})
-    assert info.mod_id == Field('456', mod_info._src_name())
+    assert info.mod_id == Field('456', mod_info.src_name())
     assert info.author.value == 'Someone' # other edits stay
 
 def test_saved_mod_id():
