@@ -110,7 +110,8 @@ def file_operation(operation: FileOperationType,
     :param rename_on_collision: If True, automatically renames files on a move
         or copy when collisions occcur.
     :param silent: If True, do not display progress dialogs.
-    :param parent: The parent window for any dialogs.
+    :param parent: The parent of the question whether to delete. Windows shows
+        its other dialogs (file in use, access denied, replace) without one.
 
     :return: A mapping of source file paths to their final new path.  For a
         deletion operation, the final path will be None."""
@@ -121,8 +122,12 @@ def file_operation(operation: FileOperationType,
     if silent: op_flgs |= FileOperator.FULL_SILENT_FLAGS # sets NO_CONFIMATION
     elif not ask_confirm: op_flgs |= FileOperationFlags.NO_CONFIMATION
     if rename_on_collision: op_flgs |= FileOperationFlags.RENAMEONCOLLISION
+    # Only this question needs the parent, else Windows just activates it. On
+    # WINE a parent raises, so we do the move - WINE's creates no folders
+    asks_to_delete = ask_confirm and operation is FileOperationType.DELETE
     try:
-        with FileOperator(parent, op_flgs) as fo:
+        with FileOperator(parent if asks_to_delete or on_wine() else None,
+                          op_flgs) as fo:
             # Queue the operations
             if operation == FileOperationType.DELETE:
                 for source in sources_dests:
@@ -149,8 +154,19 @@ def file_operation(operation: FileOperationType,
             elif operation == FileOperationType.RENAME:
                 for source, target in sources_dests.items():
                     fo.rename_file(source, os.fspath(target))
-            # Do the operations
-            fo.commit()
+            # Do the operations - the dialogs without a parent leave our
+            # windows usable, so disable them. But not if a dialog may close
+            # meanwhile, as that gives the focus to another program: the
+            # question whether to delete, or what the last operation showed,
+            # that stays active for up to a second after it returned
+            were_enabled = []
+            if not asks_to_delete and win32gui.GetActiveWindow():
+                win32gui.EnumThreadWindows(win32api.GetCurrentThreadId(),
+                    lambda hwnd, _l: win32gui.EnableWindow(hwnd, False) or
+                                     were_enabled.append(hwnd), None)
+            try: fo.commit()
+            finally:
+                for hwnd in were_enabled: win32gui.EnableWindow(hwnd, True)
         if fo.aborted:
             raise SkipError()
     except ifileoperation.errors.UserCancelledError as e:
@@ -174,7 +190,7 @@ def file_operation(operation: FileOperationType,
                 if res: raise ctypes.WinError(res)
             return {}
         return _default_file_operation(operation, sources_dests, allow_undo,
-            ask_confirm, rename_on_collision, silent,)
+            ask_confirm, rename_on_collision, silent, parent)
     # Filter out deletions:
     return {
         source: target
