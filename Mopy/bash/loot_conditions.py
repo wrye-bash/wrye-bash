@@ -391,10 +391,11 @@ def _fn_version(file_path: str, *args: tuple[_CMP_ARG], _bosh) -> bool:
     :param file_path: The file path to check.
     :param args: The version to check against and the comparison operator to
                  use, in any order."""
-    file_path = _process_path(file_path)
-    if (minfos := _bosh.modInfos).check_filename(file_path.s):
+    plugin_path = _process_path(file_path)
+    if (minfos := _bosh.modInfos).check_filename(plugin_path.s):
         # Read version from the description
-        return _version_cmp(minfos.getVersion(file_path.stail) or '0', args)
+        return _version_cmp(minfos.getVersion(plugin_path.stail) or '0', args)
+    # Pass the original string on, _fn_product_version processes it itself
     return _fn_product_version(file_path, *args, msg='Version query was '
         'requested, but the file is not a plugin or executable.')
 
