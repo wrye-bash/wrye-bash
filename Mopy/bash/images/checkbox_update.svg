@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 16 16">
-   <!-- Nexus has a newer file that replaces this package: top right -->
-   <polygon id="update" points="12.5,-0.5 16.5,3.5 14,3.5 14,7.5 11,7.5 11,3.5 8.5,3.5" fill="#2FBF2F" stroke="#003300" stroke-width="0.6" stroke-linejoin="round" />
+   <!-- Nexus has a newer file that replaces this package: a big arrow over
+        the right half, black outlined, so it reads at 16 pixels -->
+   <polygon id="update" points="11.5,-0.5 17,5.5 13.5,5.5 13.5,11 9.5,11 9.5,5.5 6,5.5" fill="#22DD22" stroke="#000000" stroke-width="1" stroke-linejoin="round" />
 </svg>

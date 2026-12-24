@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 16 16">
-   <!-- The package's Nexus page has newer files to look at: top right -->
-   <circle id="maybe" cx="12.5" cy="3.5" r="3.6" fill="#2B6CE0" stroke="#0A2050" stroke-width="0.5" />
-   <path d="M11.1,2.7 A1.45,1.45 0 1 1 13.2,4 L12.6,4.5 L12.6,5.1" fill="none" stroke="#FFFFFF" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
-   <circle cx="12.6" cy="6.25" r="0.55" fill="#FFFFFF" />
+   <!-- The package's Nexus page has newer files to look at: a big question
+        mark over the right half, black outlined like the update arrow -->
+   <path d="M8.6,3.6 A3,3 0 1 1 12.6,6.4 L11.6,7.3 L11.6,8.2" fill="none" stroke="#000000" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+   <circle cx="11.6" cy="10.6" r="1.75" fill="#000000" />
+   <path id="maybe" d="M8.6,3.6 A3,3 0 1 1 12.6,6.4 L11.6,7.3 L11.6,8.2" fill="none" stroke="#3D8BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+   <circle cx="11.6" cy="10.6" r="1" fill="#3D8BFF" />
 </svg>
