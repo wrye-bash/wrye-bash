@@ -36,6 +36,7 @@ from ..paths import FName
 
 __all__ = ['Installer_NexusMenu', 'Installer_ResetModID',
            'Installer_GetModID', 'Installer_IgnoreUpdate',
+           'Installer_CheckForUpdates',
            'Installer_StopIgnoringUpdates', 'Installers_CheckForUpdates',
            'Installers_SetDownloaderLocation', 'has_nexus']
 
@@ -158,6 +159,23 @@ class _NexusPackageLink(_NexusLink, EnabledLink):
     def _changed(self):
         self.idata.hasChanged = True
         self._refresh_list()
+
+class Installer_CheckForUpdates(_NexusPackageLink):
+    """Check only the selected archives for newer files on Nexus."""
+    _text = _('Check for Updates…')
+    _help = _('Ask Nexus for newer files of the selected archives. Uses the '
+              'Wrye Bash Nexus Downloader and your Nexus API key.')
+
+    def _enable(self):
+        return all(inst.is_archive for inst in self.iselected_infos())
+
+    @balt.conversation
+    def Execute(self):
+        code, printed = self._run_check(only=list(self.selected))
+        if code is None:
+            return
+        self._refresh_list()
+        self._report(code, printed)
 
 class Installer_GetModID(_NexusPackageLink):
     """Find the selected archives' Mod IDs on Nexus and remember them."""
