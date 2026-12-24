@@ -74,22 +74,21 @@ class _NexusLink(Installers_Link):
         bass.settings[_DOWNLOADER_KEY] = picked.s
         return picked.s
 
-    def _run_check(self, only=()):
+    def _run_check(self, only=(), doing=''):
         """Run the downloader's check on Bash Installers - all archives, or
-        only these names - under a progress dialog. Returns its exit code
-        (None if it did not run or was cancelled) and what it printed."""
+        only these names - under a progress dialog that says what it is
+        doing and the package it is on. Returns its exit code (None if it
+        did not run or was cancelled) and what it printed."""
         if not (exe := _downloader_path() or self._pick_downloader()):
             return None, ''
         ids = {str(k): mid for k, inst in self.idata.items()
                if inst.is_archive and (mid := mod_info.saved_mod_id(inst))}
-        msg = (_('Checking %(num)d packages on Nexus…') % {
-            'num': len(only)} if only else
-               _('Checking Bash Installers on Nexus…'))
+        doing = doing or _('Checking for updates on Nexus…')
         with balt.Progress(self._check_title, abort=True) as progress:
             try:
                 return wbnexus.run_check(exe, bass.dirs['installers'],
                     wbnexus.game_domain(bush.game.nexusUrl), ids, only,
-                    wait=lambda: progress.pulse(msg))
+                    wait=lambda step: progress.pulse(f'{doing}\n{step}'))
             except CancelError:
                 return None, ''
             except OSError as e:
@@ -190,7 +189,8 @@ class Installer_GetModID(_NexusPackageLink):
     @balt.conversation
     def Execute(self):
         names = list(self.selected)
-        code, printed = self._run_check(only=names)
+        code, printed = self._run_check(only=names,
+            doing=_('Looking up Mod IDs on Nexus…'))
         if code is None or code == 2:
             if code == 2:
                 self._report(code, printed)

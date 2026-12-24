@@ -400,7 +400,8 @@ class Progress(bolt.Progress):
         the user cancelled."""
         if not self.dialog:
             raise StateError('Dialog already destroyed.')
-        if not self.dialog.Pulse(message)[0]:
+        if not self.dialog.Pulse('\n'.join(
+                self._ellipsize(msg) for msg in message.split('\n')))[0]:
             raise CancelError
 
     @staticmethod

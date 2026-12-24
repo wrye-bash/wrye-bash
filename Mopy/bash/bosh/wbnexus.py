@@ -31,6 +31,8 @@ import threading
 import time
 
 RESULTS_NAME = 'wbnexus.json'
+# Starts the lines in which the downloader tells the step it is on
+_PROGRESS = '@progress '
 _FORMAT = 1
 # The file IDs of newer files the user chose to ignore, in the package's
 # extras_dict - not in the results file, which the downloader rewrites
@@ -184,13 +186,22 @@ def run_check(exe: str, installers_dir, domain: str, ids: dict[str, int],
     or only these names - and wait for it to end.
 
     :param ids: archive name -> Mod ID, used before the name's.
-    :param wait: called about ten times a second while it runs; if it
-        raises, the downloader is stopped and the exception goes on.
+    :param wait: called about ten times a second while it runs, with the
+        step it is on (e.g. '12/340 Example.7z', '' before the first); if
+        it raises, the downloader is stopped and the exception goes on.
     :return: the exit code (0 all checked, 1 some not, 2 could not start)
-        and what it printed. OSError if it could not be started."""
+        and what it printed, without the step lines. OSError if it could
+        not be started."""
     from ..env import popen_common
     from ..wbtemp import TempFile
     printed = []
+    step = ['']
+    def _read(lines):
+        for line in lines:
+            if line.startswith(_PROGRESS):
+                step[0] = line[len(_PROGRESS):].strip()
+            else:
+                printed.append(line)
     with TempFile(temp_prefix='wbnexus_ids', temp_suffix='.json') as ids_path:
         with open(ids_path, 'w', encoding='utf-8') as out:
             json.dump(ids, out)
@@ -201,13 +212,13 @@ def run_check(exe: str, installers_dir, domain: str, ids: dict[str, int],
         proc = popen_common(cmd, cwd=os.path.dirname(exe) or None,
                             encoding='utf-8', errors='replace')
         # Read what it prints as it goes, so that a full pipe never stops it
-        reader = threading.Thread(target=lambda: printed.extend(proc.stdout),
+        reader = threading.Thread(target=_read, args=(proc.stdout,),
                                   daemon=True)
         reader.start()
         try:
             while proc.poll() is None:
                 if wait:
-                    wait()
+                    wait(step[0])
                 time.sleep(0.1)
         except BaseException:
             proc.terminate()

@@ -188,6 +188,9 @@ ids = json.load(open(args[args.index('--ids') + 1], encoding='utf-8'))
 only = [args[i + 1] for i, a in enumerate(args) if a == '--only']
 if 'sleep' in only:
     time.sleep(30)
+print('@progress 1/1 A.7z', flush=True)
+if 'slow' in only:
+    time.sleep(1)
 print('ids', sorted(ids.items()), 'only', only)
 json.dump({'format': 1, 'game_domain': game, 'packages': {
     'A.7z': {'size': 1, 'mod_id': ids.get('A.7z', 9)}}},
@@ -211,11 +214,11 @@ def test_run_check(fake_downloader):
     exe, folder = fake_downloader
     results = wbnexus.results_for(folder, _GAME)
     assert results.entry('A.7z', 1) is None # looked just now: no file
-    waited = []
     code, printed = wbnexus.run_check(exe, folder, _GAME, {'A.7z': 5},
-        only=['A.7z'], wait=lambda: waited.append(1))
+        only=['A.7z'], wait=lambda step: None)
     assert code == 1
     assert "ids [('A.7z', 5)] only ['A.7z']" in printed
+    assert '@progress' not in printed
     # Seen at once, though it was looked at less than a second ago
     assert results.entry('A.7z', 1)['mod_id'] == 5
 
@@ -223,7 +226,7 @@ def test_run_check(fake_downloader):
 def test_run_check_stopped(fake_downloader):
     exe, folder = fake_downloader
     class Stop(Exception): pass
-    def _stop(): raise Stop
+    def _stop(_step): raise Stop
     start = time.monotonic()
     with pytest.raises(Stop):
         wbnexus.run_check(exe, folder, _GAME, {}, only=['sleep'], wait=_stop)
@@ -232,3 +235,11 @@ def test_run_check_stopped(fake_downloader):
 def test_run_check_no_exe(tmp_path):
     with pytest.raises(OSError):
         wbnexus.run_check(str(tmp_path / 'missing.exe'), tmp_path, _GAME, {})
+
+@pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
+def test_run_check_tells_the_step(fake_downloader):
+    exe, folder = fake_downloader
+    steps = set()
+    wbnexus.run_check(exe, folder, _GAME, {}, only=['slow'],
+                      wait=steps.add)
+    assert '1/1 A.7z' in steps
