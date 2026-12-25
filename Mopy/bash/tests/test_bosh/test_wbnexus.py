@@ -243,7 +243,7 @@ names = [p['name'] for p in req['packages']]
 def send(**msg):
     print(json.dumps(msg), flush=True)
 if 'fail' in names:
-    send(type='error', message='No API key configured.')
+    send(type='error', message='No Nexus API key is set.')
     sys.exit(2)
 if 'sleep' in names:
     time.sleep(30)
@@ -299,7 +299,7 @@ def test_run_check_a_long_list(fake_downloader):
 def test_run_check_cannot_start(fake_downloader):
     exe, folder = fake_downloader
     code, result, other = wbnexus.run_check(exe, folder, _GAME, [('fail', 0)])
-    assert (code, result, other) == (2, None, 'No API key configured.')
+    assert (code, result, other) == (2, None, 'No Nexus API key is set.')
 
 @pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
 def test_run_check_stopped(fake_downloader):

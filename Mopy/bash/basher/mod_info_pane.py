@@ -51,7 +51,7 @@ class ModInfoPane:
             rows.append(self._field_row(parent, k, title))
         self._use_url = CheckBox(parent, _('Use Custom URL'))
         self._use_url.on_checked.subscribe(self._on_use_url)
-        self._open_url = Button(parent, _('Open at..'),
+        self._open_url = Button(parent, _('Open At..'),
                                 on_click=self._on_open_url)
         url_label, _url_field, url_source = self._field_row(parent, 'url',
             _('Custom URL:'))
@@ -166,7 +166,7 @@ class ModInfoPane:
                 self._desc_source.label_text = _('your text')
             elif self._inst is not None:
                 self._desc_source.label_text = _(
-                    'none in this package - type here to add your own')
+                    'None in this package. Type here to add your own.')
             else:
                 self._desc_source.label_text = ''
         self.comments.modified = False

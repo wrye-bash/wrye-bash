@@ -202,8 +202,8 @@ def package_mark(inst, have_name) -> tuple[str, str]:
                                            'version': version}
     if mark == MAYBE:
         listed = ', '.join(f'{n} ({v})' for _f, n, v in files)
-        return mark, _('Newer files on its Nexus page: %(files)s.') % {
-            'files': listed}
+        return mark, _("Newer files on this mod's Nexus page: "
+                       '%(files)s.') % {'files': listed}
     if skips_checks(inst):
         return '', _('Nexus reports mod not found: Check for Updates '
                      'excludes it.')
@@ -292,11 +292,11 @@ def report_groups(result: dict, files_of) -> list[tuple[str, list[str]]]:
             current.append(name)
     return [
         (_('Update available'), update),
-        (_('Newer files, not marked as an update'), maybe),
-        (_('No newer file'), current),
-        (_('Not identified on its Nexus page'),
+        (_('Newer files, not marked as updates'), maybe),
+        (_('Up to date'), current),
+        (_('Not matched to a file on its Nexus page'),
          list(result.get('unidentified', ()))),
-        (_('Not found on Nexus by MD5'), list(result.get('no_md5_match', ()))),
+        (_('No MD5 match on Nexus'), list(result.get('no_md5_match', ()))),
         (_('Nexus reports mod not found'),
          list(result.get('mod_not_found', ()))),
         (_('Not checked'), [f'{n}: {why}' for n, why in result.get(

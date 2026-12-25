@@ -103,7 +103,7 @@ class _NexusLink(Installers_Link):
         :param left_out: (title, names) of packages that were not sent."""
         if result is None:
             self._showError(_('The Wrye Bash Nexus Downloader could not '
-                              'check:') + f'\n\n{other.strip()}',
+                              'run the check:') + f'\n\n{other.strip()}',
                             title=self._check_title)
             return
         head = summary or (_('All packages were checked.') if code == 0
@@ -138,9 +138,10 @@ class _NexusLink(Installers_Link):
 class Installers_CheckForUpdates(_NexusLink):
     """Check every archive in Bash Installers for newer files on Nexus."""
     _text = _('Check for Updates…')
-    _help = _('Ask Nexus for newer files of the archives in Bash Installers. '
-              'Uses the Wrye Bash Nexus Downloader and your Nexus API key; '
-              'large folders can hit the hourly limit of Nexus.')
+    _help = _('Check Nexus for newer versions of the archives in Bash '
+              'Installers. Uses the Wrye Bash Nexus Downloader and your '
+              'Nexus API key. A large folder can use up the Nexus hourly '
+              'request limit.')
 
     @balt.conversation
     def Execute(self):
@@ -171,7 +172,7 @@ class Installers_SetDownloaderLocation(_NexusLink):
 
     @property
     def link_help(self):
-        return _('Choose the Wrye Bash Nexus Downloader to run. Now: '
+        return _('Choose the Wrye Bash Nexus Downloader to use. Currently: '
                  '%(exe)s') % {'exe': _downloader_path() or _('none')}
 
     def Execute(self):
@@ -199,8 +200,8 @@ class _NexusPackageLink(_NexusLink, EnabledLink):
 class Installer_CheckForUpdates(_NexusPackageLink):
     """Check only the selected archives for newer files on Nexus."""
     _text = _('Check for Updates…')
-    _help = _('Ask Nexus for newer files of the selected archives. Uses the '
-              'Wrye Bash Nexus Downloader and your Nexus API key.')
+    _help = _('Check Nexus for newer versions of the selected archives. '
+              'Uses the Wrye Bash Nexus Downloader and your Nexus API key.')
 
     def _enable(self):
         return all(inst.is_archive for inst in self.iselected_infos())
@@ -216,9 +217,9 @@ class Installer_CheckForUpdates(_NexusPackageLink):
 class Installer_GetModID(_NexusPackageLink):
     """Find the selected archives' Mod IDs on Nexus and remember them."""
     _text = _('Get Mod ID from Nexus')
-    _help = _('Find the selected archives on Nexus - by the Mod ID they '
-              'have, else by their MD5 - and remember the Mod ID, so that '
-              'checks for updates and Open At.. use it.')
+    _help = _('Look up the selected archives on Nexus, by Mod ID if they '
+              'have one and by MD5 hash if not, and save the Mod ID for '
+              'Check for Updates and Open At.. to use.')
 
     def _enable(self):
         return all(inst.is_archive for inst in self.iselected_infos())
@@ -258,9 +259,9 @@ class Installer_GetModID(_NexusPackageLink):
 class Installer_ResetModID(OneItemLink, _NexusPackageLink):
     """Forget the Mod ID typed in Mod Information or found on Nexus."""
     _text = _('Reset Mod ID')
-    _help = _('Forget the Mod ID you typed or Nexus found for this package, '
-              'so the one it comes with (fomod\\info.xml or its name) is '
-              'used again.')
+    _help = _('Discard the Mod ID you typed or Nexus found for this '
+              'package, and use the one from its fomod\\info.xml or file '
+              'name instead.')
 
     def _enable(self):
         return super()._enable() and mod_info.has_saved_mod_id(
@@ -274,8 +275,8 @@ class Installer_IgnoreUpdate(_NexusPackageLink):
     """Hide the arrow or question mark of the selected packages until a
     newer file than those shown now is uploaded."""
     _text = _('Ignore Update')
-    _help = _('Hide the update mark of the selected packages. A file '
-              'uploaded later brings it back.')
+    _help = _('Hide the update mark on the selected packages. It returns if '
+              'a newer file is uploaded.')
 
     def _marked(self):
         for inst in self.iselected_infos():
@@ -296,7 +297,7 @@ class Installer_StopIgnoringUpdates(_NexusPackageLink):
     """Show the update marks the user ignored on the selected packages
     again."""
     _text = _('Stop Ignoring Updates')
-    _help = _('Show the update marks you ignored on the selected packages '
+    _help = _('Show the ignored update marks on the selected packages '
               'again.')
 
     def _enable(self):
@@ -312,8 +313,9 @@ class Installer_ResumeUpdateChecks(_NexusPackageLink):
     """Let Check for Updates include the selected packages again, after
     Nexus reported their mod not found."""
     _text = _('Resume Update Checks')
-    _help = _('Nexus reported the mod of the selected packages not found, '
-              'so Check for Updates excludes them. Include them again.')
+    _help = _('Include the selected packages in Check for Updates again. '
+              'They are excluded because Nexus reports their mod not '
+              'found.')
 
     def _enable(self):
         return any(wbnexus.skips_checks(inst)
