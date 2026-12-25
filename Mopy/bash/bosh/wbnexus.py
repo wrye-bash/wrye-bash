@@ -192,12 +192,17 @@ def package_files(inst, have_name) -> tuple[str, list[tuple]]:
     """nexus_mark for a package in this game's Bash Installers."""
     return nexus_mark(package_entry(inst), ignored_file_ids(inst), have_name)
 
-def download_item(inst, have_name) -> dict | None:
+def _have_nothing(_name):
+    return False
+
+def download_item(inst, have_name, again=False) -> dict | None:
     """What to ask the downloader for, for the update the package's arrow
     shows: {'mod_id', 'file_id'}; for several files {'mod_id', 'package',
     'choices'}, and the downloader asks which to download. None if the
-    arrow shows none."""
-    mark, files = package_files(inst, have_name)
+    arrow shows none. With again, also when an update is in Bash
+    Installers already, which hides the arrow: the user may want it
+    again. The downloader never overwrites a file that is there."""
+    mark, files = package_files(inst, _have_nothing if again else have_name)
     if mark != UPDATE:
         return None
     mod_id = package_entry(inst).get('mod_id')
@@ -209,11 +214,11 @@ def download_item(inst, have_name) -> dict | None:
     return {'mod_id': mod_id, 'package': str(inst.fn_key), 'choices': [
         {'file_id': f, 'file_name': n, 'version': v} for f, n, v in files]}
 
-def download_items(insts, have_name) -> list[dict]:
+def download_items(insts, have_name, again=False) -> list[dict]:
     """download_item for each of these packages, each file once."""
     items = {}
     for inst in insts:
-        if (item := download_item(inst, have_name)) is not None:
+        if (item := download_item(inst, have_name, again)) is not None:
             items.setdefault((item['mod_id'], item.get('file_id') or tuple(
                 c['file_id'] for c in item['choices'])), item)
     return list(items.values())

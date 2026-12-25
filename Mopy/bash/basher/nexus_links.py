@@ -245,7 +245,8 @@ class Installer_CheckForUpdates(_NexusPackageLink):
         self._report(code, result, other)
 
 class Installer_DownloadUpdate(_NexusPackageLink):
-    """Download the updates the arrows of the selected packages show."""
+    """Download the updates the last check found for the selected
+    packages, even one that is in Bash Installers already."""
     _text = _('Download Update')
     _help = _('Download the updates of the selected packages, using the '
               'Wrye Bash Nexus Downloader. Requires a Nexus Premium '
@@ -253,7 +254,7 @@ class Installer_DownloadUpdate(_NexusPackageLink):
 
     def _files(self):
         return wbnexus.download_items(self.iselected_infos(),
-                                      self._have_name)
+                                      self._have_name, again=True)
 
     def _enable(self):
         return bool(self._files())

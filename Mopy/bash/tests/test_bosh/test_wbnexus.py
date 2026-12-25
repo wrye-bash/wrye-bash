@@ -269,6 +269,11 @@ def test_download_item(tmp_path, monkeypatch):
                                                   'file_id': 22}
     assert item(_Inst('A.7z', 100, ignored=[22]), _no_name) is None
     assert item(_Inst('A.7z', 100), lambda n: n == 'A2.7z') is None # has it
+    assert item(_Inst('A.7z', 100), lambda n: n == 'A2.7z', again=True) == \
+           {'mod_id': 5, 'file_id': 22}
+    assert item(_Inst('A.7z', 100, ignored=[22]), _no_name,
+                again=True) is None
+    assert item(_Inst('B.7z', 100), _no_name, again=True) is None
     assert item(_Inst('B.7z', 100), _no_name) is None
     assert item(_Inst('C.7z', 100), _no_name) is None
 
@@ -283,6 +288,15 @@ def test_download_items_with_choices(tmp_path, monkeypatch):
     insts = [_Inst(n, 100) for n in ('A.7z', 'Again.7z', 'B.7z',
                                      'B again.7z')]
     assert wbnexus.download_items(insts, _no_name) == [
+        {'mod_id': 5, 'package': 'A.7z', 'choices': [
+            {'file_id': 22, 'file_name': 'A2.7z', 'version': '2'},
+            {'file_id': 23, 'file_name': 'A3.7z', 'version': '2'}]},
+        {'mod_id': 6, 'file_id': 24}]
+    # one of a choice is here: the arrow is gone, Download Update still
+    # asks for all of them
+    have = {'A2.7z', 'B2.7z'}.__contains__
+    assert wbnexus.download_items(insts, have) == []
+    assert wbnexus.download_items(insts, have, again=True) == [
         {'mod_id': 5, 'package': 'A.7z', 'choices': [
             {'file_id': 22, 'file_name': 'A2.7z', 'version': '2'},
             {'file_id': 23, 'file_name': 'A3.7z', 'version': '2'}]},
