@@ -146,6 +146,16 @@ def test_mark_update_ignored_or_present():
     assert nexus_mark(ent, frozenset({3}), _no_name) == ('', [])
     assert nexus_mark(ent, frozenset(), lambda n: n == 'New.7z') == ('', [])
 
+def test_mark_choices():
+    ent = _entry(choices=[_new(3, 'A.7z'), _new(4, 'B.7z'), 'junk'])
+    assert nexus_mark(ent, frozenset(), _no_name) == (
+        UPDATE, [(3, 'A.7z', '2.0'), (4, 'B.7z', '2.0')])
+    assert nexus_mark(ent, frozenset({3}), _no_name) == (
+        UPDATE, [(4, 'B.7z', '2.0')])
+    assert nexus_mark(ent, frozenset({3, 4}), _no_name) == ('', [])
+    # one of them is in Bash Installers: the choice was made
+    assert nexus_mark(ent, frozenset(), lambda n: n == 'B.7z') == ('', [])
+
 def test_mark_maybe():
     ent = _entry(maybe=[_new(4, 'A.7z'), _new(5, 'B.7z'), 'junk'])
     assert nexus_mark(ent, frozenset({4}), _no_name) == (
@@ -190,6 +200,11 @@ def test_package_mark(tmp_path, monkeypatch):
     assert wbnexus.package_mark(_Inst(_NAME, 99), _no_name) == ('', '')
     mark, text = wbnexus.package_mark(_Inst(_GONE, 100), _no_name)
     assert mark == '' and 'not found' in text
+    _write(tmp_path, packages={_NAME: _entry(choices=[
+        _new(3, 'A.7z', '2'), _new(4, 'B.7z', '3')])}, mtime=1_000_000)
+    wbnexus.game_results().look_again()
+    mark, text = wbnexus.package_mark(_Inst(_NAME, 100), _no_name)
+    assert mark == UPDATE and 'A.7z (2), B.7z (3)' in text
     monkeypatch.setattr(bush.game, 'nexusUrl', '')
     assert wbnexus.package_mark(_Inst(_NAME, 100), _no_name) == ('', '')
 
@@ -225,13 +240,16 @@ def test_resume_checks(tmp_path, monkeypatch):
 
 def test_report_groups():
     marks = {'U.7z': (UPDATE, [(3, 'U2.7z', '2')]),
+             'P.7z': (UPDATE, [(6, 'P2.7z', '2'), (7, 'P3.7z', '2')]),
              'M.7z': (MAYBE, [(4, 'M2.7z', '2'), (5, 'M3.7z', '3')])}
-    result = {'checked': ['U.7z', 'M.7z', 'C.7z'], 'unidentified': ['I.7z'],
+    result = {'checked': ['U.7z', 'P.7z', 'M.7z', 'C.7z'],
+              'unidentified': ['I.7z'],
               'no_md5_match': ['X.7z'], 'mod_not_found': ['G.7z'],
               'not_checked': [['N.7z', 'Nexus API Error 500']]}
     groups = wbnexus.report_groups(result, lambda n: marks.get(n, ('', [])))
     assert [items for _title, items in groups] == [
-        ['U.7z\n      -> U2.7z'], ['M.7z\n      ?  M2.7z\n      ?  M3.7z'],
+        ['U.7z\n      -> U2.7z'], ['P.7z\n      -> P2.7z\n      -> P3.7z'],
+        ['M.7z\n      ?  M2.7z\n      ?  M3.7z'],
         ['C.7z'], ['I.7z'], ['X.7z'], ['G.7z'],
         ['N.7z: Nexus API Error 500']]
 
@@ -240,19 +258,35 @@ def test_saved_name():
            'Mod_ Part 2 _beta__.7z'
     assert wbnexus.saved_name('Plain-1-0.7z') == 'Plain-1-0.7z'
 
-def test_update_file(tmp_path, monkeypatch):
+def test_download_item(tmp_path, monkeypatch):
     _use_folder(monkeypatch, tmp_path)
     _write(tmp_path, packages={
         'A.7z': _entry(mod_id=5, update=_new(22, 'A2.7z')),
         'B.7z': _entry(mod_id=5, maybe=[_new(23, 'B2.7z')]),
         'C.7z': _entry(mod_id=0, update=_new(24, 'C2.7z'))})
-    assert wbnexus.update_file(_Inst('A.7z', 100), _no_name) == (5, 22)
-    assert wbnexus.update_file(_Inst('A.7z', 100, ignored=[22]),
-                               _no_name) is None
-    assert wbnexus.update_file(_Inst('A.7z', 100),
-                               lambda n: n == 'A2.7z') is None # has it
-    assert wbnexus.update_file(_Inst('B.7z', 100), _no_name) is None
-    assert wbnexus.update_file(_Inst('C.7z', 100), _no_name) is None
+    item = wbnexus.download_item
+    assert item(_Inst('A.7z', 100), _no_name) == {'mod_id': 5,
+                                                  'file_id': 22}
+    assert item(_Inst('A.7z', 100, ignored=[22]), _no_name) is None
+    assert item(_Inst('A.7z', 100), lambda n: n == 'A2.7z') is None # has it
+    assert item(_Inst('B.7z', 100), _no_name) is None
+    assert item(_Inst('C.7z', 100), _no_name) is None
+
+def test_download_items_with_choices(tmp_path, monkeypatch):
+    _use_folder(monkeypatch, tmp_path)
+    two = [_new(22, 'A2.7z', '2'), _new(23, 'A3.7z', '2')]
+    _write(tmp_path, packages={
+        'A.7z': _entry(mod_id=5, choices=two),
+        'Again.7z': _entry(mod_id=5, choices=two),
+        'B.7z': _entry(mod_id=6, update=_new(24, 'B2.7z')),
+        'B again.7z': _entry(mod_id=6, update=_new(24, 'B2.7z'))})
+    insts = [_Inst(n, 100) for n in ('A.7z', 'Again.7z', 'B.7z',
+                                     'B again.7z')]
+    assert wbnexus.download_items(insts, _no_name) == [
+        {'mod_id': 5, 'package': 'A.7z', 'choices': [
+            {'file_id': 22, 'file_name': 'A2.7z', 'version': '2'},
+            {'file_id': 23, 'file_name': 'A3.7z', 'version': '2'}]},
+        {'mod_id': 6, 'file_id': 24}]
 
 def test_mark_knows_saved_names(tmp_path, monkeypatch):
     _use_folder(monkeypatch, tmp_path)
@@ -297,6 +331,18 @@ def test_place_updates(tmp_path, monkeypatch):
     assert idata['A_ 2.7z'].extras_dict == {
         NEXUS_KEY: {'mod_id': 5, 'file_id': 22}}
     assert idata['D.7z'].extras_dict == {}
+
+def test_place_updates_of_a_choice(tmp_path, monkeypatch):
+    """Each file picked from a choice goes below the package."""
+    _use_folder(monkeypatch, tmp_path)
+    _write(tmp_path, packages={'A.7z': _entry(mod_id=5, choices=[
+        _new(22, 'A2.7z'), _new(23, 'A3.7z')])})
+    idata = _IData('A.7z', 'B.7z', 'A3.7z')
+    wbnexus.place_updates(idata, {'A3.7z'})
+    assert idata.sorted_keys() == ['A.7z', 'A3.7z', 'B.7z']
+    from ...bosh.mod_info import NEXUS_KEY
+    assert idata['A3.7z'].extras_dict == {
+        NEXUS_KEY: {'mod_id': 5, 'file_id': 23}}
 
 def test_place_updates_below_the_lowest(tmp_path, monkeypatch):
     _use_folder(monkeypatch, tmp_path)
@@ -369,12 +415,14 @@ def test_start_downloads(tmp_path):
     script.write_text(_FAKE_WINDOW, encoding='utf-8')
     bat = tmp_path / 'window.bat'
     bat.write_text(f'@"{sys.executable}" "{script}" %*\n', encoding='utf-8')
-    proc = wbnexus.start_downloads(str(bat), tmp_path, _GAME,
-                                   [(1, 2), (3, 4)])
+    files = [{'mod_id': 1, 'file_id': 2}, {'mod_id': 3, 'package': 'P.7z',
+             'choices': [{'file_id': 4, 'file_name': 'Ü.7z', 'version': '2'},
+                         {'file_id': 5, 'file_name': 'V.7z', 'version': ''}]}]
+    proc = wbnexus.start_downloads(str(bat), tmp_path, _GAME, files)
     assert proc.wait(30) == 0
     assert json.loads((tmp_path / 'request.json').read_text(
         encoding='utf-8')) == {'folder': str(tmp_path), 'game': _GAME,
-        'files': [{'mod_id': 1, 'file_id': 2}, {'mod_id': 3, 'file_id': 4}]}
+                               'files': files}
 
 @pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
 def test_run_check(fake_downloader):

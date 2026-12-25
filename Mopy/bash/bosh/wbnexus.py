@@ -129,10 +129,22 @@ def _newer(item):
         return fid, name, str(item.get('version', ''))
     return None
 
+def _updates_of(entry) -> list[tuple]:
+    """The files that replace a package, from its entry: its update, or the
+    choices when the author marked its file as replaced by several - the
+    downloader asks which to download. As (file ID, name, version)."""
+    choices = entry.get('choices')
+    if isinstance(choices, list) and (
+            files := [n for n in map(_newer, choices) if n is not None]):
+        return files
+    upd = _newer(entry.get('update'))
+    return [] if upd is None else [upd]
+
 def nexus_mark(entry, ignored, have_name) -> tuple[str, list[tuple]]:
-    """The mark for a package's icon from its entry: UPDATE with the file
-    that replaces it, MAYBE with the newer files its page has, or '' -
-    leaving out ignored files and files already in Bash Installers.
+    """The mark for a package's icon from its entry: UPDATE with the files
+    that replace it (_updates_of), MAYBE with the newer files its page has,
+    or '' - leaving out ignored files, and files already in Bash
+    Installers: one of a choice there means the choice was made.
 
     :param ignored: the file IDs the user chose to ignore.
     :param have_name: tells if a file name is in Bash Installers.
@@ -142,8 +154,11 @@ def nexus_mark(entry, ignored, have_name) -> tuple[str, list[tuple]]:
     def _wanted(new):
         return new and new[0] not in ignored and not have_name(
             saved_name(new[1]))
-    if (upd := _newer(entry.get('update'))) is not None:
-        return (UPDATE, [upd]) if _wanted(upd) else ('', [])
+    if updates := _updates_of(entry):
+        if any(have_name(saved_name(n)) for _f, n, _v in updates):
+            return '', []
+        updates = [u for u in updates if u[0] not in ignored]
+        return (UPDATE, updates) if updates else ('', [])
     maybe = entry.get('maybe')
     maybe = [n for n in map(_newer, maybe if isinstance(maybe, list) else ())
              if _wanted(n)]
@@ -177,9 +192,11 @@ def package_files(inst, have_name) -> tuple[str, list[tuple]]:
     """nexus_mark for a package in this game's Bash Installers."""
     return nexus_mark(package_entry(inst), ignored_file_ids(inst), have_name)
 
-def update_file(inst, have_name) -> tuple[int, int] | None:
-    """(Mod ID, file ID) of the update the package's arrow shows; None if
-    it shows none."""
+def download_item(inst, have_name) -> dict | None:
+    """What to ask the downloader for, for the update the package's arrow
+    shows: {'mod_id', 'file_id'}; for several files {'mod_id', 'package',
+    'choices'}, and the downloader asks which to download. None if the
+    arrow shows none."""
     mark, files = package_files(inst, have_name)
     if mark != UPDATE:
         return None
@@ -187,7 +204,19 @@ def update_file(inst, have_name) -> tuple[int, int] | None:
     if not isinstance(mod_id, int) or isinstance(mod_id, bool) or \
             mod_id <= 0:
         return None
-    return mod_id, files[0][0]
+    if len(files) == 1:
+        return {'mod_id': mod_id, 'file_id': files[0][0]}
+    return {'mod_id': mod_id, 'package': str(inst.fn_key), 'choices': [
+        {'file_id': f, 'file_name': n, 'version': v} for f, n, v in files]}
+
+def download_items(insts, have_name) -> list[dict]:
+    """download_item for each of these packages, each file once."""
+    items = {}
+    for inst in insts:
+        if (item := download_item(inst, have_name)) is not None:
+            items.setdefault((item['mod_id'], item.get('file_id') or tuple(
+                c['file_id'] for c in item['choices'])), item)
+    return list(items.values())
 
 def skips_checks(inst, mod_id: int | None = None) -> bool:
     """True if full checks leave this package out: its last check found
@@ -215,6 +244,10 @@ def package_mark(inst, have_name) -> tuple[str, str]:
 
     :param have_name: tells if a file name is in Bash Installers."""
     mark, files = package_files(inst, have_name)
+    if mark == UPDATE and len(files) > 1:
+        listed = ', '.join(f'{n} ({v})' for _f, n, v in files)
+        return mark, _('Updates on Nexus: %(files)s. Download Update asks '
+                       'which to download.') % {'files': listed}
     if mark == UPDATE:
         _fid, name, version = files[0]
         return mark, _('Update on Nexus: %(file_name)s (version '
@@ -298,18 +331,17 @@ def run_check(exe: str, installers_dir, domain: str,
     return proc.returncode, result[0], '\n'.join(other)
 
 def start_downloads(exe: str, installers_dir, domain: str,
-                    files: list[tuple[int, int]]):
+                    files: list[dict]):
     """Have the downloader download these files into Bash Installers, in
     its own window, which comes to the front. Does not wait for it: a
     refresh that finds a new package places it (place_updates).
 
-    :param files: (Mod ID, file ID) of each file.
+    :param files: what to download, as download_items gives it.
     :return: the process started; OSError if it could not be started."""
     import subprocess
     from ..env import popen_common
     request = json.dumps({'folder': os.fspath(installers_dir),
-                          'game': domain, 'files': [
-        {'mod_id': m, 'file_id': f} for m, f in files]})
+                          'game': domain, 'files': files})
     # No startupinfo: the shared one hides the window of what it starts
     proc = popen_common([exe, '--download-list'], stdin=subprocess.PIPE,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -340,13 +372,13 @@ def place_updates(idata, new_keys) -> set:
         return set()
     below = {} # new archive -> (package it updates, its order, IDs)
     for key, inst in idata.items():
-        if key in new_keys or (ent := package_entry(inst)) is None or (
-                upd := _newer(ent.get('update'))) is None:
+        if key in new_keys or (ent := package_entry(inst)) is None:
             continue
-        if (fn_new := new.get(saved_name(upd[1]).lower())) is None:
-            continue
-        if (prev := below.get(fn_new)) is None or inst.order > prev[1]:
-            below[fn_new] = key, inst.order, ent.get('mod_id'), upd[0]
+        for file_id, name, _version in _updates_of(ent):
+            if (fn_new := new.get(saved_name(name).lower())) is None:
+                continue
+            if (prev := below.get(fn_new)) is None or inst.order > prev[1]:
+                below[fn_new] = key, inst.order, ent.get('mod_id'), file_id
     if not below:
         return set()
     orders = {k: v.order for k, v in idata.items()}
@@ -361,17 +393,20 @@ def report_groups(result: dict, files_of) -> list[tuple[str, list[str]]]:
     """The groups of a check's report: (title, lines).
 
     :param files_of: archive name -> the nexus_mark of its package."""
-    update, maybe, current = [], [], []
+    update, choices, maybe, current = [], [], [], []
     for name in result.get('checked', ()):
         mark, files = files_of(name)
         if mark == UPDATE:
-            update.append(f'{name}\n      -> {files[0][1]}')
+            (update if len(files) == 1 else choices).append(
+                '\n      -> '.join([name, *(f[1] for f in files)]))
         elif mark == MAYBE:
             maybe.append('\n      ?  '.join([name, *(f[1] for f in files)]))
         else:
             current.append(name)
     return [
         (_('Update available'), update),
+        (_('More than one update - you choose when downloading'),
+         choices),
         (_('Newer files, not marked as updates'), maybe),
         (_('Up to date'), current),
         (_('Not matched to a file on its Nexus page'),

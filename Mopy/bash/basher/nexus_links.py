@@ -56,12 +56,6 @@ def _downloader_path() -> str:
     in_apps = bass.dirs['mopy'].join('Apps', _DOWNLOADER_NAME)
     return in_apps.s if in_apps.is_file() else ''
 
-def _update_files(insts, have_name) -> list[tuple[int, int]]:
-    """(Mod ID, file ID) of the update each of these packages' arrows
-    shows, each once."""
-    return list(dict.fromkeys(f for inst in insts if (
-        f := wbnexus.update_file(inst, have_name)) is not None))
-
 class _NexusLink(Installers_Link):
     """Runs the downloader: its update check, or its downloads."""
     _check_title = _('Check for Updates')
@@ -106,8 +100,9 @@ class _NexusLink(Installers_Link):
         return code, result, other
 
     def _download(self, files):
-        """Have the downloader download these files - (Mod ID, file ID) -
-        into Bash Installers, in its own window."""
+        """Have the downloader download these files - as
+        wbnexus.download_items gives them - into Bash Installers, in its
+        own window."""
         if not (exe := _downloader_path() or self._pick_downloader()):
             return
         try:
@@ -194,8 +189,8 @@ class Installers_DownloadUpdates(_NexusLink):
               'Premium account.')
 
     def Execute(self):
-        if not (files := _update_files(self.idata.values(),
-                                       self._have_name)):
+        if not (files := wbnexus.download_items(self.idata.values(),
+                                                self._have_name)):
             self._showInfo(_('No package has an update to download.'),
                            title=self._download_title)
             return
@@ -257,7 +252,8 @@ class Installer_DownloadUpdate(_NexusPackageLink):
               'account.')
 
     def _files(self):
-        return _update_files(self.iselected_infos(), self._have_name)
+        return wbnexus.download_items(self.iselected_infos(),
+                                      self._have_name)
 
     def _enable(self):
         return bool(self._files())
