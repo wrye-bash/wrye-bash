@@ -243,11 +243,8 @@ def reset_mod_id(inst) -> bool:
         changed = True
     return changed
 
-def saved_mod_id(inst) -> int:
-    """The Mod ID to hand the downloader for this package: typed, from
-    Nexus or from info.xml - not the one in its name, which the downloader
-    reads itself. 0 if none."""
-    info = resolve(inst, cached_read(inst))
-    if info.mod_id.value and info.mod_id.source != src_name():
-        return int(info.mod_id.value)
-    return 0
+def mod_id(inst) -> int:
+    """The package's Mod ID from its strongest source - typed, from Nexus,
+    from info.xml or from its name - as a number; 0 if none."""
+    value = resolve(inst, cached_read(inst)).mod_id.value
+    return int(value) if _is_number(value) else 0

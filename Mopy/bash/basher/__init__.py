@@ -2223,6 +2223,7 @@ class InstallersList(UIList):
                 is_dir = icon_key.endswith('.dir')
                 icon_key = f'{icon_key.removesuffix(".dir")}{mark}' + (
                     '.dir' if is_dir else '')
+            if mark_text:
                 self.mouseTexts[item_key] = ' '.join(filter(None, (
                     self.mouseTexts.get(item_key, ''), mark_text)))
         # the image keys are passed as a tuple

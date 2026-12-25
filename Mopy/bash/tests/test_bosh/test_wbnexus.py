@@ -29,8 +29,8 @@ import time
 import pytest
 
 from ...bosh import wbnexus
-from ...bosh.wbnexus import MAYBE, RESULTS_NAME, UPDATE, NexusResults, \
-    game_domain, nexus_mark
+from ...bosh.wbnexus import MAYBE, NOT_FOUND_KEY, RESULTS_NAME, UPDATE, \
+    NexusResults, game_domain, nexus_mark
 
 _GAME = 'examplegame'
 _NAME = 'Example Mod 1 1.0 2026-01-01T00-00Z abc.7z'
@@ -176,25 +176,73 @@ def test_package_mark(tmp_path, monkeypatch):
     assert wbnexus.package_mark(_Inst(_NAME, 100, ignored=[3]),
                                 _no_name) == ('', '')
     assert wbnexus.package_mark(_Inst(_NAME, 99), _no_name) == ('', '')
+    gone = _Inst('Gone Mod-111-1-0-1600000001.7z', 100)
+    gone.extras_dict[NOT_FOUND_KEY] = 111
+    mark, text = wbnexus.package_mark(gone, _no_name)
+    assert mark == '' and 'not found' in text
     monkeypatch.setattr(bush.game, 'nexusUrl', '')
     assert wbnexus.package_mark(_Inst(_NAME, 100), _no_name) == ('', '')
 
+def test_skips_checks():
+    inst = _Inst('Example Mod-111-1-0-1600000001.7z', 1)
+    assert not wbnexus.skips_checks(inst)
+    inst.extras_dict[NOT_FOUND_KEY] = 111
+    assert wbnexus.skips_checks(inst)
+    assert not wbnexus.skips_checks(inst, 222) # its Mod ID is another now
+    inst.extras_dict[NOT_FOUND_KEY] = 222
+    assert not wbnexus.skips_checks(inst)
+
+class _Pkg:
+    def __init__(self, **extras):
+        self.extras_dict = dict(extras)
+
+def test_note_not_found():
+    gone, back, lookup = _Pkg(), _Pkg(**{NOT_FOUND_KEY: 7}), _Pkg()
+    insts = {'gone.7z': gone, 'back.7z': back, 'renamed.7z': lookup}
+    def inst_of(name): return insts.get(name.lower())
+    sent = [('Gone.7z', 5), ('Back.7z', 7), ('Renamed.7z', 0)]
+    result = {'mod_not_found': ['Gone.7z', 'Renamed.7z'],
+              'checked': ['Back.7z'], 'unidentified': []}
+    assert wbnexus.note_not_found(sent, result, inst_of)
+    assert gone.extras_dict == {NOT_FOUND_KEY: 5}
+    assert back.extras_dict == {}
+    assert lookup.extras_dict == {} # no Mod ID was sent: nothing to skip
+    assert not wbnexus.note_not_found(sent, result, inst_of) # no change
+
+def test_report_groups():
+    marks = {'U.7z': (UPDATE, [(3, 'U2.7z', '2')]),
+             'M.7z': (MAYBE, [(4, 'M2.7z', '2'), (5, 'M3.7z', '3')])}
+    result = {'checked': ['U.7z', 'M.7z', 'C.7z'], 'unidentified': ['I.7z'],
+              'no_md5_match': ['X.7z'], 'mod_not_found': ['G.7z'],
+              'not_checked': [['N.7z', 'Nexus API Error 500']]}
+    groups = wbnexus.report_groups(result, lambda n: marks.get(n, ('', [])))
+    assert [items for _title, items in groups] == [
+        ['U.7z\n      -> U2.7z'], ['M.7z\n      ?  M2.7z\n      ?  M3.7z'],
+        ['C.7z'], ['I.7z'], ['X.7z'], ['G.7z'],
+        ['N.7z: Nexus API Error 500']]
+
 # Running the downloader ------------------------------------------------------
 _FAKE = """import json, sys, time
-args = sys.argv[1:]
-assert args[0] == '--check-updates', args
-folder, game = args[1], args[2]
-ids = json.load(open(args[args.index('--ids') + 1], encoding='utf-8'))
-only = [args[i + 1] for i, a in enumerate(args) if a == '--only']
-if 'sleep' in only:
+assert sys.argv[1:] == ['--check-list'], sys.argv
+req = json.loads(sys.stdin.buffer.read())
+names = [p['name'] for p in req['packages']]
+def send(**msg):
+    print(json.dumps(msg), flush=True)
+if 'fail' in names:
+    send(type='error', message='No API key configured.')
+    sys.exit(2)
+if 'sleep' in names:
     time.sleep(30)
-print('@progress 1/1 A.7z', flush=True)
-if 'slow' in only:
+send(type='progress', done=1, total=1, name=names[0])
+if 'slow' in names:
     time.sleep(1)
-print('ids', sorted(ids.items()), 'only', only)
-json.dump({'format': 1, 'game_domain': game, 'packages': {
-    'A.7z': {'size': 1, 'mod_id': ids.get('A.7z', 9)}}},
-    open(folder + '/wbnexus.json', 'w', encoding='utf-8'))
+print('not json')
+json.dump({'format': 1, 'game_domain': req['game'], 'packages': {
+    p['name']: {'size': 1, 'mod_id': p.get('mod_id') or 9}
+    for p in req['packages']}},
+    open(req['folder'] + '/wbnexus.json', 'w', encoding='utf-8'))
+send(type='result', checked=names, unidentified=[], no_md5_match=[],
+     mod_not_found=[], no_mod_id=[], not_checked=[['X.7z', 'why']])
 sys.exit(1)
 """
 
@@ -214,13 +262,30 @@ def test_run_check(fake_downloader):
     exe, folder = fake_downloader
     results = wbnexus.results_for(folder, _GAME)
     assert results.entry('A.7z', 1) is None # looked just now: no file
-    code, printed = wbnexus.run_check(exe, folder, _GAME, {'A.7z': 5},
-        only=['A.7z'], wait=lambda step: None)
+    code, result, other = wbnexus.run_check(exe, folder, _GAME,
+        [('A.7z', 5), ('B.7z', 0)], wait=lambda step: None)
     assert code == 1
-    assert "ids [('A.7z', 5)] only ['A.7z']" in printed
-    assert '@progress' not in printed
+    assert result['checked'] == ['A.7z', 'B.7z']
+    assert result['not_checked'] == [['X.7z', 'why']]
+    assert other == 'not json'
     # Seen at once, though it was looked at less than a second ago
     assert results.entry('A.7z', 1)['mod_id'] == 5
+
+@pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
+def test_run_check_a_long_list(fake_downloader):
+    exe, folder = fake_downloader
+    # About 150 KB: more than a pipe holds at once
+    names = [f'Package {i:04d} with a fairly long name.7z'
+             for i in range(3000)]
+    _code, result, _other = wbnexus.run_check(exe, folder, _GAME,
+        [(n, i) for i, n in enumerate(names, 1)])
+    assert result['checked'] == names
+
+@pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
+def test_run_check_cannot_start(fake_downloader):
+    exe, folder = fake_downloader
+    code, result, other = wbnexus.run_check(exe, folder, _GAME, [('fail', 0)])
+    assert (code, result, other) == (2, None, 'No API key configured.')
 
 @pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
 def test_run_check_stopped(fake_downloader):
@@ -229,17 +294,16 @@ def test_run_check_stopped(fake_downloader):
     def _stop(_step): raise Stop
     start = time.monotonic()
     with pytest.raises(Stop):
-        wbnexus.run_check(exe, folder, _GAME, {}, only=['sleep'], wait=_stop)
+        wbnexus.run_check(exe, folder, _GAME, [('sleep', 0)], wait=_stop)
     assert time.monotonic() - start < 10
 
 def test_run_check_no_exe(tmp_path):
     with pytest.raises(OSError):
-        wbnexus.run_check(str(tmp_path / 'missing.exe'), tmp_path, _GAME, {})
+        wbnexus.run_check(str(tmp_path / 'missing.exe'), tmp_path, _GAME, [])
 
 @pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
 def test_run_check_tells_the_step(fake_downloader):
     exe, folder = fake_downloader
     steps = set()
-    wbnexus.run_check(exe, folder, _GAME, {}, only=['slow'],
-                      wait=steps.add)
-    assert '1/1 A.7z' in steps
+    wbnexus.run_check(exe, folder, _GAME, [('slow', 0)], wait=steps.add)
+    assert '1/1 slow' in steps

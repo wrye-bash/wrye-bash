@@ -36,7 +36,7 @@ from ..paths import FName
 
 __all__ = ['Installer_NexusMenu', 'Installer_ResetModID',
            'Installer_GetModID', 'Installer_IgnoreUpdate',
-           'Installer_CheckForUpdates',
+           'Installer_CheckForUpdates', 'Installer_ResumeUpdateChecks',
            'Installer_StopIgnoringUpdates', 'Installers_CheckForUpdates',
            'Installers_SetDownloaderLocation', 'has_nexus']
 
@@ -74,41 +74,61 @@ class _NexusLink(Installers_Link):
         bass.settings[_DOWNLOADER_KEY] = picked.s
         return picked.s
 
-    def _run_check(self, only=(), doing=''):
-        """Run the downloader's check on Bash Installers - all archives, or
-        only these names - under a progress dialog that says what it is
-        doing and the package it is on. Returns its exit code (None if it
-        did not run or was cancelled) and what it printed."""
+    def _run_check(self, packages, doing=''):
+        """Have the downloader check these packages - (name, Mod ID or 0) -
+        under a progress dialog that says what it is doing and the package
+        it is on, then note the ones whose mod Nexus reported not found.
+        Returns the exit code (None if it did not run or was cancelled),
+        the result it sent (None if none) and its other messages."""
         if not (exe := _downloader_path() or self._pick_downloader()):
-            return None, ''
-        ids = {str(k): mid for k, inst in self.idata.items()
-               if inst.is_archive and (mid := mod_info.saved_mod_id(inst))}
+            return None, None, ''
         doing = doing or _('Checking for updates on Nexus…')
         with balt.Progress(self._check_title, abort=True) as progress:
             try:
-                return wbnexus.run_check(exe, bass.dirs['installers'],
-                    wbnexus.game_domain(bush.game.nexusUrl), ids, only,
+                code, result, other = wbnexus.run_check(exe,
+                    bass.dirs['installers'],
+                    wbnexus.game_domain(bush.game.nexusUrl), packages,
                     wait=lambda step: progress.pulse(f'{doing}\n{step}'))
             except CancelError:
-                return None, ''
+                return None, None, ''
             except OSError as e:
                 self._showError(_('Could not start %(exe)s:\n%(error)s') % {
                     'exe': exe, 'error': e}, title=self._check_title)
-                return None, ''
+                return None, None, ''
+        if result and wbnexus.note_not_found(packages, result,
+                                             self._inst_of):
+            self.idata.hasChanged = True
+        return code, result, other
 
-    def _report(self, code, printed, summary=''):
-        """Tell the user how the check went, with what the downloader
-        printed."""
-        if code == 2:
-            self._showError(_("The Wrye Bash Nexus Downloader could not "
-                              "check:") + f'\n\n{printed.strip()}',
+    def _report(self, code, result, other, summary='', left_out=()):
+        """Tell the user how the check went.
+
+        :param left_out: (title, names) of packages that were not sent."""
+        if result is None:
+            self._showError(_('The Wrye Bash Nexus Downloader could not '
+                              'check:') + f'\n\n{other.strip()}',
                             title=self._check_title)
             return
         head = summary or (_('All packages were checked.') if code == 0
                            else _('Some packages could not be checked - '
                                   'see "Not checked" below. Run the check '
                                   'again later.'))
-        self._showLog(f'{head}\n\n{printed}', title=self._check_title)
+        lines = [head, '']
+        for title, items in [*wbnexus.report_groups(result, self._files_of),
+                             *left_out]:
+            lines.append(f'{title}: {len(items)}')
+            lines.extend(f'  {i}' for i in items)
+        if other.strip():
+            lines += ['', other.strip()]
+        self._showLog('\n'.join(lines), title=self._check_title)
+
+    def _inst_of(self, name):
+        return self.idata.get(FName(name))
+
+    def _files_of(self, name):
+        if (inst := self._inst_of(name)) is None:
+            return '', []
+        return wbnexus.package_files(inst, self._have_name)
 
     def _refresh_list(self):
         self.window.RefreshUI(
@@ -127,11 +147,26 @@ class Installers_CheckForUpdates(_NexusLink):
 
     @balt.conversation
     def Execute(self):
-        code, printed = self._run_check()
+        packages, no_id, skipped = [], [], []
+        for name, inst in self.idata.items():
+            if not inst.is_archive:
+                continue
+            if not (mid := mod_info.mod_id(inst)):
+                no_id.append(str(name))
+            elif wbnexus.skips_checks(inst, mid):
+                skipped.append(str(name))
+            else:
+                packages.append((str(name), mid))
+        packages.sort(key=lambda p: p[0].lower())
+        code, result, other = self._run_check(packages)
         if code is None:
             return
         self._refresh_list()
-        self._report(code, printed)
+        self._report(code, result, other, left_out=[
+            (_('No Mod ID - use Get Mod ID from Nexus'),
+             sorted(no_id, key=str.lower)),
+            (_('Left out - Nexus reported mod not found before'),
+             sorted(skipped, key=str.lower))])
 
 class Installers_SetDownloaderLocation(_NexusLink):
     """Pick the Wrye Bash Nexus Downloader's .exe."""
@@ -155,6 +190,11 @@ class Installer_NexusMenu(AppendableLink, balt.MenuLink):
 class _NexusPackageLink(_NexusLink, EnabledLink):
     """A Nexus.. item that changes what the selected packages remember."""
 
+    def _selected_packages(self):
+        """(name, Mod ID or 0) of each selected package, to check."""
+        return [(str(name), mod_info.mod_id(self.idata[name]))
+                for name in self.selected]
+
     def _changed(self):
         self.idata.hasChanged = True
         self._refresh_list()
@@ -170,11 +210,11 @@ class Installer_CheckForUpdates(_NexusPackageLink):
 
     @balt.conversation
     def Execute(self):
-        code, printed = self._run_check(only=list(self.selected))
+        code, result, other = self._run_check(self._selected_packages())
         if code is None:
             return
         self._refresh_list()
-        self._report(code, printed)
+        self._report(code, result, other)
 
 class Installer_GetModID(_NexusPackageLink):
     """Find the selected archives' Mod IDs on Nexus and remember them."""
@@ -189,17 +229,21 @@ class Installer_GetModID(_NexusPackageLink):
     @balt.conversation
     def Execute(self):
         names = list(self.selected)
-        code, printed = self._run_check(only=names,
+        code, result, other = self._run_check(self._selected_packages(),
             doing=_('Looking up Mod IDs on Nexus…'))
-        if code is None or code == 2:
-            if code == 2:
-                self._report(code, printed)
+        if code is None:
             return
+        if result is None:
+            self._report(code, result, other)
+            return
+        answered = {FName(n) for n in (*result.get('checked', ()),
+                                       *result.get('unidentified', ()))}
         found, missing = [], []
         for name in names:
             inst = self.idata[name]
             ent = wbnexus.package_entry(inst)
-            if ent and isinstance(mid := ent.get('mod_id'), int) and mid > 0:
+            if name in answered and ent and isinstance(
+                    mid := ent.get('mod_id'), int) and mid > 0:
                 fid = ent.get('file_id')
                 mod_info.set_nexus_ids(inst, mid,
                                        fid if isinstance(fid, int) else 0)
@@ -207,11 +251,12 @@ class Installer_GetModID(_NexusPackageLink):
             else:
                 missing.append(str(name))
         if found:
-            self._changed()
+            self.idata.hasChanged = True
         summary = '\n'.join([
             _('Mod IDs found: %(num)d') % {'num': len(found)}, *found,
             _('Not found: %(num)d') % {'num': len(missing)}, *missing])
-        self._report(code, printed, summary=summary)
+        self._refresh_list()
+        self._report(code, result, other, summary=summary)
 
 class Installer_ResetModID(OneItemLink, _NexusPackageLink):
     """Forget the Mod ID typed in Mod Information or found on Nexus."""
@@ -264,4 +309,20 @@ class Installer_StopIgnoringUpdates(_NexusPackageLink):
     def Execute(self):
         for inst in self.iselected_infos():
             inst.extras_dict.pop(wbnexus.IGNORED_KEY, None)
+        self._changed()
+
+class Installer_ResumeUpdateChecks(_NexusPackageLink):
+    """Let Check for Updates include the selected packages again, after
+    Nexus reported their mod not found."""
+    _text = _('Resume Update Checks')
+    _help = _('Nexus reported the mod of the selected packages not found, '
+              'so Check for Updates leaves them out. Include them again.')
+
+    def _enable(self):
+        return any(wbnexus.skips_checks(inst)
+                   for inst in self.iselected_infos())
+
+    def Execute(self):
+        for inst in self.iselected_infos():
+            inst.extras_dict.pop(wbnexus.NOT_FOUND_KEY, None)
         self._changed()

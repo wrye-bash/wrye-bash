@@ -30,13 +30,17 @@ import os
 import threading
 import time
 
+from . import mod_info
+
 RESULTS_NAME = 'wbnexus.json'
-# Starts the lines in which the downloader tells the step it is on
-_PROGRESS = '@progress '
 _FORMAT = 1
 # The file IDs of newer files the user chose to ignore, in the package's
 # extras_dict - not in the results file, which the downloader rewrites
 IGNORED_KEY = 'nexus_ignored'
+# The Mod ID of a package whose mod Nexus reported not found, in its
+# extras_dict: full checks leave the package out while it has that Mod ID,
+# until a check of it alone finds it or the user resumes its checks
+NOT_FOUND_KEY = 'nexus_not_found'
 # The marks on a package's icon
 UPDATE = '.upd'
 MAYBE = '.maybe'
@@ -163,6 +167,13 @@ def package_files(inst, have_name) -> tuple[str, list[tuple]]:
     """nexus_mark for a package in this game's Bash Installers."""
     return nexus_mark(package_entry(inst), ignored_file_ids(inst), have_name)
 
+def skips_checks(inst, mod_id: int | None = None) -> bool:
+    """True if full checks leave this package out: Nexus reported its mod
+    not found, for the Mod ID it has now (mod_id, if given)."""
+    if not (flag := inst.extras_dict.get(NOT_FOUND_KEY)):
+        return False
+    return flag == (mod_info.mod_id(inst) if mod_id is None else mod_id)
+
 def package_mark(inst, have_name) -> tuple[str, str]:
     """The mark for a package's icon in this game's Bash Installers, and the
     text that tells what it means ('' and '' for none).
@@ -178,53 +189,121 @@ def package_mark(inst, have_name) -> tuple[str, str]:
         listed = ', '.join(f'{n} ({v})' for _f, n, v in files)
         return mark, _('Newer files on its Nexus page: %(files)s.') % {
             'files': listed}
+    if skips_checks(inst):
+        return '', _('Nexus reports mod not found: Check for Updates leaves '
+                     'it out.')
     return '', ''
 
-def run_check(exe: str, installers_dir, domain: str, ids: dict[str, int],
-              only=(), wait=None) -> tuple[int | None, str]:
-    """Run the downloader's update check on Bash Installers - every archive,
-    or only these names - and wait for it to end.
+def run_check(exe: str, installers_dir, domain: str,
+              packages: list[tuple[str, int]], wait=None
+              ) -> tuple[int | None, dict | None, str]:
+    """Have the downloader check these packages of Bash Installers for newer
+    files on Nexus, and wait for it to end. It is given the list as JSON on
+    its standard input and answers with a JSON object per line.
 
-    :param ids: archive name -> Mod ID, used before the name's.
+    :param packages: (archive name, Mod ID or 0) of each package to check;
+        one without a Mod ID is looked up by its MD5.
     :param wait: called about ten times a second while it runs, with the
         step it is on (e.g. '12/340 Example.7z', '' before the first); if
         it raises, the downloader is stopped and the exception goes on.
-    :return: the exit code (0 all checked, 1 some not, 2 could not start)
-        and what it printed, without the step lines. OSError if it could
-        not be started."""
+    :return: the exit code (0 all checked, 1 some not, 2 could not start),
+        the result it sent (None if it sent none) and its other messages.
+        OSError if it could not be started."""
+    import subprocess
     from ..env import popen_common
-    from ..wbtemp import TempFile
-    printed = []
-    step = ['']
+    request = json.dumps({'folder': os.fspath(installers_dir),
+                          'game': domain, 'packages': [
+        {'name': str(n), 'mod_id': i} for n, i in packages]})
+    result, other, step = [None], [], ['']
     def _read(lines):
         for line in lines:
-            if line.startswith(_PROGRESS):
-                step[0] = line[len(_PROGRESS):].strip()
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                msg = None
+            if not isinstance(msg, dict):
+                if line.strip(): # e.g. a crash's traceback
+                    other.append(line.rstrip())
+            elif msg.get('type') == 'progress':
+                step[0] = f'{msg.get("done")}/{msg.get("total")} ' \
+                          f'{msg.get("name")}'
+            elif msg.get('type') == 'result':
+                result[0] = msg
             else:
-                printed.append(line)
-    with TempFile(temp_prefix='wbnexus_ids', temp_suffix='.json') as ids_path:
-        with open(ids_path, 'w', encoding='utf-8') as out:
-            json.dump(ids, out)
-        cmd = [exe, '--check-updates', os.fspath(installers_dir), domain,
-               '--ids', ids_path]
-        for name in only:
-            cmd += ['--only', str(name)]
-        proc = popen_common(cmd, cwd=os.path.dirname(exe) or None,
-                            encoding='utf-8', errors='replace')
-        # Read what it prints as it goes, so that a full pipe never stops it
-        reader = threading.Thread(target=_read, args=(proc.stdout,),
-                                  daemon=True)
-        reader.start()
+                other.append(str(msg.get('message', line)).rstrip())
+    def _send(pipe):
         try:
-            while proc.poll() is None:
-                if wait:
-                    wait(step[0])
-                time.sleep(0.1)
-        except BaseException:
-            proc.terminate()
-            proc.wait()
-            raise
-        reader.join(5)
+            with pipe:
+                pipe.write(request)
+        except OSError:
+            pass # it ended without reading it: what it printed tells why
+    proc = popen_common([exe, '--check-list'], stdin=subprocess.PIPE,
+                        cwd=os.path.dirname(exe) or None, encoding='utf-8',
+                        errors='replace')
+    # Write and read in threads, so that a full pipe never stops either side
+    # and the user can always cancel
+    threads = [threading.Thread(target=_send, args=(proc.stdin,),
+                                daemon=True),
+               threading.Thread(target=_read, args=(proc.stdout,),
+                                daemon=True)]
+    for t in threads:
+        t.start()
+    try:
+        while proc.poll() is None:
+            if wait:
+                wait(step[0])
+            time.sleep(0.1)
+    except BaseException:
+        proc.terminate()
+        proc.wait()
+        raise
+    threads[1].join(5)
     if (res := results_for(installers_dir, domain)) is not None:
         res.look_again()
-    return proc.returncode, ''.join(printed)
+    return proc.returncode, result[0], '\n'.join(other)
+
+def note_not_found(packages: list[tuple[str, int]], result: dict,
+                   inst_of) -> bool:
+    """After a check, remember the Mod ID of each package whose mod Nexus
+    reported not found, and forget it for each package Nexus answered for.
+
+    :param packages: what was checked: (archive name, Mod ID or 0).
+    :param inst_of: archive name -> its package, or None.
+    :return: True if any package changed."""
+    sent = {str(n).lower(): i for n, i in packages}
+    changed = False
+    for name in result.get('mod_not_found', ()):
+        if (inst := inst_of(name)) is not None and (
+                mid := sent.get(name.lower())):
+            changed |= inst.extras_dict.get(NOT_FOUND_KEY) != mid
+            inst.extras_dict[NOT_FOUND_KEY] = mid
+    for name in (*result.get('checked', ()), *result.get('unidentified', ())):
+        if (inst := inst_of(name)) is not None:
+            changed |= inst.extras_dict.pop(NOT_FOUND_KEY, None) is not None
+    return changed
+
+def report_groups(result: dict, files_of) -> list[tuple[str, list[str]]]:
+    """The groups of a check's report: (title, lines).
+
+    :param files_of: archive name -> the nexus_mark of its package."""
+    update, maybe, current = [], [], []
+    for name in result.get('checked', ()):
+        mark, files = files_of(name)
+        if mark == UPDATE:
+            update.append(f'{name}\n      -> {files[0][1]}')
+        elif mark == MAYBE:
+            maybe.append('\n      ?  '.join([name, *(f[1] for f in files)]))
+        else:
+            current.append(name)
+    return [
+        (_('Update available'), update),
+        (_('Newer files, not marked as an update'), maybe),
+        (_('No newer file'), current),
+        (_('Not identified on its Nexus page'),
+         list(result.get('unidentified', ()))),
+        (_('Not found on Nexus by MD5'), list(result.get('no_md5_match', ()))),
+        (_('Nexus reports mod not found'),
+         list(result.get('mod_not_found', ()))),
+        (_('Not checked'), [f'{n}: {why}' for n, why in result.get(
+            'not_checked', ())]),
+    ]

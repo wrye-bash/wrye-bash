@@ -326,6 +326,7 @@ def InitInstallerLinks():
         nexus_menu.links.append_link(SeparatorLink())
         nexus_menu.links.append_link(Installer_IgnoreUpdate())
         nexus_menu.links.append_link(Installer_StopIgnoringUpdates())
+        nexus_menu.links.append_link(Installer_ResumeUpdateChecks())
         InstallersList.context_links.append_link(nexus_menu)
     #--Install, uninstall, etc.
     InstallersList.context_links.append_link(SeparatorLink())

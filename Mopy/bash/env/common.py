@@ -283,10 +283,11 @@ def move_to(src: _Path, dest: _Path | str, *, check_exist=True):
         shutil.move(src.s, dest.s)
 
 def popen_common(popen_cmd, **kwargs):
-    """Wrapper around subprocess.Popen with commonly needed parameters."""
-    return subprocess.Popen(popen_cmd, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            startupinfo=startupinfo, **kwargs)
+    """Wrapper around subprocess.Popen with commonly needed parameters, which
+    kwargs may override."""
+    return subprocess.Popen(popen_cmd, **{'stdin': subprocess.DEVNULL,
+        'stdout': subprocess.PIPE, 'stderr': subprocess.STDOUT,
+        'startupinfo': startupinfo, **kwargs})
 
 def get_game_version_fallback(test_path, ws_info):
     """A fallback method of determining the game version for Windows Store

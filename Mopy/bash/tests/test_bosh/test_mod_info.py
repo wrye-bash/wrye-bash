@@ -209,10 +209,13 @@ def test_reset_mod_id():
     assert info.mod_id == Field('456', mod_info.src_name())
     assert info.author.value == 'Someone' # other edits stay
 
-def test_saved_mod_id():
+def test_mod_id():
     inst = _Inst(name='Example Mod-456-1-0.7z')
-    assert mod_info.saved_mod_id(inst) == 0 # the name's is not saved
+    assert mod_info.mod_id(inst) == 456 # from its name
     store_read(inst, {'mod_id': '123'})
-    assert mod_info.saved_mod_id(inst) == 123
+    assert mod_info.mod_id(inst) == 123
     mod_info.set_nexus_ids(inst, 789)
-    assert mod_info.saved_mod_id(inst) == 789
+    assert mod_info.mod_id(inst) == 789
+    set_edit(inst, 'mod_id', '5', {})
+    assert mod_info.mod_id(inst) == 5
+    assert mod_info.mod_id(_Inst(name='No ID.7z')) == 0
