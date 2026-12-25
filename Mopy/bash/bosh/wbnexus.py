@@ -37,10 +37,12 @@ _FORMAT = 1
 # The file IDs of newer files the user chose to ignore, in the package's
 # extras_dict - not in the results file, which the downloader rewrites
 IGNORED_KEY = 'nexus_ignored'
-# The Mod ID of a package whose mod Nexus reported not found, in its
-# extras_dict: full checks leave the package out while it has that Mod ID,
-# until a check of it alone finds it or the user resumes its checks
-NOT_FOUND_KEY = 'nexus_not_found'
+# When Nexus reports a package's mod not found, the downloader notes it in
+# the package's entry, with the time of that check. Once the user resumes the
+# package's checks, that time is in its extras_dict: a later check that
+# reports the mod not found again notes another time, and full checks leave
+# the package out again
+RESUMED_KEY = 'nexus_resumed'
 # The marks on a package's icon
 UPDATE = '.upd'
 MAYBE = '.maybe'
@@ -168,11 +170,24 @@ def package_files(inst, have_name) -> tuple[str, list[tuple]]:
     return nexus_mark(package_entry(inst), ignored_file_ids(inst), have_name)
 
 def skips_checks(inst, mod_id: int | None = None) -> bool:
-    """True if full checks leave this package out: Nexus reported its mod
-    not found, for the Mod ID it has now (mod_id, if given)."""
-    if not (flag := inst.extras_dict.get(NOT_FOUND_KEY)):
+    """True if full checks leave this package out: its last check found
+    Nexus reporting its mod not found, for the Mod ID it has now (mod_id,
+    if given), and the user did not resume its checks since."""
+    ent = package_entry(inst)
+    if not ent or ent.get('not_found') is not True:
         return False
-    return flag == (mod_info.mod_id(inst) if mod_id is None else mod_id)
+    if mod_id is None:
+        mod_id = mod_info.mod_id(inst)
+    return ent.get('mod_id') == mod_id and \
+        inst.extras_dict.get(RESUMED_KEY) != ent.get('checked')
+
+def resume_checks(inst) -> bool:
+    """Let full checks include this package again, until a check reports
+    its mod not found again. Returns True if they left it out."""
+    if not skips_checks(inst):
+        return False
+    inst.extras_dict[RESUMED_KEY] = package_entry(inst).get('checked')
+    return True
 
 def package_mark(inst, have_name) -> tuple[str, str]:
     """The mark for a package's icon in this game's Bash Installers, and the
@@ -190,8 +205,8 @@ def package_mark(inst, have_name) -> tuple[str, str]:
         return mark, _('Newer files on its Nexus page: %(files)s.') % {
             'files': listed}
     if skips_checks(inst):
-        return '', _('Nexus reports mod not found: Check for Updates leaves '
-                     'it out.')
+        return '', _('Nexus reports mod not found: Check for Updates '
+                     'excludes it.')
     return '', ''
 
 def run_check(exe: str, installers_dir, domain: str,
@@ -261,26 +276,6 @@ def run_check(exe: str, installers_dir, domain: str,
     if (res := results_for(installers_dir, domain)) is not None:
         res.look_again()
     return proc.returncode, result[0], '\n'.join(other)
-
-def note_not_found(packages: list[tuple[str, int]], result: dict,
-                   inst_of) -> bool:
-    """After a check, remember the Mod ID of each package whose mod Nexus
-    reported not found, and forget it for each package Nexus answered for.
-
-    :param packages: what was checked: (archive name, Mod ID or 0).
-    :param inst_of: archive name -> its package, or None.
-    :return: True if any package changed."""
-    sent = {str(n).lower(): i for n, i in packages}
-    changed = False
-    for name in result.get('mod_not_found', ()):
-        if (inst := inst_of(name)) is not None and (
-                mid := sent.get(name.lower())):
-            changed |= inst.extras_dict.get(NOT_FOUND_KEY) != mid
-            inst.extras_dict[NOT_FOUND_KEY] = mid
-    for name in (*result.get('checked', ()), *result.get('unidentified', ())):
-        if (inst := inst_of(name)) is not None:
-            changed |= inst.extras_dict.pop(NOT_FOUND_KEY, None) is not None
-    return changed
 
 def report_groups(result: dict, files_of) -> list[tuple[str, list[str]]]:
     """The groups of a check's report: (title, lines).

@@ -29,7 +29,7 @@ import time
 import pytest
 
 from ...bosh import wbnexus
-from ...bosh.wbnexus import MAYBE, NOT_FOUND_KEY, RESULTS_NAME, UPDATE, \
+from ...bosh.wbnexus import MAYBE, RESULTS_NAME, RESUMED_KEY, UPDATE, \
     NexusResults, game_domain, nexus_mark
 
 _GAME = 'examplegame'
@@ -39,6 +39,10 @@ def _entry(size=100, **kwargs):
     return {'mod_id': 1, 'file_id': 2, 'version': '1.0', 'category_id': 1,
             'size': size, 'identified_by': 'name',
             'checked': '2026-01-01T00:00:00Z', **kwargs}
+
+def _not_found(mod_id, size=100, checked='2026-01-02T00:00:00Z'):
+    return {'mod_id': mod_id, 'size': size, 'not_found': True,
+            'checked': checked}
 
 def _write(folder, packages=None, game=_GAME, fmt=1, mtime=None):
     path = folder / RESULTS_NAME
@@ -165,49 +169,59 @@ class _Inst:
         self.fn_key, self.fsize = name, size
         self.extras_dict = {wbnexus.IGNORED_KEY: list(ignored)}
 
-def test_package_mark(tmp_path, monkeypatch):
+def _use_folder(monkeypatch, folder):
+    """Make folder Bash Installers of a game on Nexus."""
     from ... import bass, bush
-    monkeypatch.setitem(bass.dirs, 'installers', tmp_path)
+    monkeypatch.setitem(bass.dirs, 'installers', folder)
     monkeypatch.setattr(bush.game, 'nexusUrl',
                         f'https://www.nexusmods.com/{_GAME}/')
-    _write(tmp_path, packages={_NAME: _entry(update=_new(3, 'New.7z', '2'))})
+
+_GONE = 'Gone Mod-111-1-0-1600000001.7z'
+
+def test_package_mark(tmp_path, monkeypatch):
+    from ... import bush
+    _use_folder(monkeypatch, tmp_path)
+    _write(tmp_path, packages={_NAME: _entry(update=_new(3, 'New.7z', '2')),
+                               _GONE: _not_found(111)})
     mark, text = wbnexus.package_mark(_Inst(_NAME, 100), _no_name)
     assert mark == UPDATE and 'New.7z' in text and '2' in text
     assert wbnexus.package_mark(_Inst(_NAME, 100, ignored=[3]),
                                 _no_name) == ('', '')
     assert wbnexus.package_mark(_Inst(_NAME, 99), _no_name) == ('', '')
-    gone = _Inst('Gone Mod-111-1-0-1600000001.7z', 100)
-    gone.extras_dict[NOT_FOUND_KEY] = 111
-    mark, text = wbnexus.package_mark(gone, _no_name)
+    mark, text = wbnexus.package_mark(_Inst(_GONE, 100), _no_name)
     assert mark == '' and 'not found' in text
     monkeypatch.setattr(bush.game, 'nexusUrl', '')
     assert wbnexus.package_mark(_Inst(_NAME, 100), _no_name) == ('', '')
 
-def test_skips_checks():
-    inst = _Inst('Example Mod-111-1-0-1600000001.7z', 1)
-    assert not wbnexus.skips_checks(inst)
-    inst.extras_dict[NOT_FOUND_KEY] = 111
-    assert wbnexus.skips_checks(inst)
-    assert not wbnexus.skips_checks(inst, 222) # its Mod ID is another now
-    inst.extras_dict[NOT_FOUND_KEY] = 222
-    assert not wbnexus.skips_checks(inst)
+def test_skips_checks(tmp_path, monkeypatch):
+    _use_folder(monkeypatch, tmp_path)
+    found = 'Found Mod-222-1-0-1600000001.7z'
+    _write(tmp_path, packages={_GONE: _not_found(111),
+                               found: _entry(mod_id=222)})
+    gone = _Inst(_GONE, 100)
+    assert wbnexus.skips_checks(gone)
+    assert not wbnexus.skips_checks(gone, 222) # its Mod ID is another now
+    assert not wbnexus.skips_checks(_Inst(_GONE, 99)) # another archive now
+    assert not wbnexus.skips_checks(_Inst(found, 100))
+    assert not wbnexus.skips_checks(_Inst('Other.7z', 100)) # never checked
 
-class _Pkg:
-    def __init__(self, **extras):
-        self.extras_dict = dict(extras)
-
-def test_note_not_found():
-    gone, back, lookup = _Pkg(), _Pkg(**{NOT_FOUND_KEY: 7}), _Pkg()
-    insts = {'gone.7z': gone, 'back.7z': back, 'renamed.7z': lookup}
-    def inst_of(name): return insts.get(name.lower())
-    sent = [('Gone.7z', 5), ('Back.7z', 7), ('Renamed.7z', 0)]
-    result = {'mod_not_found': ['Gone.7z', 'Renamed.7z'],
-              'checked': ['Back.7z'], 'unidentified': []}
-    assert wbnexus.note_not_found(sent, result, inst_of)
-    assert gone.extras_dict == {NOT_FOUND_KEY: 5}
-    assert back.extras_dict == {}
-    assert lookup.extras_dict == {} # no Mod ID was sent: nothing to skip
-    assert not wbnexus.note_not_found(sent, result, inst_of) # no change
+def test_resume_checks(tmp_path, monkeypatch):
+    _use_folder(monkeypatch, tmp_path)
+    _write(tmp_path, packages={_GONE: _not_found(111)}, mtime=1_000_000)
+    gone = _Inst(_GONE, 100)
+    assert wbnexus.resume_checks(gone)
+    assert gone.extras_dict[RESUMED_KEY] == '2026-01-02T00:00:00Z'
+    assert not wbnexus.skips_checks(gone)
+    assert not wbnexus.resume_checks(gone) # nothing left to resume
+    # A later check reports its mod not found again
+    _write(tmp_path, packages={_GONE: _not_found(
+        111, checked='2026-01-03T00:00:00Z')}, mtime=1_000_010)
+    wbnexus.game_results().look_again()
+    assert wbnexus.skips_checks(gone)
+    # And one after it finds the mod
+    _write(tmp_path, packages={_GONE: _entry(mod_id=111)}, mtime=1_000_020)
+    wbnexus.game_results().look_again()
+    assert not wbnexus.skips_checks(gone)
 
 def test_report_groups():
     marks = {'U.7z': (UPDATE, [(3, 'U2.7z', '2')]),

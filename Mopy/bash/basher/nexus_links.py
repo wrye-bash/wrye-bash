@@ -77,7 +77,7 @@ class _NexusLink(Installers_Link):
     def _run_check(self, packages, doing=''):
         """Have the downloader check these packages - (name, Mod ID or 0) -
         under a progress dialog that says what it is doing and the package
-        it is on, then note the ones whose mod Nexus reported not found.
+        it is on.
         Returns the exit code (None if it did not run or was cancelled),
         the result it sent (None if none) and its other messages."""
         if not (exe := _downloader_path() or self._pick_downloader()):
@@ -95,9 +95,6 @@ class _NexusLink(Installers_Link):
                 self._showError(_('Could not start %(exe)s:\n%(error)s') % {
                     'exe': exe, 'error': e}, title=self._check_title)
                 return None, None, ''
-        if result and wbnexus.note_not_found(packages, result,
-                                             self._inst_of):
-            self.idata.hasChanged = True
         return code, result, other
 
     def _report(self, code, result, other, summary='', left_out=()):
@@ -165,7 +162,7 @@ class Installers_CheckForUpdates(_NexusLink):
         self._report(code, result, other, left_out=[
             (_('No Mod ID - use Get Mod ID from Nexus'),
              sorted(no_id, key=str.lower)),
-            (_('Left out - Nexus reported mod not found before'),
+            (_('Excluded - Nexus reports mod not found'),
              sorted(skipped, key=str.lower))])
 
 class Installers_SetDownloaderLocation(_NexusLink):
@@ -316,7 +313,7 @@ class Installer_ResumeUpdateChecks(_NexusPackageLink):
     Nexus reported their mod not found."""
     _text = _('Resume Update Checks')
     _help = _('Nexus reported the mod of the selected packages not found, '
-              'so Check for Updates leaves them out. Include them again.')
+              'so Check for Updates excludes them. Include them again.')
 
     def _enable(self):
         return any(wbnexus.skips_checks(inst)
@@ -324,5 +321,5 @@ class Installer_ResumeUpdateChecks(_NexusPackageLink):
 
     def Execute(self):
         for inst in self.iselected_infos():
-            inst.extras_dict.pop(wbnexus.NOT_FOUND_KEY, None)
+            wbnexus.resume_checks(inst)
         self._changed()
