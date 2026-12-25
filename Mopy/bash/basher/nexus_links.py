@@ -38,7 +38,8 @@ __all__ = ['Installer_NexusMenu', 'Installer_ResetModID',
            'Installer_GetModID', 'Installer_IgnoreUpdate',
            'Installer_CheckForUpdates', 'Installer_ResumeUpdateChecks',
            'Installer_StopIgnoringUpdates', 'Installers_CheckForUpdates',
-           'Installers_SetDownloaderLocation', 'has_nexus']
+           'Installers_SetDownloaderLocation', 'Installer_DownloadUpdate',
+           'Installers_DownloadUpdates', 'has_nexus']
 
 _DOWNLOADER_KEY = 'bash.installers.nexus.downloader'
 _DOWNLOADER_NAME = 'Wrye Bash Nexus Downloader.exe'
@@ -55,9 +56,16 @@ def _downloader_path() -> str:
     in_apps = bass.dirs['mopy'].join('Apps', _DOWNLOADER_NAME)
     return in_apps.s if in_apps.is_file() else ''
 
+def _update_files(insts, have_name) -> list[tuple[int, int]]:
+    """(Mod ID, file ID) of the update each of these packages' arrows
+    shows, each once."""
+    return list(dict.fromkeys(f for inst in insts if (
+        f := wbnexus.update_file(inst, have_name)) is not None))
+
 class _NexusLink(Installers_Link):
-    """Runs the downloader's update check."""
+    """Runs the downloader: its update check, or its downloads."""
     _check_title = _('Check for Updates')
+    _download_title = _('Download Updates')
 
     def _pick_downloader(self) -> str:
         """Ask for the downloader's .exe; '' if the user cancelled."""
@@ -96,6 +104,18 @@ class _NexusLink(Installers_Link):
                     'exe': exe, 'error': e}, title=self._check_title)
                 return None, None, ''
         return code, result, other
+
+    def _download(self, files):
+        """Have the downloader download these files - (Mod ID, file ID) -
+        into Bash Installers, in its own window."""
+        if not (exe := _downloader_path() or self._pick_downloader()):
+            return
+        try:
+            wbnexus.start_downloads(exe, bass.dirs['installers'],
+                wbnexus.game_domain(bush.game.nexusUrl), files)
+        except OSError as e:
+            self._showError(_('Could not start %(exe)s:\n%(error)s') % {
+                'exe': exe, 'error': e}, title=self._download_title)
 
     def _report(self, code, result, other, summary='', left_out=()):
         """Tell the user how the check went.
@@ -166,6 +186,21 @@ class Installers_CheckForUpdates(_NexusLink):
             (_('Excluded - Nexus reports mod not found'),
              sorted(skipped, key=str.lower))])
 
+class Installers_DownloadUpdates(_NexusLink):
+    """Download the update of every package that shows an arrow."""
+    _text = _('Download Updated Packages')
+    _help = _('Download the update of every package with an update mark, '
+              'using the Wrye Bash Nexus Downloader. Requires a Nexus '
+              'Premium account.')
+
+    def Execute(self):
+        if not (files := _update_files(self.idata.values(),
+                                       self._have_name)):
+            self._showInfo(_('No package has an update to download.'),
+                           title=self._download_title)
+            return
+        self._download(files)
+
 class Installers_SetDownloaderLocation(_NexusLink):
     """Pick the Wrye Bash Nexus Downloader's .exe."""
     _text = _('Set Downloader Location…')
@@ -213,6 +248,22 @@ class Installer_CheckForUpdates(_NexusPackageLink):
             return
         self._refresh_list()
         self._report(code, result, other)
+
+class Installer_DownloadUpdate(_NexusPackageLink):
+    """Download the updates the arrows of the selected packages show."""
+    _text = _('Download Update')
+    _help = _('Download the updates of the selected packages, using the '
+              'Wrye Bash Nexus Downloader. Requires a Nexus Premium '
+              'account.')
+
+    def _files(self):
+        return _update_files(self.iselected_infos(), self._have_name)
+
+    def _enable(self):
+        return bool(self._files())
+
+    def Execute(self):
+        self._download(self._files())
 
 class Installer_GetModID(_NexusPackageLink):
     """Find the selected archives' Mod IDs on Nexus and remember them."""

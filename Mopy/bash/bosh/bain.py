@@ -2056,6 +2056,11 @@ class InstallersData(DataStore):
             order_changed = self.refreshOrder()
             refresh_info.redraw.update(order_changed)
             changes |= bool(order_changed)
+        # Put each new update from Nexus right below the package it updates
+        if refresh_info.to_add:
+            from . import wbnexus
+            refresh_info.redraw.update(
+                wbnexus.place_updates(self, refresh_info.to_add))
         # Update volatile attributes of the loaded infos using data_sizeCrcDate
         # and ci_underrides_sizeCrc caches (calculated from ci_dest_sizeCrc)
         if 'N' in what or changes:

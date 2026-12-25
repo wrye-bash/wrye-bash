@@ -321,6 +321,7 @@ def InitInstallerLinks():
     if True: #--Nexus - only for games with a Nexus site
         nexus_menu = Installer_NexusMenu()
         nexus_menu.links.append_link(Installer_CheckForUpdates())
+        nexus_menu.links.append_link(Installer_DownloadUpdate())
         nexus_menu.links.append_link(Installer_GetModID())
         nexus_menu.links.append_link(Installer_ResetModID())
         nexus_menu.links.append_link(SeparatorLink())
@@ -434,6 +435,7 @@ def InitInstallerLinks():
     if has_nexus():
         tab_nexus_menu = InstallersList.global_links[_('Nexus')]
         tab_nexus_menu.append_link(Installers_CheckForUpdates())
+        tab_nexus_menu.append_link(Installers_DownloadUpdates())
         tab_nexus_menu.append_link(SeparatorLink())
         tab_nexus_menu.append_link(Installers_SetDownloaderLocation())
     # View Menu

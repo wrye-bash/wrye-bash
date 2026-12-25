@@ -46,6 +46,13 @@ RESUMED_KEY = 'nexus_resumed'
 # The marks on a package's icon
 UPDATE = '.upd'
 MAYBE = '.maybe'
+# The characters Windows forbids in file names: the downloader saves a file
+# of Nexus with each replaced by '_' (safe_filename there) - keep in step
+_ILLEGAL_NAME_CHARS = str.maketrans({c: '_' for c in '<>:"/\\|?*'})
+
+def saved_name(nexus_file_name: str) -> str:
+    """The name a file of Nexus is saved under in Bash Installers."""
+    return nexus_file_name.translate(_ILLEGAL_NAME_CHARS)
 
 def game_domain(nexus_url: str) -> str:
     """The game's name in Nexus addresses: the last part of its Nexus URL
@@ -133,7 +140,8 @@ def nexus_mark(entry, ignored, have_name) -> tuple[str, list[tuple]]:
     if not entry:
         return '', []
     def _wanted(new):
-        return new and new[0] not in ignored and not have_name(new[1])
+        return new and new[0] not in ignored and not have_name(
+            saved_name(new[1]))
     if (upd := _newer(entry.get('update'))) is not None:
         return (UPDATE, [upd]) if _wanted(upd) else ('', [])
     maybe = entry.get('maybe')
@@ -168,6 +176,18 @@ def package_entry(inst):
 def package_files(inst, have_name) -> tuple[str, list[tuple]]:
     """nexus_mark for a package in this game's Bash Installers."""
     return nexus_mark(package_entry(inst), ignored_file_ids(inst), have_name)
+
+def update_file(inst, have_name) -> tuple[int, int] | None:
+    """(Mod ID, file ID) of the update the package's arrow shows; None if
+    it shows none."""
+    mark, files = package_files(inst, have_name)
+    if mark != UPDATE:
+        return None
+    mod_id = package_entry(inst).get('mod_id')
+    if not isinstance(mod_id, int) or isinstance(mod_id, bool) or \
+            mod_id <= 0:
+        return None
+    return mod_id, files[0][0]
 
 def skips_checks(inst, mod_id: int | None = None) -> bool:
     """True if full checks leave this package out: its last check found
@@ -276,6 +296,66 @@ def run_check(exe: str, installers_dir, domain: str,
     if (res := results_for(installers_dir, domain)) is not None:
         res.look_again()
     return proc.returncode, result[0], '\n'.join(other)
+
+def start_downloads(exe: str, installers_dir, domain: str,
+                    files: list[tuple[int, int]]):
+    """Have the downloader download these files into Bash Installers, in
+    its own window, which comes to the front. Does not wait for it: a
+    refresh that finds a new package places it (place_updates).
+
+    :param files: (Mod ID, file ID) of each file.
+    :return: the process started; OSError if it could not be started."""
+    import subprocess
+    from ..env import popen_common
+    request = json.dumps({'folder': os.fspath(installers_dir),
+                          'game': domain, 'files': [
+        {'mod_id': m, 'file_id': f} for m, f in files]})
+    # No startupinfo: the shared one hides the window of what it starts
+    proc = popen_common([exe, '--download-list'], stdin=subprocess.PIPE,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        startupinfo=None, cwd=os.path.dirname(exe) or None,
+                        encoding='utf-8')
+    def _send():
+        try:
+            with proc.stdin as pipe:
+                pipe.write(request)
+        except OSError:
+            pass # it ended without reading it
+    # In a thread, so that one that never reads it can not stop Wrye Bash
+    threading.Thread(target=_send, daemon=True).start()
+    return proc
+
+def place_updates(idata, new_keys) -> set:
+    """Put each new archive that is the update a package's entry names
+    right below that package - below the lowest one, if several name it -
+    and save on it the Mod ID and file ID Nexus gave. Called with the
+    packages a refresh added, so that a package is placed once, when it
+    first appears, however it got there. Nothing is installed.
+
+    :param idata: the InstallersData.
+    :return: the packages whose order changed."""
+    new = {str(k).lower(): k for k in new_keys
+           if (inst := idata.get(k)) is not None and inst.is_archive}
+    if not new:
+        return set()
+    below = {} # new archive -> (package it updates, its order, IDs)
+    for key, inst in idata.items():
+        if key in new_keys or (ent := package_entry(inst)) is None or (
+                upd := _newer(ent.get('update'))) is None:
+            continue
+        if (fn_new := new.get(saved_name(upd[1]).lower())) is None:
+            continue
+        if (prev := below.get(fn_new)) is None or inst.order > prev[1]:
+            below[fn_new] = key, inst.order, ent.get('mod_id'), upd[0]
+    if not below:
+        return set()
+    orders = {k: v.order for k, v in idata.items()}
+    for fn_new, (key, _order, mod_id, file_id) in below.items():
+        others = idata.sorted_keys(set(idata) - {fn_new})
+        idata.moveArchives([fn_new], others.index(key) + 1)
+        if isinstance(mod_id, int) and mod_id > 0:
+            mod_info.set_nexus_ids(idata[fn_new], mod_id, file_id)
+    return {k for k, v in idata.items() if orders.get(k) != v.order}
 
 def report_groups(result: dict, files_of) -> list[tuple[str, list[str]]]:
     """The groups of a check's report: (title, lines).

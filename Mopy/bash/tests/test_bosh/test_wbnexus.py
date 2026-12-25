@@ -235,6 +235,91 @@ def test_report_groups():
         ['C.7z'], ['I.7z'], ['X.7z'], ['G.7z'],
         ['N.7z: Nexus API Error 500']]
 
+def test_saved_name():
+    assert wbnexus.saved_name('Mod: Part 2 <beta>?.7z') == \
+           'Mod_ Part 2 _beta__.7z'
+    assert wbnexus.saved_name('Plain-1-0.7z') == 'Plain-1-0.7z'
+
+def test_update_file(tmp_path, monkeypatch):
+    _use_folder(monkeypatch, tmp_path)
+    _write(tmp_path, packages={
+        'A.7z': _entry(mod_id=5, update=_new(22, 'A2.7z')),
+        'B.7z': _entry(mod_id=5, maybe=[_new(23, 'B2.7z')]),
+        'C.7z': _entry(mod_id=0, update=_new(24, 'C2.7z'))})
+    assert wbnexus.update_file(_Inst('A.7z', 100), _no_name) == (5, 22)
+    assert wbnexus.update_file(_Inst('A.7z', 100, ignored=[22]),
+                               _no_name) is None
+    assert wbnexus.update_file(_Inst('A.7z', 100),
+                               lambda n: n == 'A2.7z') is None # has it
+    assert wbnexus.update_file(_Inst('B.7z', 100), _no_name) is None
+    assert wbnexus.update_file(_Inst('C.7z', 100), _no_name) is None
+
+def test_mark_knows_saved_names(tmp_path, monkeypatch):
+    _use_folder(monkeypatch, tmp_path)
+    _write(tmp_path, packages={_NAME: _entry(update=_new(3, 'New: 2.7z'))})
+    have = {'New_ 2.7z'}
+    assert wbnexus.package_files(_Inst(_NAME, 100), have.__contains__) == \
+           ('', [])
+
+# Placing an update -----------------------------------------------------------
+class _Pkg:
+    is_marker = False
+    def __init__(self, name, order, is_archive=True):
+        self.fn_key, self.order, self.fsize = name, order, 100
+        self.is_archive = is_archive
+        self.extras_dict = {}
+
+class _IData(dict):
+    """What place_updates uses of InstallersData."""
+    def __init__(self, *names):
+        super().__init__((n, _Pkg(n, i)) for i, n in enumerate(names))
+
+    def sorted_keys(self, keys=None):
+        return sorted(keys or self, key=lambda k: self[k].order)
+
+    def moveArchives(self, move_list, new_p):
+        rest = [self[k] for k in self.sorted_keys(set(self) - {*move_list})]
+        moved = [self[k] for k in move_list]
+        for i, inst in enumerate([*rest[:new_p], *moved, *rest[new_p:]]):
+            inst.order = i
+
+def test_place_updates(tmp_path, monkeypatch):
+    _use_folder(monkeypatch, tmp_path)
+    _write(tmp_path, packages={
+        'A.7z': _entry(mod_id=5, update=_new(22, 'A: 2.7z')),
+        'C.7z': _entry(mod_id=6, update=_new(33, 'C2.7z'))})
+    idata = _IData('A.7z', 'B.7z', 'C.7z', 'D.7z', 'A_ 2.7z', 'C2.7z')
+    moved = wbnexus.place_updates(idata, {'A_ 2.7z', 'C2.7z', 'D.7z'})
+    assert idata.sorted_keys() == ['A.7z', 'A_ 2.7z', 'B.7z', 'C.7z',
+                                   'C2.7z', 'D.7z']
+    assert moved == {'A_ 2.7z', 'B.7z', 'C.7z', 'C2.7z', 'D.7z'}
+    from ...bosh.mod_info import NEXUS_KEY
+    assert idata['A_ 2.7z'].extras_dict == {
+        NEXUS_KEY: {'mod_id': 5, 'file_id': 22}}
+    assert idata['D.7z'].extras_dict == {}
+
+def test_place_updates_below_the_lowest(tmp_path, monkeypatch):
+    _use_folder(monkeypatch, tmp_path)
+    _write(tmp_path, packages={
+        'A.7z': _entry(update=_new(22, 'New.7z')),
+        'B.7z': _entry(update=_new(22, 'New.7z'))})
+    idata = _IData('A.7z', 'B.7z', 'C.7z', 'New.7z')
+    wbnexus.place_updates(idata, {'New.7z'})
+    assert idata.sorted_keys() == ['A.7z', 'B.7z', 'New.7z', 'C.7z']
+
+def test_place_updates_leaves_others_alone(tmp_path, monkeypatch):
+    _use_folder(monkeypatch, tmp_path)
+    _write(tmp_path, packages={
+        'A.7z': _entry(update=_new(22, 'A2.7z')),
+        'A2.7z': _entry(update=_new(23, 'B.7z'))})
+    idata = _IData('A.7z', 'B.7z', 'A2.7z')
+    # A2.7z is new too, so the update it names is not placed by it; and A2
+    # itself is a project here, not an archive
+    idata['A2.7z'].is_archive = False
+    assert wbnexus.place_updates(idata, {'A2.7z', 'B.7z'}) == set()
+    assert idata.sorted_keys() == ['A.7z', 'B.7z', 'A2.7z']
+    assert wbnexus.place_updates(idata, set()) == set()
+
 # Running the downloader ------------------------------------------------------
 _FAKE = """import json, sys, time
 assert sys.argv[1:] == ['--check-list'], sys.argv
@@ -270,6 +355,26 @@ def fake_downloader(tmp_path):
     folder = tmp_path / 'installers'
     folder.mkdir()
     return str(bat), folder
+
+_FAKE_WINDOW = """import json, sys
+assert sys.argv[1:] == ['--download-list'], sys.argv
+req = json.loads(sys.stdin.buffer.read())
+with open(req['folder'] + '/request.json', 'w', encoding='utf-8') as out:
+    json.dump(req, out)
+"""
+
+@pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
+def test_start_downloads(tmp_path):
+    script = tmp_path / 'window.py'
+    script.write_text(_FAKE_WINDOW, encoding='utf-8')
+    bat = tmp_path / 'window.bat'
+    bat.write_text(f'@"{sys.executable}" "{script}" %*\n', encoding='utf-8')
+    proc = wbnexus.start_downloads(str(bat), tmp_path, _GAME,
+                                   [(1, 2), (3, 4)])
+    assert proc.wait(30) == 0
+    assert json.loads((tmp_path / 'request.json').read_text(
+        encoding='utf-8')) == {'folder': str(tmp_path), 'game': _GAME,
+        'files': [{'mod_id': 1, 'file_id': 2}, {'mod_id': 3, 'file_id': 4}]}
 
 @pytest.mark.skipif(os.name != 'nt', reason='the stand-in is a .bat')
 def test_run_check(fake_downloader):
