@@ -704,6 +704,8 @@ class FNDict(dict):
 
     def copy(self): # don't delegate w/ super - dict.copy() -> dict :(
         return type(self)(self)
+    def __copy__(self): # else copy.copy uses __reduce__, which returns a dict
+        return self.copy() # not __copy__ = copy: DefaultFNDict overrides copy
 
     def get(self, k, default=None):
         return super().get(FName(k), default)

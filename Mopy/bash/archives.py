@@ -103,6 +103,7 @@ def extract7z(src_archive, extract_dir, progress=None, read_exts=None,
     index, lines, subArchives = 0, [], []
     with proc.stdout as out:
         for line in out.readlines():
+            lines.append(line)
             maExtracting = regExtractMatch(line)
             if maExtracting:
                 extracted = maExtracting.group(1).strip()
