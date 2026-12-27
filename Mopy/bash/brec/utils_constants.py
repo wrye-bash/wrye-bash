@@ -29,7 +29,7 @@ from contextlib import suppress
 from copy import copy
 from itertools import chain
 
-from .. import bush, paths
+from .. import bolt, bush, paths
 from ..bolt import Flags, attrgetter_cache, cstrip, flag, structs_cache, \
     TrimmedFlags
 from ..paths import decoder, fast_cached_property, encode_complex_string, FName
@@ -43,6 +43,8 @@ class SlottedType(type):
 
     def __new__(cls, name, bases, classdict):
         slots = classdict.get('__slots__', ())
+        if slots: # fixme remove - tracks which classes use slots
+            bolt.deprint(f'__slots__={slots} in {name}({bases=}, {classdict=}')
         ms_slots = melSet.getSlotsUsed() if (
                 melSet := classdict.get('melSet')) else ()
         if ms_slots and slots:
