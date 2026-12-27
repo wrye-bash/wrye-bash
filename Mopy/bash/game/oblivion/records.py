@@ -36,7 +36,7 @@ from ...brec import FID, AMelItems, AMelLLItems, AMreActor, AMreCell, \
     MelConditionsTes4, MelContData, MelDeathItem, MelDescription, AMreGlob, \
     MelDoorFlags, MelEdid, MelEffectsTes4, MelEffectsTes4ObmeFull, \
     MelEnableParent, MelEnchantment, MelFactions, MelFactRanks, MelFid, \
-    MelFloat, MelFull, MelGrasData, MelGroup, MelGroups, MelSimpleGroups, \
+    MelFloat, MelFull, MelGrasData, MelGroups, MelSimpleGroups, \
     MelHairFlags, MelIco2, MelIcon, MelIdleRelatedAnims, MelIngredient, \
     MelLandShared, MelLighFade, AMelLists, MelLLChanceNone, MelLLFlags, \
     MelLscrLocations, MelLtexGrasses, MelLtexSnam, MelMapMarker, MelNull, \
@@ -55,7 +55,7 @@ from ...brec import FID, AMelItems, AMelLLItems, AMreActor, AMreCell, \
     MelWorldspace, MelRegnAreas, MelRegnRdat, MelRegnEntryObjects, \
     MelRegnEntrySoundsOld, MelRegnEntryWeatherTypes, MelRegnEntryGrasses, \
     MelRegnEntryMapName, AMreEyes, MelEyesFlags, MelEnchantmentCharge, \
-    MelMgefEdidTes4Re
+    MelMgefEdidTes4Re, MelModelCompare
 
 _is_obre = bush.game.fsName == 'OblivionRE'
 
@@ -75,7 +75,7 @@ def re_only(re_obj):
 #------------------------------------------------------------------------------
 # Record Elements -------------------------------------------------------------
 #------------------------------------------------------------------------------
-class MelModel(MelGroup):
+class MelModel(MelModelCompare):
     """Represents a model subrecord."""
     typeSets = {
         b'MODL': (b'MODL', b'MODB', b'MODT'),

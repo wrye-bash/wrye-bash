@@ -63,7 +63,7 @@ from ...brec import FID, AMelItems, AMelLLItems, AMreActor, AMreCell, \
     MelRegnEntryMusic, MelRegnEntrySoundsOld, MelRegnEntryWeatherTypes, \
     MelRegnEntryGrasses, MelRegnEntryMapName, MelRegnEntryMusicType, \
     MelScolParts, MelLinkedOcclusionReferences, MelOcclusionPlane, \
-    MelSimpleGroups, AMreEyes, MelEyesFlags, AMgefFlagsTes4
+    MelSimpleGroups, AMreEyes, MelEyesFlags, AMgefFlagsTes4, MelModelCompare
 from ...brec import MelRecord as _AMelRecord
 from ...exception import ModSizeError
 
@@ -134,7 +134,7 @@ class _AMreReferenceFo3(MelRecord):
         multi_bound: bool = flag(31)
 
 #------------------------------------------------------------------------------
-class MelModel(MelGroup):
+class MelModel(MelModelCompare):
     """Represents a model subrecord."""
     typeSets = {
         b'MODL': (b'MODL', b'MODB', b'MODT', b'MODS', b'MODD'),

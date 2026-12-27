@@ -31,10 +31,10 @@ from operator import attrgetter
 from . import utils_constants
 from .advanced_elements import AttrValDecider, MelSimpleArray, MelSorted, \
     MelUnion
-from .basic_elements import MelBase, MelFid, MelSimpleGroups, MelFixedString, \
-    MelFloat, MelGroups, MelLString, MelNull, MelSInt32, MelString, \
-    MelStruct, MelUInt8Bool, MelUInt32, MelUInt32Flags, MelUnicode, \
-    MelUInt32Bool
+from .basic_elements import AttrsCompare, MelBase, MelFid, MelSimpleGroups, \
+    MelFixedString, MelFloat, MelGroup, MelGroups, MelLString, MelNull, \
+    MelSInt32, MelString, MelStruct, MelUInt8Bool, MelUInt32, MelUInt32Flags, \
+    MelUnicode, MelUInt32Bool
 from .common_subrecords import MelBounds, MelColor, MelColorInterpolator, \
     MelDebrData, MelDescription, MelEdid, MelImpactDataset, \
     MelValueInterpolator
@@ -746,3 +746,12 @@ class MreRfct(MelRecord):
         MelStruct(b'DATA', ['3I'], (FID, 'rfct_effect_art'),
             (FID, 'rfct_shader'), (_RfctFlags, 'rfct_flags')),
     )
+
+#------------------------------------------------------------------------------
+class MelModelCompare(MelGroup):
+
+    class _CompareModPaths(AttrsCompare):
+        compare_actions = {'modPath': lambda x: x and x.lower()}
+        compare_attrs = tuple(compare_actions)
+
+    _mel_object_base_type = _CompareModPaths

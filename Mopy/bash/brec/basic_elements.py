@@ -42,7 +42,13 @@ class _MelObjectType(SlottedType):
 
     def __new__(cls, name, bases, classdict):
         new = super(_MelObjectType, cls).__new__(cls, name, bases, classdict)
-        new.compare_attrs = frozenset(new.__slots__)
+        # what a base declares holds for the types MelGroup derives from it
+        if (declared := classdict.get('compare_attrs')) is not None:
+            new._declared_attrs = declared
+        comp_attrs = getattr(new, '_declared_attrs', None) or new.__slots__
+        if acts := getattr(new, 'compare_actions', None): # iterated separately
+            comp_attrs = (c for c in comp_attrs if c not in acts)
+        new.compare_attrs = frozenset(comp_attrs)
         return new
 
 class MelObject(GetAttrer, metaclass=_MelObjectType):
@@ -99,6 +105,19 @@ class MelObject(GetAttrer, metaclass=_MelObjectType):
                 else:
                     to_show.append(f'{obj_attr}: {obj_val!r}')
         return f'<{", ".join(to_show)}>'
+
+class AttrsCompare(MelObject):
+    """MelObject that applies an action before comparing (like str.lower())."""
+    compare_actions = {} # attrs --> functions applied to them before comparing
+
+    def __eq__(self, other):
+        """Operator: =="""
+        try: ##: another asymmetry - only our actions are applied
+            return super().__eq__(other) and all(
+                act(getattr(self, a)) == act(getattr(other, a)) for a, act in
+                type(self).compare_actions.items())
+        except AttributeError:
+            return False
 
 class Subrecord(object):
     """A subrecord. Base class defines the subrecord format and packing."""
