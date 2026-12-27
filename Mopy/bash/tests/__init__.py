@@ -133,10 +133,13 @@ def _emulate_startup():
     etc."""
     global _wx_app, bush
     _wx_app = _BaseApp()
+    # wx shows pending warnings in a modal dialog at exit - hangs if headless
+    _wx.Log.SetActiveTarget(_wx.LogStderr())
     # bush needs _() to be available, so need to do to install NullTranslations
     from .. import localize
     from .. import bass, bush, paths
-    bass.dirs['mods'] = paths.GPath('mods') # for Skyrim VR's ESL dll check
+    # for Skyrim VR's ESL dll check - absolute, as in WB, but need not exist
+    bass.dirs['mods'] = paths.GPath(__file__).head.join('mods')
     # noinspection PyProtectedMember
     bush._supportedGames()
     from ..game.patch_game import PatchGame

@@ -307,10 +307,11 @@ def canonize_ci_path(ci_path: _Path | str) -> _Path | None:
         return (ci_path if isinstance(ci_path, _Path) else
                 _GPath_no_norm(ci_path))
     # Find the longest prefix that exists in the filesystem - *some* prefix
-    # must exist, even if it's only root
+    # must exist, even if it's only root, or '' (the current directory) for
+    # relative paths
     path_prefix, ci_rem_part = os.path.split(os.path.normpath(ci_path))
     ci_remaining_parts = deque([ci_rem_part])
-    while not os.path.exists(path_prefix):
+    while path_prefix and not os.path.exists(path_prefix):
         path_prefix, ci_rem_part = os.path.split(path_prefix)
         ci_remaining_parts.appendleft(ci_rem_part)
     constructed_path = path_prefix
@@ -323,7 +324,7 @@ def canonize_ci_path(ci_path: _Path | str) -> _Path | None:
             # Otherwise we have to list the entire folder and
             # case-insensitively look for a match
             ci_part_lower = ci_part.lower()
-            for candidate_file in os.listdir(constructed_path):
+            for candidate_file in os.listdir(constructed_path or os.curdir):
                 if candidate_file.lower() == ci_part_lower:
                     # We found a matching file, construct the new path with the
                     # right case and resume the outer loop
