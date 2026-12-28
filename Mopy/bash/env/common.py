@@ -26,16 +26,18 @@ with an underscore so they don't get exposed to the rest of the codebase."""
 
 from __future__ import annotations
 
-__all__ = ['FileOperationType', 'clear_read_only', 'file_operation',
-           'get_egs_game_paths', 'get_game_version_fallback',
-           'get_legacy_ws_game_paths', 'is_case_sensitive', 'set_cwd']
+__all__ = ['FileOperationType', 'copy_or_reflink2', 'copy_to',
+           'file_operation', 'get_egs_game_paths',
+           'get_game_version_fallback', 'get_legacy_ws_game_paths',
+           'is_case_sensitive', 'move_to', 'os_name', 'popen_common',
+           'set_cwd', 'startupinfo']
 
 import datetime
 import functools
 import json
 import os
 import shutil
-import stat
+import subprocess
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
@@ -43,17 +45,21 @@ from functools import partial
 from pathlib import Path as PPath ##: To be obsoleted when we refactor Path
 from typing import TypeVar, Any
 
-from .. import bolt, bass # bass for _AppLauncher.find_launcher
-from ..bolt import deprint, undefinedPath
-from ..bolt import Path as _Path
-from ..bolt import GPath as _GPath
+from .. import bass # for _AppLauncher.find_launcher
+from ..bolt import deprint
+from ..exception import StateError
+from ..paths import GPath as _GPath, Path as _Path, decoder, undefinedPath
 from ..wbtemp import TempDir
+
+os_name = os.name ##:(600) usages belong to env
+startupinfo = subprocess.STARTUPINFO( # hide the windows of commands we run
+    dwFlags=subprocess.STARTF_USESHOWWINDOW) if os_name == 'nt' else None
 
 try:
     from send2trash import send2trash, TrashPermissionError
 except ImportError:
     # Don't log on Windows, we use IFileOperation there
-    if bolt.os_name != 'nt':
+    if os_name != 'nt':
         deprint('send2trash missing, recycling will not be possible')
     send2trash = TrashPermissionError = None
 
@@ -61,6 +67,10 @@ try:
     import vdf
 except ImportError:
     vdf = None # We will raise an error on boot in bash._import_deps
+
+# Copies - linux.py overrides them with reflinking ones if it can -------------
+_copy_or_reflink = shutil.copyfile
+copy_or_reflink2 = shutil.copy2
 
 # Internals ===================================================================
 _StrPath = TypeVar('_StrPath', str, os.PathLike[str], covariant=True)
@@ -101,7 +111,7 @@ def _parse_vdf(vdf_path: _StrPath, *, vdf_root: str) -> dict | None:
             # Checked all the VDFs shipped by Steam. Some are ASCII, some are
             # UTF-8, some are UTF-8 with BOM and some are binary data. Let's go
             # with this for now and hope this file will never be binary
-            vdf_data = bolt.decoder(ins.read())
+            vdf_data = decoder(ins.read())
     except OSError:
         # Be silent about this, often just means someone transferred a Steam
         # library to another location/computer and some games haven't been
@@ -238,8 +248,45 @@ def _get_language_paths(language_dirs: list[str],
         return [main_location]
 
 # API - Functions =============================================================
-def clear_read_only(filepath): # copied from bolt
-    os.chmod(f'{filepath}', stat.S_IWUSR | stat.S_IWOTH)
+def copy_to(src: _Path, dest: _Path | str, set_time=None):
+    """Copy src to dest, making its folder if needed, and give dest the
+    mtime of src, or set_time. A folder is copied with its contents, keeping
+    their mtimes - set_time is for files only."""
+    dest = _GPath(dest)
+    if src.is_dir():
+        shutil.copytree(src.s, dest.s, copy_function=copy_or_reflink2)
+        return
+    try:
+        _copy_or_reflink(src.s, dest.s)
+        dest.mtime = set_time or src.mtime
+    except FileNotFoundError:
+        if not (dest_par := dest.shead) or os.path.exists(dest_par):
+            raise
+        os.makedirs(dest_par)
+        copy_to(src, dest, set_time)
+
+def move_to(src: _Path, dest: _Path | str, *, check_exist=True):
+    """Move src to dest, making dest's folder if needed. A dest file is
+    removed first: on Windows shutil.move can't rename src over it, so it
+    copies. A dest folder raises, as shutil.move would move src into it."""
+    if check_exist and not src.exists():
+        raise StateError(f'{src} cannot be moved because it does not exist.')
+    dest = _GPath(dest)
+    if dest.cs == src.cs: return
+    if dest.exists(): dest.remove()
+    try:
+        shutil.move(src.s, dest.s)
+    except FileNotFoundError:
+        if not (dest_par := dest.shead) or os.path.exists(dest_par):
+            raise
+        os.makedirs(dest_par)
+        shutil.move(src.s, dest.s)
+
+def popen_common(popen_cmd, **kwargs):
+    """Wrapper around subprocess.Popen with commonly needed parameters."""
+    return subprocess.Popen(popen_cmd, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            startupinfo=startupinfo, **kwargs)
 
 def get_game_version_fallback(test_path, ws_info):
     """A fallback method of determining the game version for Windows Store
@@ -345,7 +392,7 @@ def __copy_or_move(sources_dests: dict[_Path, _Path | Iterable[_Path]],
                         shutil.move(src_path, to_path)
                     else:
                         copy_op = partial(shutil.copytree,
-                            copy_function=bolt.copy_or_reflink2)
+                            copy_function=copy_or_reflink2)
                         _retry(copy_op, src_path, to_path)
                     operation_results[from_path_s] = to_path_s
             elif src_path.is_file():
@@ -359,7 +406,7 @@ def __copy_or_move(sources_dests: dict[_Path, _Path | Iterable[_Path]],
                         if not ask_confirm(parent, msg, _('Overwrite file?')):
                             continue
                 # Perform the copy/move
-                _retry(shutil.move if should_move else bolt.copy_or_reflink2,
+                _retry(shutil.move if should_move else copy_or_reflink2,
                        src_path, to_path)
                 operation_results[from_path_s] = to_path_s
             else:
@@ -391,7 +438,7 @@ def file_operation(operation: FileOperationType,
         - For FileOperationType.RENAME: destinations should be file names only,
           without directories.
         Destinations may be anything supporting the os.PathLike interface: str,
-        bolt.Path, pathlib.Path, etc).  Parent directories for moves and copies
+        paths.Path, pathlib.Path, etc). Parent directories for moves and copies
         will be created for you, without prompting.
     :param allow_undo: If possible, preserve undo information so the operation
         can be undone. For deletions, this will attempt to use the recylce bin.

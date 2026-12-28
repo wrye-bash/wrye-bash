@@ -40,11 +40,13 @@ from .basic_elements import MelBase, MelBaseR, MelFid, MelGroup, MelGroups, \
     MelUnorderedGroups, MelUInt8
 from .common_subrecords import MelFull
 from .utils_constants import FID, ZERO_FID, get_structs, int_unpacker
-from .. import bolt, bush
+from .. import bolt, bush, paths
 from ..bolt import Flags, attrgetter_cache, pack_byte, pack_float, pack_int, \
     pack_int_signed, pack_short, struct_pack, struct_unpack, unpack_str16, \
     unpack_byte, unpack_float, unpack_int, unpack_short, unpack_int_signed
 from ..exception import ArgumentError, ModError
+from ..paths import decoder, encode_complex_string, encoder, \
+    fast_cached_property
 
 # Shared helpers --------------------------------------------------------------
 ##: These should probably go somewhere else
@@ -682,8 +684,8 @@ class _MelMgefCode(MelTruncatedStruct):
         mgef_code = getattr(record, self._mgef_code_attr)
         # Emulate the regular API the rest of WB expects if needed
         if self._emulated_attr:
-            setattr(record, self._emulated_attr, bolt.decoder(mgef_code[:4],
-                encoding=bolt.pluginEncoding,
+            setattr(record, self._emulated_attr, decoder(mgef_code[:4],
+                encoding=paths.pluginEncoding,
                 avoidEncodings=('utf8', 'utf-8')))
         setattr(record, self._mgef_int_attr,
                 mgef_int := int_unpacker(mgef_code)[0])
@@ -1444,8 +1446,8 @@ class MelStagTnam(MelString):
 
     def packSub(self, out: BinaryIO, stag_sr_data: tuple[int, str]):
         byte_string = struct_pack('I', stag_sr_data[0])
-        byte_string += bolt.encode_complex_string(stag_sr_data[1],
-            self.maxSize, self.minSize, self.encoding)
+        byte_string += encode_complex_string(stag_sr_data[1], self.maxSize,
+                                             self.minSize, self.encoding)
         # Skip MelString's packSub, we already encoded the string
         super(MelString, self).packSub(out, byte_string)
 
@@ -1469,7 +1471,7 @@ def _dump_str16(out, str_val: str):
     """Encodes the specified string using the plugin encoding and writes data
     for both its length (as a uint16) and its encoded value to the specified
     output stream."""
-    encoded_str = bolt.encode(str_val, firstEncoding=bolt.pluginEncoding)
+    encoded_str = encoder(str_val, firstEncoding=paths.pluginEncoding)
     pack_short(out, len(encoded_str))
     out.write(encoded_str)
 
@@ -1483,7 +1485,7 @@ def _dump_vmad_str16(out, str_val: str):
 
 def _read_str16(ins) -> str:
     """Reads a 16-bit length integer, then reads a string in that length."""
-    return bolt.decoder(unpack_str16(ins))
+    return decoder(unpack_str16(ins))
 
 def _read_vmad_str16(ins) -> str:
     """Reads a 16-bit length integer, then reads a string in that length.
@@ -1536,7 +1538,7 @@ class _AVmadComponent(object):
             else:
                 _dump_str16(out, attr_val)
 
-    @bolt.fast_cached_property
+    @fast_cached_property
     def _component_class(self):
         # TODO(inf) This seems to work - what we're currently doing in
         #  records code, namely reassigning __slots__, does *nothing*:
@@ -2096,7 +2098,7 @@ class _AValueComponent(_AVmadComponent):
     by your subclass."""
     # Only the MelObject-derived classes have slots, so fast_cached_property is
     # fine
-    @bolt.fast_cached_property
+    @fast_cached_property
     def _struct_loader(self):
         """Structs can be infinitely recursive, so we have to lazily construct
         child loaders as we go."""

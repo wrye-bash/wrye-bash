@@ -45,7 +45,8 @@ from .functions import copy_text_to_clipboard, read_from_clipboard
 from .images import GuiImage
 from .menus import Links
 from .text_components import TextField
-from ..bolt import Path, dict_sort
+from ..bolt import dict_sort
+from ..paths import Path
 
 # Pictures --------------------------------------------------------------------
 class Picture(_AComponent):

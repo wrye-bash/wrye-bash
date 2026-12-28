@@ -25,7 +25,8 @@ points to BsaList singleton."""
 
 from .. import archives, bass
 from ..balt import ItemLink, Progress
-from ..bolt import FName, SubProgress
+from ..bolt import SubProgress
+from ..paths import FName
 from ..gui import copy_text_to_clipboard
 
 __all__ = [u'BSA_ExtractToProject', u'BSA_ListContents']

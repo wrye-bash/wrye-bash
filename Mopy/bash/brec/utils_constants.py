@@ -28,9 +28,10 @@ from collections.abc import Callable
 from contextlib import suppress
 from itertools import chain
 
-from .. import bolt, bush
-from ..bolt import Flags, attrgetter_cache, cstrip, decoder, flag, \
-    structs_cache, FName, fast_cached_property, TrimmedFlags
+from .. import bush, paths
+from ..bolt import Flags, attrgetter_cache, cstrip, flag, structs_cache, \
+    TrimmedFlags
+from ..paths import decoder, fast_cached_property, encode_complex_string, FName
 from ..exception import StateError
 
 # no local imports, imported everywhere in brec
@@ -293,7 +294,7 @@ class FixedString(str):
     """An action for MelStructs that will decode and encode a fixed-length
     string. Note that you do not need to specify defaults when using this."""
     __slots__ = ('_str_length',)
-    _str_encoding = bolt.pluginEncoding
+    _str_encoding = paths.pluginEncoding
 
     def __new__(cls, str_length, target_str: str | bytes = ''):
         if isinstance(target_str, str):
@@ -317,8 +318,8 @@ class FixedString(str):
         return self # immutable
 
     def dump(self):
-        return bolt.encode_complex_string(self, max_size=self._str_length,
-                                          min_size=self._str_length)
+        return encode_complex_string(self, max_size=self._str_length,
+                                     min_size=self._str_length)
 
 class AutoFixedString(FixedString):
     """Variant of FixedString that uses chardet to detect encodings."""

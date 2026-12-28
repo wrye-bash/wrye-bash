@@ -29,7 +29,8 @@ import traceback
 from .. import ScriptParser, bass, bolt, bush, load_order
 from ..ScriptParser import error, PreParser
 from ..balt import ItemLink
-from ..bolt import FName, FNDict, LooseVersion
+from ..bolt import FNDict, LooseVersion
+from ..paths import FName, GPath
 from ..plugin_types import ST_ACTIVE, ST_MERGED, ST_IMPORTED, ST_INACTIVE, \
     active_keys
 from ..env import get_file_version, to_os_path
@@ -645,7 +646,7 @@ class WryeParser(PreParser):
                 if self.bArchive:
                     # Archive
                     for file_, _size, _crc in self.installer.fileSizeCrcs:
-                        rel = bolt.GPath(file_).relpath(subpackage)
+                        rel = GPath(file_).relpath(GPath(subpackage))
                         if not rel.s.startswith('..'):
                             List.append(rel.s)
                 else:

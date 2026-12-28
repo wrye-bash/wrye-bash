@@ -28,7 +28,8 @@ from .settings_dialog import SettingsDialog
 from .. import balt, bass, bosh, bush
 from ..balt import AppendableLink, CheckLink, ChoiceMenuLink, EnabledLink, \
     ItemLink, Link, OneItemLink, RadioLink, SeparatorLink
-from ..bolt import GPath, FName, RefrIn
+from ..bolt import RefrIn
+from ..paths import FName, GPath
 from ..gui import AutoSize, BusyCursor, ImgFromPath
 
 __all__ = [u'ColumnsMenu', u'Master_ChangeTo', u'Master_Disable',
@@ -108,7 +109,7 @@ class Screen_ConvertTo(EnabledLink):
                 for index, fileName in enumerate(self.convertable):
                     progress(index, fileName)
                     srcPath = bosh.screen_infos[fileName].abs_path
-                    destPath = srcPath.root + self._ext # Path __add__ !
+                    destPath = srcPath.root + self._ext # Path.__add__ !
                     if srcPath == destPath or destPath.exists(): continue
                     bmp = ImgFromPath.from_path(srcPath.s,
                         quality=bass.settings['bash.screens.jpgQuality'])

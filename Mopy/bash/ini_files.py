@@ -31,8 +31,9 @@ from collections import Counter
 from typing import final
 
 # Keep local imports to a minimum, this module is important for booting!
-from .bolt import DefaultLowerDict, ListInfo, LowerDict, decoder, deprint, \
-    getbestencoding, AFileInfo, DelFile
+from .bolt import DefaultLowerDict, ListInfo, LowerDict, deprint, \
+    AFileInfo, DelFile
+from .paths import getbestencoding, decoder
 from .exception import FailedIniInferError
 from .wbtemp import TempFile
 

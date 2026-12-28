@@ -21,8 +21,8 @@
 #
 # =============================================================================
 """Tests for the game packages."""
-from ..bolt import FName
 from ..game.starfield import SteamStarfieldGameInfo
+from ..paths import FName
 
 def test_sf_strings_bsas():
     """BlueprintShips-X.esm may keep its strings in the BA2s of X."""

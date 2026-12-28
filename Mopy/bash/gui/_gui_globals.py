@@ -25,7 +25,7 @@ those at minimum."""
 from copy import copy
 from itertools import product
 
-from ..bolt import Path as _Path, empty_path
+from ..paths import Path as _Path, empty_path
 
 _gui_images = {} # todo defaultdict with fallback? mark final
 _image_resource_dir = empty_path
@@ -36,9 +36,7 @@ ERROR_ICONS = []
 
 def init_image_resources(images_dir: _Path):
     global _image_resource_dir, _color_checks, _installer_icons
-    # CI Hack we could move to caller or add a param
-    _image_resource_dir = images_dir if images_dir.is_dir() else \
-        _Path.getcwd().join('Mopy', 'bash', 'images')
+    _image_resource_dir = images_dir
     from .images import GuiImage
     def _icc(fname, bm_px_size=16):
         """Creates an Image wrapper.

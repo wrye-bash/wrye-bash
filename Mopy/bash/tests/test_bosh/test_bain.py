@@ -25,10 +25,11 @@ import os
 from collections import defaultdict
 
 from ... import bass, bolt, bush
-from ...bolt import DataDict, FName, LowerDict
+from ...bolt import DataDict, LowerDict
 from ...bosh import bain
 from ...bosh.bain import Installer, InstallerProject, InstallersData, \
     _remove_empty_dirs
+from ...paths import FName
 from ...wbtemp import TempDir
 
 def test__remove_empty_dirs():

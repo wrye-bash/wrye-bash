@@ -34,9 +34,10 @@ import re
 from functools import partial
 
 from . import bass
-from .bolt import FName, LooseVersion, Path, deprint
+from .bolt import LooseVersion, deprint
 from .env import get_file_version
 from .exception import EvalError, FileError
+from .paths import FName, Path
 # no other Bash imports!
 
 # Internal helpers
@@ -45,7 +46,7 @@ def _process_path(file_path: str) -> Path:
     resolving any '../' specifiers that it may have. Note that LOOT's file
     paths always use slashes as separators, so this methods also converts those
     into the platform-appropriate representation. The result is returned as a
-    bolt.Path instance.
+    paths.Path instance.
 
     :param file_path: The file path to process."""
     # File paths are always relative to the Data folder, but may have ../ in
@@ -87,8 +88,7 @@ def _process_path(file_path: str) -> Path:
 def _iter_dir(parent_dir):
     """Takes a path and returns an iterator of the filenames (as strings) of
     files in that folder. .ghost extensions will be chopped off."""
-    return (f.fn_body if f.fn_ext == '.ghost' else f
-            for f in parent_dir.ilist())
+    return (f.unghost() for f in parent_dir.ilist())
 
 # Misc API
 def is_regex(string_to_check: str) -> bool:

@@ -39,8 +39,7 @@ from .patcher_dialog import PatchDialog, gpatcher_types
 from .. import balt, bass, bolt, bosh, bush, load_order
 from ..balt import AppendableLink, CheckLink, ChoiceLink, EnabledLink, \
     ItemLink, Link, MenuLink, OneItemLink, SeparatorLink, TransLink
-from ..bolt import FName, SubProgress, dict_sort, sig_to_str, FNDict, RefrIn, \
-    RefrData
+from ..bolt import SubProgress, dict_sort, sig_to_str, FNDict, RefrIn, RefrData
 from ..brec import RecordType
 from ..exception import BoltError, CancelError
 from ..gui import BmpFromStream, BusyCursor, copy_text_to_clipboard, askText, \
@@ -51,6 +50,7 @@ from ..parsers import ActorFactions, ActorLevels, CsvParser, EditorIds, \
     FactionRelations, FidReplacer, FullNames, IngredientDetails, ItemPrices, \
     ItemStats, ScriptText, SigilStoneDetails, SpellRecords, PluginParser
 from ..patcher.patch_files import PatchFile
+from ..paths import FName, GPathPurge
 from ..plugin_types import MergeabilityCheck, PluginFlag
 
 __all__ = [u'Mod_FullLoad', u'Mod_CreateDummyMasters', u'Mod_OrderByName',
@@ -1010,7 +1010,7 @@ class Mod_RebuildPatch(_Mod_BP_Link):
         if (patch_info := self._find_parent_bp()) is None:
             return False
         # Clean up some memory
-        bolt.GPathPurge()
+        GPathPurge()
         # We need active mods
         if len(load_order.cached_active_tuple()) == 1: # game esm always active
             self._showWarning(

@@ -27,11 +27,12 @@ import re
 from . import SaveInfo
 from ._saves import SaveFile, SreNPC
 from .. import bush
-from ..bolt import Flags, Path, encode, pack_byte, pack_int, struct_pack, \
-    struct_unpack, structs_cache
+from ..bolt import Flags, pack_byte, pack_int, struct_pack, struct_unpack, \
+    structs_cache
 from ..brec import FormId, int_unpacker, null2, RecordType
 from ..exception import SaveFileError, StateError
 from ..mod_files import LoadFactory, MasterMap, ModFile
+from ..paths import Path, encoder
 
 ##: Last use of from_object_id, can we get rid of it?
 _player_fid = FormId.from_object_id(0, 0x7)
@@ -168,7 +169,7 @@ class PCFaces(object):
         record = saveFile.fid_recNum.get(0x14)
         data = record[-1]
         namePos = PCFaces.save_getNamePos(saveFile.fileInfo.fn_key, data,
-                                          encode(saveFile.header.pcName))
+                                          encoder(saveFile.header.pcName))
         (face.fggs_p, face.fgga_p, face.fgts_p, face.race, face.hair,
          face.eye, face.hairLength, face.hairRed, face.hairBlue,
          face.hairGreen, face.unused3, face.gender) = __faceunpack(
@@ -275,7 +276,7 @@ class PCFaces(object):
         oldRecord = saveFile.fid_recNum.get(0x14)
         oldData = oldRecord[-1]
         namePos = PCFaces.save_getNamePos(saveFile.fileInfo.fn_key, oldData,
-                                          encode(saveFile.header.pcName))
+                                          encoder(saveFile.header.pcName))
         buff.write(oldData)
         #--Modify buffer with face data.
         buff.seek(namePos-542)
@@ -299,7 +300,7 @@ class PCFaces(object):
             postName = buff.getvalue()[buff.tell() +
                                        len(saveFile.header.pcName) + 2:]
             pack_byte(buff,len(face.pcName)+1)
-            buff.write(encode(face.pcName, firstEncoding=Path.sys_fs_enc))
+            buff.write(encoder(face.pcName, firstEncoding=Path.sys_fs_enc))
             buff.write(b'\x00')
             buff.write(postName)
             buff.seek(-len(postName),1)
@@ -352,7 +353,7 @@ class PCFaces(object):
         record = saveFile.fid_recNum.get(0x14)
         data = record[-1]
         namePos = PCFaces.save_getNamePos(saveInfo.fn_key, data,
-                                          encode(saveFile.header.pcName))
+                                          encoder(saveFile.header.pcName))
         raceRef,hairRef = struct_unpack(u'2I', data[namePos-22:namePos-14])
         if hairRef != 0: return False
         raceForm = raceRef and saveFile.fids[raceRef]

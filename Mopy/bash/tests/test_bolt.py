@@ -24,9 +24,11 @@ import copy
 
 import pytest
 
-from ..bolt import CIstr, DefaultFNDict, DefaultLowerDict, FName, FNDict, \
-    GPath, GPath_no_norm, LooseVersion, LowerDict, OrderedLowerDict, Path, \
-    Rounder, SigToStr, StrToSig, decoder, encode, getbestencoding, os_name
+from ..bolt import CIstr, DefaultFNDict, DefaultLowerDict, FNDict, \
+    LooseVersion, LowerDict, OrderedLowerDict, Rounder, SigToStr, StrToSig
+from ..env import os_name
+from ..paths import getbestencoding, decoder, encoder, FName, GPath, \
+    GPath_no_norm, Path
 
 def test_getbestencoding():
     """Tests getbestencoding. Keep this one small, we don't want to test
@@ -133,43 +135,43 @@ class TestEncode(object):
         """Tries encoding a bunch of words and checks the chosen encoding to
         see if it's sensible."""
         # Chinese & Japanese -> UTF-8
-        assert encode(u'警告', returnEncoding=True) == (
+        assert encoder('警告', returnEncoding=True) == (
             b'\xe8\xad\xa6\xe5\x91\x8a', u'utf8')
         # English -> ASCII
-        assert encode(u'Warning', returnEncoding=True) == (
+        assert encoder('Warning', returnEncoding=True) == (
             b'Warning', u'ascii')
         # German -> ASCII or Windows-1252, depending on umlauts etc.
-        assert encode(u'Warnung', returnEncoding=True) == (
+        assert encoder('Warnung', returnEncoding=True) == (
             b'Warnung', u'ascii')
-        assert encode(u'Äpfel', returnEncoding=True) == (
+        assert encoder('Äpfel', returnEncoding=True) == (
             b'\xc4pfel', u'cp1252')
         # Portuguese -> UTF-8
-        assert encode(u'Atenção', returnEncoding=True) == (
+        assert encoder('Atenção', returnEncoding=True) == (
             b'Aten\xc3\xa7\xc3\xa3o', u'utf8')
         # Russian -> UTF-8
-        assert encode(u'Внимание', returnEncoding=True) == (
+        assert encoder('Внимание', returnEncoding=True) == (
             b'\xd0\x92\xd0\xbd\xd0\xb8\xd0\xbc\xd0\xb0\xd0\xbd\xd0\xb8\xd0'
             b'\xb5', u'utf8')
 
     def test_encode_firstEncoding(self):
-        """Tests the 'firstEncoding' parameter of encode."""
+        """Tests the 'firstEncoding' parameter of encoder."""
         # Chinese & Japanese ->  UTF-8, Windows-932 & GBK
-        assert encode(u'警告',
-                      firstEncoding=u'utf8') == b'\xe8\xad\xa6\xe5\x91\x8a'
-        assert encode(u'警告', firstEncoding=u'gbk') == b'\xbe\xaf\xb8\xe6'
-        assert encode(u'警告', firstEncoding=u'cp932') == b'\x8cx\x8d\x90'
+        assert encoder('警告',
+                       firstEncoding='utf8') == b'\xe8\xad\xa6\xe5\x91\x8a'
+        assert encoder('警告', firstEncoding='gbk') == b'\xbe\xaf\xb8\xe6'
+        assert encoder('警告', firstEncoding='cp932') == b'\x8cx\x8d\x90'
         # Russian -> UTF-8 & Windows-1251
-        assert encode(u'Внимание', firstEncoding=u'utf8') == (
+        assert encoder('Внимание', firstEncoding='utf8') == (
             b'\xd0\x92\xd0\xbd\xd0\xb8\xd0\xbc\xd0\xb0\xd0\xbd\xd0\xb8\xd0'
             b'\xb5')
-        assert encode(u'Внимание', firstEncoding=u'cp1251') == (
+        assert encoder('Внимание', firstEncoding='cp1251') == (
             b'\xc2\xed\xe8\xec\xe0\xed\xe8\xe5')
 
 def test_decoder_encode_roundtrip():
-    """Tests that de/encode preserves roundtrip de/encoding."""
+    """Tests that de/encoder preserves roundtrip de/encoding."""
     for s in (u'警告', u'Warning', u'Warnung', u'Äpfel', u'Attenzione',
               u'Atenção', u'Внимание'):
-        assert decoder(encode(s)) == s
+        assert decoder(encoder(s)) == s
 
 # encode/decode dicts
 class TestSigToStr:

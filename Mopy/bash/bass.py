@@ -24,14 +24,8 @@
 without worrying about circular imports. Currently used to expose layout
 and environment issues - do not modify or imitate (ut)."""
 import copy
-from typing import TYPE_CHECKING, NewType
-
-if TYPE_CHECKING:
-    from .bolt import Path
-else:
-    Path = NewType('Path', str)
-
-# no imports
+from .paths import Path, GPath
+# no other imports
 
 # The name of the locale we ended up with after localize.setup_locale()
 active_locale = None
@@ -88,7 +82,6 @@ def update_sys_argv(arg):
 def get_path_from_ini(option_key, dir_key='app'):
     if not (get_value := inisettings.get(option_key)):
         return get_value
-    from .bolt import GPath
     return value if (value := GPath(get_value)).is_absolute() else dirs[
         dir_key].join(value)
 

@@ -26,6 +26,7 @@ from .. import WS_COMMON_FILES, GameInfo
 from ..patch_game import PatchGame
 from ..store_mixins import DiscMixin, GOGMixin, SteamMixin, WindowsStoreMixin
 from ... import bolt
+from ...paths import FName, Path
 from ...games_lo import INIGame, TimestampGame
 
 _GOG_IDS = [
@@ -48,7 +49,7 @@ class _AMorrowindGameInfo(PatchGame):
     game_detect_excludes = (set(GOGMixin.get_unique_filenames(_GOG_IDS)) |
                             WS_COMMON_FILES)
     version_detect_file = u'Morrowind.exe'
-    master_file = bolt.FName(u'Morrowind.esm')
+    master_file = FName('Morrowind.esm')
     mods_dir_name = 'Data Files'
     mods_dir_path = ['Data Files']
     taglist_dir = u'Morrowind'
@@ -98,7 +99,7 @@ class _AMorrowindGameInfo(PatchGame):
             mor_ini = ini_files_cached[-1] # no plugin inis, nor Custom INI
             ci_section = mor_ini.get_setting_values('Archives', {})
             # keep only the (CIstr) keys that match the format Archive X
-            bsas = {bolt.FName(v): av_bsas.get(v) #ci_section values are tuples
+            bsas = {FName(v): av_bsas.get(v)  # ci_section values are tuples
                     for ci_key, (v, j) in ci_section.items() if
                     ci_key[:8].lower() == 'archive ' and ci_key[8:].isdigit()}
             if len(bsas) != len(bsalo := {v: k for k, v in bsas.items() if v}):
@@ -110,7 +111,7 @@ class _AMorrowindGameInfo(PatchGame):
 
     class Ess(GameInfo.Ess):
         @classmethod
-        def base_saves_path(cls, personal: bolt.Path, my_games_name: str,
+        def base_saves_path(cls, personal: Path, my_games_name: str,
                             bass_dirs):
             return bass_dirs['app']
 

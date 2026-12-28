@@ -31,9 +31,10 @@ import pkgutil
 from collections import defaultdict
 
 from . import game as game_init, bass
-from .bolt import GPath, Path, deprint, dict_sort
+from .bolt import deprint, dict_sort
 from .env import get_file_version, get_game_paths_from_stores, \
     get_game_version_fallback, get_legacy_ws_game_info, store_msgs
+from .paths import GPath, Path
 from .exception import BoltError
 from .game import GameInfo, patch_game
 

@@ -25,19 +25,54 @@
 import functools
 import os
 import shlex
+import shutil
+import stat
 import subprocess
 import sys
 from collections import deque
 from shutil import which
 
+from . import common as _common
 from .common import _AppLauncher, _find_legendary_games, _LegacyWinAppInfo, \
     _parse_steam_manifests, set_cwd, _parse_version_string
 # some hiding as pycharm is confused in __init__.py by the import *
-from ..bolt import GPath as _GPath
-from ..bolt import GPath_no_norm as _GPath_no_norm
-from ..bolt import Path as _Path
+from ..paths import GPath as _GPath, GPath_no_norm as _GPath_no_norm, \
+    Path as _Path
 from ..bolt import deprint as _deprint
 from ..exception import EnvError
+
+# Reflinks --------------------------------------------------------------------
+try: # https://en.wikipedia.org/wiki/Data_deduplication#reflink
+    import reflink as _reflink
+
+    def _reflinked(a: str, b: str):
+        """Reflink a to b if b is new: pyreflink clones into an existing b in
+        place - a longer b keeps its tail - and deletes b if cloning fails."""
+        if os.path.exists(b): return False
+        try:
+            _reflink.reflink(a, b)
+            return True
+        except Exception: # pyreflink raises a bare one for errnos it can't map
+            return False
+
+    def _copy_or_reflink(a: str | os.PathLike, b: str | os.PathLike):
+        """Behaves like shutil.copyfile, but uses a reflink if possible."""
+        a, b = os.fspath(a), os.fspath(b)  # reflink needs strings
+        if not _reflinked(a, b): shutil.copyfile(a, b)
+
+    def copy_or_reflink2(a: str | os.PathLike, b: str | os.PathLike):
+        """Behaves like shutil.copy2, but uses a reflink if possible."""
+        a, b = os.fspath(a), os.fspath(b)  # reflink needs strings
+        # Don't alter b itself in case we need to fall back to copy2
+        if os.path.isdir(final_b := b):
+            final_b = os.path.join(final_b, os.path.basename(a))
+        if _reflinked(a, final_b): shutil.copystat(a, final_b)
+        else: shutil.copy2(a, b)
+
+    # set them in common too, whose copy_to and file operations use them
+    _common._copy_or_reflink = _copy_or_reflink
+    _common.copy_or_reflink2 = copy_or_reflink2
+except ImportError: pass # optional - common keeps its plain copies
 
 # API - Constants =============================================================
 FO_MOVE = 1
@@ -322,6 +357,38 @@ def set_file_hidden(file_to_hide: str | os.PathLike, is_hidden=True):
         if fth_tail.startswith('.'):
             os.rename(file_to_hide, os.path.join(fth_head,
                 fth_tail.lstrip('.')))
+
+def clear_read_only(path: str | os.PathLike) -> bool:
+    """Add the owner write permission a file lacks - read-only, as Wine sets
+    it - so that writing into it can be retried: False for anything else,
+    as deleting and renaming are up to the folder's permissions here."""
+    try:
+        st_mode = os.stat(path).st_mode
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISREG(st_mode) or st_mode & stat.S_IWUSR:
+        return False
+    os.chmod(path, stat.S_IMODE(st_mode) | stat.S_IWUSR)
+    return True
+
+def clear_read_only_tree(dir_path: str | os.PathLike):
+    """Give the contents of dir_path the owner permissions they lack - read
+    and write, plus execute for folders - e.g. the read-only folders an
+    archive came with, whose files we could not delete otherwise, or files
+    we could not read."""
+    # top-down, so folders are fixed before os.walk lists their contents
+    for root, dirs, files in os.walk(dir_path):
+        for entry in (*dirs, *files):
+            entry = os.path.join(root, entry)
+            try:
+                if stat.S_ISLNK(st_mode := os.lstat(entry).st_mode):
+                    continue # don't chmod what symlinks point to
+                need = stat.S_IRWXU if stat.S_ISDIR(st_mode) else (
+                    stat.S_IRUSR | stat.S_IWUSR)
+                if st_mode & need != need:
+                    os.chmod(entry, stat.S_IMODE(st_mode) | need)
+            except OSError: # not ours or gone - what needs it will fail
+                pass
 
 def get_case_sensitivity_advice():
     return (_("On Linux, if your filesystem supports casefolding, you can "

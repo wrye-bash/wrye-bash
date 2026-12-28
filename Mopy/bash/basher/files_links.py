@@ -22,11 +22,12 @@
 # =============================================================================
 from .. import balt, bass, bosh, bush
 from ..balt import AppendableLink, MultiLink, ItemLink, OneItemLink
-from ..bolt import FNDict, FName, RefrData
+from ..bolt import FNDict, RefrData
 from ..bosh import DefaultIniInfo
 from ..gui import BusyCursor, DateAndTimeDialog, copy_text_to_clipboard, \
     FileOpenMultiple
 from ..localize import format_date
+from ..paths import FName
 
 __all__ = ['File_Backup', 'File_Duplicate', 'File_JumpToSource', 'File_Redate',
            'File_ListMasters', 'File_RevertToBackup', 'Files_Unhide',

@@ -42,8 +42,8 @@ from .multi_choices import CheckListBox
 from .text_components import Label, SearchBar, TextAlignment, TextField, \
     WrappingLabel
 from .top_level_windows import DialogWindow, _AModal
-##: Remove GPath, it's for file dialogs
-from ..bolt import GPath, dict_sort, Path, FName
+from ..bolt import dict_sort
+from ..paths import FName, GPath, Path # GPath for file dialogs
 from ..env import TASK_DIALOG_AVAILABLE, BTN_OK, BTN_CANCEL, TaskDialog, \
     GOOD_EXITS, BTN_YES, BTN_NO
 from ..exception import ArgumentError
@@ -217,10 +217,10 @@ class FileOpen(_FileDialog):
 
 class FileOpenMultiple(_FileDialog):
     """'Open files' dialog that returns a *list* of files to open."""
-    _dialog_style = _wx.FD_OPEN | _wx.FD_MULTIPLE | _wx.FD_FILE_MUST_EXIST
+    _dialog_style = _FileDialog._dialog_style | _wx.FD_MULTIPLE
 
     def _validate_input(self):
-        return [GPath(p) for p in self._native_widget.GetPaths()]
+        return [*map(GPath, self._native_widget.GetPaths())]
 
 class FileSave(_FileDialog):
     """'Save as' dialog."""
