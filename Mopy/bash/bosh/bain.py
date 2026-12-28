@@ -1247,7 +1247,8 @@ class _InstallerPackage(Installer, AFileInfo):
         raise NotImplementedError
 
     #--ABSTRACT ---------------------------------------------------------------
-    def install(self, destFiles: set[CIstr], progress, *, rui_data, **kwargs):
+    def install(self, destFiles: set[CIstr], progress, *, rui_data,
+                uninstalled=(), **kwargs):
         """Install specified files to Data directory."""
         dest_src = self.refreshDataSizeCrc(True)
         dest_src = {k: v for k, v in dest_src.items() if k in destFiles}
@@ -1260,6 +1261,7 @@ class _InstallerPackage(Installer, AFileInfo):
         data_sizeCrcDate_update = bolt.LowerDict()
         data_sizeCrc = self.ci_dest_sizeCrc
         stores = data_tracking_stores()
+        idata = self.instData
         sources_dests = defaultdict(set)
         join_data_dir = bass.dirs[u'mods'].join
         dest_to_store = {}
@@ -1274,6 +1276,24 @@ class _InstallerPackage(Installer, AFileInfo):
                     break
             else:
                 dest_path = join_data_dir(dest)
+                # Keep what we overwrite in the game folder, for uninstall to
+                # put it back - unless a package put it there. We keep the
+                # first copy while a package is installed over it (edited?),
+                # except for executables: a game update replaced those
+                if dest.startswith(_out_of_data) and dest_path.is_file():
+                    bak = idata.game_dir_backup(dest_path)
+                    kept = bak.exists() and (bak.psize, bak.crc)
+                    installed = [pkg.ci_dest_sizeCrc.get(dest) for pkg in idata
+                        .values() if pkg.is_active or pkg in uninstalled]
+                    edited = any(installed) and kept and (
+                        dest_path.cext not in self._executables_ext)
+                    if not edited and idata.data_sizeCrcDate.get(dest, ())[
+                            :2] not in ((dest_size, crc), kept, *installed, *(
+                            p.dirty_sizeCrc.get(dest) for p in idata.values())):
+                        if kept: # may be the original, set it aside
+                            env.move_to(bak,
+                                f'{bak.sroot} {kept[1]:08X}{bak.ext}')
+                        env.copy_to(dest_path, bak)
             data_sizeCrcDate_update[dest] = [dest_size, crc, dest_path]
             sources_dests[srcDirJoin(src)].add(dest_path)
             subprogressPlus()
@@ -1289,7 +1309,7 @@ class _InstallerPackage(Installer, AFileInfo):
             if unpackDir:
                 cleanup_temp_dir(unpackDir)
         #--Update Installers data
-        idata_data_scd = self.instData.data_sizeCrcDate
+        idata_data_scd = idata.data_sizeCrcDate
         from ..bosh import modInfos
         for dest, (s, c, dest_path) in data_sizeCrcDate_update.items():
             d = dest_path.mtime # update mtime after copy/move ##:(241) needed or use cached value?
@@ -1848,6 +1868,9 @@ def _bain_op(func):
         kwargs['removed_tracked'] = removed_tracked = {s: set() for s in
                                                        data_tracking_stores()}
         kwargs['removed_untracked'] = removed_untracked = set()
+        # The Data scan won't see a game update - have a look at those files
+        self.update_data_SizeCrcDate({ci for ci in (*self.data_sizeCrcDate,
+            *self.overridden_skips) if ci.startswith(_out_of_data)})
         try:
             result = func(self, *args, **kwargs)
             ex = None # if an exception is raised we must again check removes
@@ -2514,6 +2537,12 @@ class InstallersData(DataStore):
                 not k.startswith(_out_of_data)}
 
     @staticmethod
+    def game_dir_backup(game_dir_path):
+        """Return the path we keep the file a package overwrote at."""
+        return bass.dirs['bainData'].join('Game Folder Backup',
+            game_dir_path.relpath(bass.dirs['app']))
+
+    @staticmethod
     def track(abspath):
         InstallersData._miscTrackedFiles[abspath] = AFile(abspath)
 
@@ -2785,7 +2814,8 @@ class InstallersData(DataStore):
             elif installer.is_active:
                 masked |= self.__restore(installer, removes, restores, **kwargs)
         anneal = bass.settings[u'bash.installers.autoAnneal']
-        self._remove_restore(removes, restores, anneal, **kwargs)
+        self._remove_restore(removes, restores, anneal, **kwargs,
+                             uninstalled=unArchives)
 
     def _remove_restore(self, removes, restores, anneal=True, *, progress,
                         removed_tracked, removed_untracked, **kwargs):
@@ -2800,6 +2830,7 @@ class InstallersData(DataStore):
         #--Construct list of files to delete
         if removes:
             mods_dir_join = bass.dirs['mods'].join
+            kept = {} # what install kept of the game folder goes back
             for ci_rel_path in removes:
                 for store, removed_files in removed_tracked.items():
                     if store_info := store.data_path_to_info(ci_rel_path):
@@ -2807,8 +2838,15 @@ class InstallersData(DataStore):
                         break
                 else:
                     path = mods_dir_join(ci_rel_path)
-                    if path.exists():
+                    if ci_rel_path.startswith(_out_of_data) and (
+                            bak := self.game_dir_backup(path)).exists():
+                        kept[ci_rel_path] = bak, path
+                    elif path.exists():
                         removed_untracked.add(path)
+            if kept:
+                try: env.shellMove(dict(kept.values()), progress.getParent())
+                finally: # some may be back even if the user skipped others
+                    self.update_data_SizeCrcDate({*kept})
         #--Restore files
         if anneal:
             restores = dict_sort(restores, by_value=True)
@@ -2834,13 +2872,13 @@ class InstallersData(DataStore):
 
     def _anneal_packages(self, to_anneal, **kwargs):
         #--Get remove/refresh files from annealed packages
-        removes = set()
+        removes, dirty = set(), []
         for installer in to_anneal:
+            dirty.extend((installer, f) for f in installer.dirty_sizeCrc)
             removes |= installer.underrides
             if installer.is_active:
                 removes |= installer.missingFiles  # re-added in __restore
                 removes |= set(installer.dirty_sizeCrc)
-            installer.dirty_sizeCrc.clear()
         #--March through packages in reverse order...
         restores = bolt.LowerDict()
         for installer in self.sorted_values(reverse=True):
@@ -2849,6 +2887,8 @@ class InstallersData(DataStore):
             if installer.is_active:
                 self.__restore(installer, removes, restores, **kwargs)
         self._remove_restore(removes, restores, **kwargs)
+        for installer, ci_dest in dirty: # install needed them, may add more
+            installer.dirty_sizeCrc.pop(ci_dest, None)
 
     @_bain_op
     def bain_wiz_install(self, packages, *, progress, **kwargs):
