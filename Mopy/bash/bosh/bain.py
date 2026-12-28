@@ -176,16 +176,8 @@ class Installer(ListInfo):
     # top-level file extensions commonly found in the wild need to go here,
     # even ones we'll end up skipping, since this is for the detection of
     # archive 'types' - not actually deciding which get installed
-    _top_files_extensions = {'.bsl', '.ckm', '.csv', '.ini', '.modgroups',
-        bush.game.Bsa.bsa_extension, *bush.game.espm_extensions}
-    # Same as _top_files_extensions, plus doc extensions. Needed since we want
-    # to allow top-level docs files in sub-packages, but we don't want them to
-    # invalidate a type 2 package
-    _top_files_plus_docs = _top_files_extensions | docExts
-    _re_top_extensions = re.compile(
-        f'(?:{"|".join(map(re.escape, _top_files_extensions))})$', re.I)
-    _re_top_plus_docs = re.compile(
-        f'(?:{"|".join(map(re.escape, _top_files_plus_docs))})$', re.I)
+    _top_files_extensions = ('.bsl', '.ckm', '.csv', '.ini', '.modgroups',
+        bush.game.Bsa.bsa_extension, *bush.game.espm_extensions)
     # Extensions of strings files - automatically built from game constants
     _strings_extensions = {os.path.splitext(x[1])[1].lower()
                            for x in bush.game.Esp.stringsFiles}
@@ -985,10 +977,12 @@ class Installer(ListInfo):
         #--Done (return dest_src for install operation)
         return dest_src
 
-    def _find_root_index(self, _os_sep=os_sep, skips_start=_silentSkipsStart):
-        """Find the root path of the package."""
+    def _detect_structure(self, _os_sep=os_sep, skips_start=_silentSkipsStart):
+        """Find the root path of the package, its BAIN type and sub-packages.
+        hasExtraData is *not* taken into account."""
         # Sort file names as (dir_path, filename) pairs
         self.fileSizeCrcs.sort(key=lambda x: x[0].lower().rpartition(_os_sep))
+        data_dirs, top_exts = self.dataDirsPlus, self._top_files_extensions
         #--The root path is the folders that all files are in, up to the first
         # one we know: a Data sub-folder, fomod (this is a scattered package)
         # or the Data folder itself, except if it is the outermost one
@@ -1001,12 +995,44 @@ class Installer(ListInfo):
             if not root_path: break # at once for top files - they sort first
         root_dirs = root_path.split(_os_sep)
         for dex, root_dir in enumerate(map(str.lower, root_dirs)):
-            if root_dir in self.dataDirsPlus or root_dir == 'fomod' or (
+            if root_dir in data_dirs or root_dir == 'fomod' or (
                     dex and root_dir == bush.game.mods_dir_path[-1].lower()):
                 root_path = _os_sep.join((*root_dirs[:dex], ''))
                 break
         self.extras_dict['root_path'] = root_path
         self.fileRootIdex = len(root_path)
+        #--The type and the sub-packages
+        def _is_data(parts, valid_exts):
+            """Check if a file with those path parts belongs in Data."""
+            return parts[0] in data_dirs if parts[1:] else parts[0].endswith(
+                valid_exts)
+        # We want to allow top-level docs files in sub-packages, but we don't
+        # want them to invalidate a type 2 package
+        sub_exts = (*top_exts, *self.docExts)
+        module_config = os.path.join('fomod', 'moduleconfig.xml')
+        has_module_config, subs = False, {}
+        for full, _size, _crc in self.fileSizeCrcs:
+            if not full.startswith(root_path): continue
+            full = full[len(root_path):]
+            if (full_lower := full.lower()).startswith(skips_start): continue
+            has_module_config |= full_lower.endswith(module_config)
+            top_dir, *sub_parts = frags_lower = full_lower.split(_os_sep)
+            if _is_data(frags_lower, top_exts):
+                # Data files/dirs are not allowed next to sub-packages
+                self.bain_type, subs = 1, {}
+                break
+            if top_dir and top_dir not in subs and sub_parts and _is_data(
+                    sub_parts, sub_exts):
+                subs[top_dir] = FName(full.split(_os_sep, 1)[0])
+        else: # scattered, if we've got an FOMOD to guide us
+            self.bain_type = 2 if subs else 3 if has_module_config else 0
+        # The check marks go by name, else (renamed? BCF?) by position. A
+        # single sub-package is always active - a complex/simple package
+        subs = sorted(subs.values())
+        by_position = dict(zip(subs, self.sub_active.values())) if len(
+            subs) == len(self.sub_active) else {}
+        self.sub_active = FNDict((sub, len(subs) == 1 or self.sub_active.get(
+            sub, by_position.get(sub, False))) for sub in subs)
 
     def _remap_files(self, dest, fileLower, rootLower, fileExt, file_relative,
             data_sizeCrc, archiveRoot, language_lower, redirect_scripts):
@@ -1156,8 +1182,7 @@ class _InstallerPackage(Installer, AFileInfo):
             for att in *atts, *Installer.volatile:
                 setattr(self, att, copy.copy(getattr(copy_from, att)))
 
-    def _reset_cache(self, stat_tuple=None, *, __os_sep=os_sep,
-                     __skips_start=Installer._silentSkipsStart, **kwargs):
+    def _reset_cache(self, stat_tuple=None, **kwargs):
         """Extract file/size/crc and BAIN structure info from installer."""
         try:
             self._fs_refresh(kwargs.pop('progress', bolt.Progress()),
@@ -1166,58 +1191,7 @@ class _InstallerPackage(Installer, AFileInfo):
             # size, modified and some of fileSizeCrcs may be set
             self.bain_type = -1
             return bolt.LowerDict()
-        self._find_root_index()
-        # fileRootIdex now points to the start in the file strings to ignore
-        #--Type, sub-packages
-        found_bain_type = 0
-        low_subname = {}
-        valid_top_ext = self.__class__._re_top_extensions.search
-        valid_sub_top_ext = self.__class__._re_top_plus_docs.search
-        dataDirsPlus = self.dataDirsPlus
-        # hasExtraData is NOT taken into account when calculating package
-        # structure or the root_path
-        root_path = self.extras_dict.get('root_path', '')
-        module_config = os.path.join('fomod', 'moduleconfig.xml')
-        found_module_config = False
-        # break if type is 1 else churn on
-        for full, _cached_size, _cached_crc in self.fileSizeCrcs:
-            if root_path: # exclude all files that are not under root_dir
-                if not full.startswith(root_path): continue
-                full = full[self.fileRootIdex:]
-            if (full_lower := full.lower()).startswith(__skips_start):
-                continue
-            if full_lower.endswith(module_config):
-                found_module_config = True
-            frags_lower = full_lower.split(__os_sep)
-            nfrags = len(frags_lower)
-            f0_lower = frags_lower[0]
-            #--Type 1? break! data files/dirs are not allowed in type 2 top
-            if (nfrags == 1 and valid_top_ext(f0_lower) or
-                nfrags > 1 and f0_lower in dataDirsPlus):
-                found_bain_type = 1
-                break
-            #--Else churn on to see if we have a Type 2 package
-            elif f0_lower and not f0_lower in low_subname and (
-                    (nfrags > 2 and frags_lower[1] in dataDirsPlus) or
-                    (nfrags == 2 and valid_sub_top_ext(frags_lower[1]))):
-                low_subname[f0_lower] = full.split(__os_sep, 1)[0]
-                found_bain_type = 2
-                # keep looking for a type 1 package - having a loose file or a
-                # top directory with name in dataDirsPlus will turn this into a
-                # type 1 package
-        if found_bain_type == 0 and found_module_config:
-            # Type 3 - scattered, but we've got an FOMOD to guide us
-            found_bain_type = 3
-        self.bain_type = found_bain_type
-        # The check marks go by name, else (renamed? BCF?) by position. A
-        # single sub-package is always active - a complex/simple package
-        subs = [] if not self.is_complex_package else sorted(
-            map(FName, low_subname.values()))
-        by_position = dict(zip(subs, self.sub_active.values())) if len(
-            subs) == len(self.sub_active) else {}
-        self.sub_active = FNDict((sub, len(subs) == 1 or self.sub_active.get(
-            sub, by_position.get(sub, False))) for sub in subs)
-        #--Data Size Crc
+        self._detect_structure()
         return self.refreshDataSizeCrc()
 
     def _fs_refresh(self, progress, stat_tuple, **kwargs):
