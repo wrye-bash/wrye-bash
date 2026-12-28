@@ -35,8 +35,8 @@ from .advanced_elements import AttrValDecider, MelCounter, MelPartialCounter, \
     MelTruncatedStruct, MelUnion, PartialLoadDecider, SignatureDecider, \
     MelSorted, MelDependentSequential
 from .basic_elements import MelBase, MelBaseR, MelFid, MelGroup, MelGroups, \
-    MelObject, MelReadOnly, MelSequential, MelString, MelStruct, MelUInt32, \
-    MelUnorderedGroups, MelUInt8
+    MelObject, MelPath, MelReadOnly, MelSequential, MelString, MelStruct, \
+    MelUInt32, MelUnorderedGroups, MelUInt8
 from .common_subrecords import MelFull
 from .utils_constants import FID, ZERO_FID, get_structs, int_unpacker
 from .. import bolt, bush, paths # bush used to hide in local imports, decouple?
@@ -831,7 +831,7 @@ class MelEffectsTes4(MelSequential):
                 }, decider=AttrValDecider('efix_param_info')),
                 MelFull(),
             ),
-            MelString(b'EFII', 'obme_icon'),
+            MelPath(b'EFII', 'obme_icon'),
             ##: Again, FID here needs testing
             MelStruct(b'EFIX', ['2I', 'f', 'i', '16s'],
                 'efix_override_mask', 'efix_flags', 'efix_base_cost',

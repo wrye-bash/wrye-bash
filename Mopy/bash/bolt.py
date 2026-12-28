@@ -342,12 +342,13 @@ class DecodedStr(str):
 
 class PluginStr(bytes):
     """Plugin string - decode/rstrip when needed in comparisons. Base class
-    will use paths.pluginEncoding for decoding."""
+    will use paths.pluginEncoding for decoding. The case matters, but for the
+    paths - see PathStr."""
     _preferred_encoding = None
     # Nonempty __slots__ does not work for classes derived from
     # "variable-length" built-in types such as long, str and tuple.
     _avoid_encodings = {'utf8', 'utf-8'}
-    _ci_comparison = True
+    _ci_comparison = False
     _min_size = 0 # FIXME rename
 
     def __new__(cls, byte_str=b''):
@@ -486,6 +487,10 @@ class ChardetStr(PluginStr):
     @classmethod
     def from_unicode(cls, uni_str, force_encoding=None):  # automatic detection
         return cls._encode_with(uni_str, force_encoding)
+
+class PathStr(PluginStr):
+    """The path or the name of a file - ignore its case, as FName does."""
+    _ci_comparison = True
 
 class StripNewlines(PluginStr):
     """Removes all newlines (whether they are in LF, CR-LF or CR form) from

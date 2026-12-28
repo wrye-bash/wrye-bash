@@ -78,7 +78,7 @@ from ...brec import FID, AMelItems, AMelLLItems, AMelNvnm, AMelVmad, \
     MelSndrCategory, MelSndrType, MelSndrSounds, MelSndrOutputModel, \
     MelSndrLnam, MelSndrBnam, MelSimpleGroups, MelSopmData, MelSopmType, \
     MelSInt16, MelSopmOutputValues, MelSounSdsc, MelSpit, MelStagTnam, \
-    AMreEyes, MelEyesFlags, MelModelCompare
+    AMreEyes, MelEyesFlags, MelModelCompare, MelPath
 
 ##: What about texture hashes? I carried discarding them forward from Skyrim,
 # but that was due to the 43-44 problems. See also #620.
@@ -121,7 +121,7 @@ class MelModel(MelModelCompare):
         :param no_flags: If True, skip the flags (*F) element."""
         types = self.__class__.typeSets[mel_sig]
         mdl_elements = [
-            MelString(types[0], 'modPath'),
+            MelPath(types[0], 'modPath'),
             # Ignore texture hashes - they're only an optimization, plenty
             # of records in Skyrim.esm are missing them
             MelNull(types[1]),
@@ -625,7 +625,7 @@ class MreAmmo(AMreWithKeywords):
         MelStruct(b'DNAM', ['I', 'B', '3s', 'f', 'I'], (FID, 'projectile'),
             (_ammo_flags, 'flags'), 'unused_dnam', 'damage', 'health'),
         MelShortName(),
-        MelString(b'NAM1', 'casing_model'),
+        MelPath(b'NAM1', 'casing_model'),
         # Ignore texture hashes - they're only an optimization, plenty of
         # records in Skyrim.esm are missing them
         MelNull(b'NAM2'),
@@ -885,7 +885,7 @@ class MreBptd(MelRecord):
                 (FID, 'bpnd_on_cripple_impact_dataset'),
                 'bpnd_on_cripple_debris_scale', 'bpnd_on_cripple_debris_count',
                 'bpnd_on_cripple_decal_count'),
-            MelString(b'NAM1', 'limb_replacement_model'),
+            MelPath(b'NAM1', 'limb_replacement_model'),
             MelString(b'NAM4', 'gore_effects_target_bone'),
             # Ignore texture hashes - they're only an optimization, plenty of
             # records in Skyrim.esm are missing them
@@ -1269,9 +1269,9 @@ class MreEfsh(MelRecord):
         MelEdid(),
         MelIcon('fill_texture'),
         MelIco2('particle_texture'),
-        MelString(b'NAM7', 'holes_texture'),
-        MelString(b'NAM8', 'membrane_palette_texture'),
-        MelString(b'NAM9', 'particle_palette_texture'),
+        MelPath(b'NAM7', 'holes_texture'),
+        MelPath(b'NAM8', 'membrane_palette_texture'),
+        MelPath(b'NAM9', 'particle_palette_texture'),
         MelBase(b'DATA', 'unknown_data'),
         MelUnion({
             True: MelStruct(b'DNAM',
@@ -1706,11 +1706,11 @@ class MreIdle(MelRecord):
     melSet = MelSet(
         MelEdid(),
         MelConditionList(),
-        MelString(b'DNAM', 'behavior_graph'),
+        MelPath(b'DNAM', 'behavior_graph'),
         MelIdleEnam(),
         MelIdleRelatedAnims(),
         MelIdleData(),
-        MelString(b'GNAM', 'animation_file'),
+        MelPath(b'GNAM', 'animation_file'),
     )
 
 #------------------------------------------------------------------------------
@@ -1789,7 +1789,7 @@ class MreImgs(MelRecord):
             'dof_distance', 'dof_range', 'dof_unknown', 'dof_sky_blur_radius',
             'dof_vignette_radius', 'dof_vignette_strength',
             old_versions={'3f2sH'}),
-        MelString(b'TX00', 'imgs_lut'),
+        MelPath(b'TX00', 'imgs_lut'),
     )
 
 #------------------------------------------------------------------------------
@@ -1835,7 +1835,7 @@ class MreInfo(MelRecord):
         MelFid(b'PNAM', 'prev_info'),
         MelFid(b'DNAM', 'shared_info'),
         MelFid(b'GNAM', 'info_group'),
-        MelString(b'IOVR', 'override_file_name'),
+        MelPath(b'IOVR', 'override_file_name'),
         MelGroups('info_responses',
             MelStruct(b'TRDA', ['I', 'B', 'I', 's', 'H', '2i'],
                 (FID, 'rd_emotion'), 'rd_response_number', (FID, 'rd_sound'),
@@ -2135,7 +2135,7 @@ class MreLigh(AMreWithKeywords, _AMreWithProperties):
                 'iI3BsI10fI', 'iI3BsI10f', 'iI3BsI8f',
             }),
         MelLighFade(),
-        MelString(b'NAM0', 'light_gobo'),
+        MelPath(b'NAM0', 'light_gobo'),
         MelSound(),
         MelLighLensFlare(),
         MelGodRays(),
@@ -2261,7 +2261,7 @@ class MreMatt(MelRecord):
     melSet = MelSet(
         MelEdid(),
         MelMattShared(),
-        MelString(b'ANAM', 'breakable_fx'),
+        MelPath(b'ANAM', 'breakable_fx'),
         # Ignore texture hashes - they're only an optimization, plenty of
         # records in Skyrim.esm are missing them
         MelNull(b'MODT'),
@@ -2277,7 +2277,7 @@ class MreMesg(MelRecord):
         MelDescription(),
         MelFull(),
         MelMesgShared(),
-        MelString(b'SNAM', 'message_swf'),
+        MelPath(b'SNAM', 'message_swf'),
         MelLString(b'NNAM', 'short_title'),
         MelMesgButtons(MelConditionList()),
     )
@@ -2406,8 +2406,8 @@ class MreMswp(MelRecord):
         MelEdid(),
         MelString(b'FNAM', 'tree_folder'),
         MelSorted(MelGroups('material_substitutions',
-            MelString(b'BNAM', 'original_material'),
-            MelString(b'SNAM', 'replacement_material'),
+            MelPath(b'BNAM', 'original_material'),
+            MelPath(b'SNAM', 'replacement_material'),
             ##: xEdit sources say "will be moved up to First FNAM", is that
             # something we have to implement?
             MelString(b'FNAM', 'tree_folder_obsolete'),
@@ -2474,7 +2474,7 @@ class MreNocm(MelRecord):
                 MelBase(b'DATA', 'unknown_data_entry'),
             ),
             MelBase(b'INTV', 'unknown_intv'),
-            MelString(b'NAM1', 'nocm_model'),
+            MelPath(b'NAM1', 'nocm_model'),
         ),
     )
 
@@ -2498,7 +2498,7 @@ class MreNote(MelRecord):
             0: MelStruct(b'SNAM', ['4s'], 'note_contents'), # Unused
             (1, 2, 3): MelFid(b'SNAM', 'note_contents'),
         }, decider=AttrValDecider('note_type')),
-        MelString(b'PNAM', 'program_file'),
+        MelPath(b'PNAM', 'program_file'),
     )
 
 #------------------------------------------------------------------------------
@@ -2794,7 +2794,7 @@ class MrePerk(MelRecord):
         MelPerkData(),
         MelSound(),
         MelNextPerk(),
-        MelString(b'FNAM', 'perk_swf'),
+        MelPath(b'FNAM', 'perk_swf'),
         MelSorted(MelGroups('perk_effects',
             MelStruct(b'PRKE', ['3B'], 'pe_type', 'pe_rank', 'pe_priority'),
             MelUnion({
@@ -3109,7 +3109,7 @@ class MreSndr(MelRecord):
         MelSorted(MelGroups('rates_of_fire',
             MelBase(b'ITMS', 'rof_marker_start'),
             MelUInt32(b'INTV', 'rof_rpm'),
-            MelString(b'FNAM', 'rof_file'),
+            MelPath(b'FNAM', 'rof_file'),
             MelBase(b'ITME', 'rof_marker_end'), # marker, but not(?) required
         ), sort_by_attrs='rof_rpm'),
     )
@@ -3184,7 +3184,7 @@ class MreSpgd(MelRecord):
             'initial_rotation', 'unused7', 'num_subtextures_x', 'unused8',
             'num_subtextures_y', 'unused9', 'spgd_type', 'unused10',
             'spgd_box_size', 'unused11', 'particle_density', 'unused12'),
-        MelString(b'MNAM', 'spgd_particle_texture'),
+        MelPath(b'MNAM', 'spgd_particle_texture'),
     )
 
 #------------------------------------------------------------------------------

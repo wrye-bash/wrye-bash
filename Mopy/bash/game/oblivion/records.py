@@ -55,7 +55,7 @@ from ...brec import FID, AMelItems, AMelLLItems, AMreActor, AMreCell, \
     MelWorldspace, MelRegnAreas, MelRegnRdat, MelRegnEntryObjects, \
     MelRegnEntrySoundsOld, MelRegnEntryWeatherTypes, MelRegnEntryGrasses, \
     MelRegnEntryMapName, AMreEyes, MelEyesFlags, MelEnchantmentCharge, \
-    MelMgefEdidTes4Re, MelModelCompare
+    MelMgefEdidTes4Re, MelModelCompare, MelPath
 
 _is_obre = bush.game.fsName == 'OblivionRE'
 
@@ -87,7 +87,7 @@ class MelModel(MelModelCompare):
     def __init__(self, mel_sig=b'MODL', attr='model'):
         types = self.__class__.typeSets[mel_sig]
         super().__init__(attr,
-            MelString(types[0], 'modPath'),
+            MelPath(types[0], 'modPath'),
             MelFloat(types[1], 'modb'),
             MelBase(types[2], 'modt_p') # Texture File Hashes
         )
@@ -985,8 +985,8 @@ class MreCrea(AMreActor):
         MelFloat(b'TNAM', 'turning_speed'),
         MelFloat(b'BNAM', 'base_scale'),
         MelFloat(b'WNAM', 'foot_weight'),
-        MelString(b'NAM0', 'blood_spray_path'),
-        MelString(b'NAM1', 'blood_decal_path'),
+        MelPath(b'NAM0', 'blood_spray_path'),
+        MelPath(b'NAM1', 'blood_decal_path'),
         MelInheritsSoundsFrom(),
         MelActorSounds(),
     )
@@ -1986,7 +1986,7 @@ class MreRace(AMreRace):
             #  directly accesses these - MelModel would put them in a group,
             #  which breaks that. Change this to a MelModel, then hunt down
             #  that code and change it
-            MelString(b'MODL', 'modPath'),
+            MelPath(b'MODL', 'modPath'),
             MelFloat(b'MODB', 'modb'),
             MelBase(b'MODT', 'modt_p'),
             MelIcon(),
@@ -2220,7 +2220,7 @@ class MreSoun(MelRecord):
 
     melSet = MelSet(
         MelEdid(),
-        MelString(b'FNAM','soundFile'),
+        MelPath(b'FNAM','soundFile'),
         # This is the old format of SNDX - read it, but dump SNDX only
         MelReadOnly(
             MelStruct(b'SNDD', ['2B', 'b', 's', 'H', '2s'], 'minDistance',
@@ -2326,7 +2326,7 @@ class MreWatr(MelRecord):
 
     melSet = MelSet(
         MelEdid(),
-        MelString(b'TNAM','texture'),
+        MelPath(b'TNAM','texture'),
         MelUInt8(b'ANAM', 'opacity'),
         MelUInt8Flags(b'FNAM', 'flags', _WatrFlags),
         MelString(b'MNAM','material'),
@@ -2413,8 +2413,8 @@ class MreWthr(AMreWthr):
 
     melSet = MelSet(
         MelEdid(),
-        MelString(b'CNAM', 'lowerLayer'),
-        MelString(b'DNAM', 'upperLayer'),
+        MelPath(b'CNAM', 'lowerLayer'),
+        MelPath(b'DNAM', 'upperLayer'),
         MelModel(),
         MelArray('colors', MelWthrColors(b'NAM0')),
         MelStruct(b'FNAM', ['4f'], 'fogDayNear', 'fogDayFar', 'fogNightNear',

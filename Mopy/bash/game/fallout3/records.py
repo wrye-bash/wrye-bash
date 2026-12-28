@@ -63,7 +63,8 @@ from ...brec import FID, AMelItems, AMelLLItems, AMreActor, AMreCell, \
     MelRegnEntryMusic, MelRegnEntrySoundsOld, MelRegnEntryWeatherTypes, \
     MelRegnEntryGrasses, MelRegnEntryMapName, MelRegnEntryMusicType, \
     MelScolParts, MelLinkedOcclusionReferences, MelOcclusionPlane, \
-    MelSimpleGroups, AMreEyes, MelEyesFlags, AMgefFlagsTes4, MelModelCompare
+    MelSimpleGroups, AMreEyes, MelEyesFlags, AMgefFlagsTes4, MelModelCompare, \
+    MelPath
 from ...brec import MelRecord as _AMelRecord
 from ...exception import ModSizeError
 
@@ -152,7 +153,7 @@ class MelModel(MelModelCompare):
 
     def __init__(self, mel_sig=b'MODL', attr='model', with_facegen_flags=True):
         types = self.__class__.typeSets[mel_sig]
-        mdl_elements = [MelString(types[0], 'modPath')]
+        mdl_elements = [MelPath(types[0], 'modPath')]
         if mel_sig != b'DMDL':
             mdl_elements.extend([
                 MelBase(types[1], 'modb_p'),
@@ -639,7 +640,7 @@ class MreArmo(MelRecord):
         MelModel(b'MOD3', 'femaleBody'),
         MelModel(b'MOD4', 'femaleWorld'),
         MelIcons2(),
-        MelString(b'BMCT','ragdollTemplatePath'),
+        MelPath(b'BMCT','ragdollTemplatePath'),
         MelDestructible(),
         MelFid(b'REPL','repairList'),
         MelFid(b'BIPL','bipedModelList'),
@@ -776,7 +777,7 @@ class MreBptd(MelRecord):
                 (FID, 'bpnd_explodable_impact_dataset'),
                 'bpnd_severable_decal_count', 'bpnd_explodable_decal_count',
                 'bpnd_unused', 'bpnd_limb_replacement_scale'),
-            MelString(b'NAM1', 'limb_replacement_model'),
+            MelPath(b'NAM1', 'limb_replacement_model'),
             MelString(b'NAM4', 'gore_effects_target_bone'),
             MelBase(b'NAM5', 'texture_hashes'),
         ), sort_by_attrs='part_node'),
@@ -859,7 +860,7 @@ class MreCell(MelRecord, AMreCell):
         MelFid(b'LTMP','lightTemplate'),
         MelUInt32Flags(b'LNAM', u'lightInheritFlags', inheritFlags),
         MelFloat(b'XCLW', u'waterHeight'),
-        MelString(b'XNAM','waterNoiseTexture'),
+        MelPath(b'XNAM','waterNoiseTexture'),
         MelRegions(),
         MelFid(b'XCIM','imageSpace'),
         MelUInt8(b'XCET', 'xcet_p'),
@@ -902,8 +903,8 @@ class MreClmt(MelRecord):
     melSet = MelSet(
         MelEdid(),
         MelClmtWeatherTypes(),
-        MelString(b'FNAM','sunPath'),
-        MelString(b'GNAM','glarePath'),
+        MelPath(b'FNAM','sunPath'),
+        MelPath(b'GNAM','glarePath'),
         MelModel(),
         MelStruct(b'TNAM', [u'6B'],'riseBegin','riseEnd','setBegin','setEnd',
                   'volatility','phaseLength',),
@@ -1191,7 +1192,7 @@ class MreEfsh(MelRecord):
         MelEdid(),
         MelIcon('fill_texture'),
         MelIco2('particle_texture'),
-        MelString(b'NAM7', 'holes_texture'),
+        MelPath(b'NAM7', 'holes_texture'),
         MelTruncatedStruct(b'DATA',
             ['B', '3s', '3I', '3B', 's', '9f', '3B', 's', '8f', '5I', '19f',
              '3B', 's', '3B', 's', '3B', 's', '11f', 'I', '5f', '3B', 's', 'f',
@@ -1868,7 +1869,7 @@ class MreMusc(MelRecord):
 
     melSet = MelSet(
         MelEdid(),
-        MelString(b'FNAM', 'mt_file_name'),
+        MelPath(b'FNAM', 'mt_file_name'),
         fnv_only(MelFloat(b'ANAM', 'mt_decibels')),
     )
 
@@ -1937,7 +1938,7 @@ class MreNote(MelRecord):
         MelSoundPickupDrop(),
         MelNoteType(b'DATA'),
         MelSorted(MelSimpleArray('note_quests', MelFid(b'ONAM'))),
-        MelString(b'XNAM', 'note_texture'),
+        MelPath(b'XNAM', 'note_texture'),
         MelUnion({
             (0, 1, 2): MelString(b'TNAM', 'note_contents'),
             3: MelFid(b'TNAM', 'note_contents'),
@@ -2818,7 +2819,7 @@ class MreSoun(MelRecord):
     melSet = MelSet(
         MelEdid(),
         MelBounds(),
-        MelString(b'FNAM','soundFile'),
+        MelPath(b'FNAM','soundFile'),
         fnv_only(MelUInt8(b'RNAM', 'random_chance')),
         MelStruct(b'SNDD', ['2B', 'b', 's', 'I', 'h', '2B', '6h', '3i'],
             'minDist', 'maxDist', 'freqAdj', 'unusedSndd', (_flags, 'flags'),
@@ -2972,12 +2973,12 @@ class MreTxst(MelRecord):
     melSet = MelSet(
         MelEdid(),
         MelBounds(),
-        MelString(b'TX00', 'base_image_transparency_texture'),
-        MelString(b'TX01', 'normal_map_specular_texture'),
-        MelString(b'TX02', 'environment_map_mask_texture'),
-        MelString(b'TX03', 'glow_map_texture'),
-        MelString(b'TX04', 'parallax_map_texture'),
-        MelString(b'TX05', 'environment_map_texture'),
+        MelPath(b'TX00', 'base_image_transparency_texture'),
+        MelPath(b'TX01', 'normal_map_specular_texture'),
+        MelPath(b'TX02', 'environment_map_mask_texture'),
+        MelPath(b'TX03', 'glow_map_texture'),
+        MelPath(b'TX04', 'parallax_map_texture'),
+        MelPath(b'TX05', 'environment_map_texture'),
         MelDecalData(),
         MelTxstFlags(),
     )
@@ -3062,7 +3063,7 @@ class MreWatr(MelRecord):
     melSet = MelSet(
         MelEdid(),
         MelFull(),
-        MelString(b'NNAM','texture'),
+        MelPath(b'NNAM','texture'),
         MelUInt8(b'ANAM', 'opacity'),
         MelUInt8Flags(b'FNAM', u'flags', _flags),
         MelString(b'MNAM','material'),
@@ -3149,13 +3150,13 @@ class MreWeap(MelRecord):
         MelFid(b'EFSD', 'scopeEffect'),
         MelModel(b'MOD4', 'worldModel'),
         fnv_only(MelGroup('modelWithMods',
-            MelString(b'MWD1', 'mod1Path'),
-            MelString(b'MWD2', 'mod2Path'),
-            MelString(b'MWD3', 'mod1and2Path'),
-            MelString(b'MWD4', 'mod3Path'),
-            MelString(b'MWD5', 'mod1and3Path'),
-            MelString(b'MWD6', 'mod2and3Path'),
-            MelString(b'MWD7', 'mod1and2and3Path'),
+            MelPath(b'MWD1', 'mod1Path'),
+            MelPath(b'MWD2', 'mod2Path'),
+            MelPath(b'MWD3', 'mod1and2Path'),
+            MelPath(b'MWD4', 'mod3Path'),
+            MelPath(b'MWD5', 'mod1and3Path'),
+            MelPath(b'MWD6', 'mod2and3Path'),
+            MelPath(b'MWD7', 'mod1and2and3Path'),
         )),
         fnv_only(MelString(b'VANM', 'vatsAttackName')),
         MelString(b'NNAM','embeddedWeaponNode'),
@@ -3283,8 +3284,8 @@ class MreWrld(MelRecord, AMreWrld):
         MelUInt8Flags(b'DATA', u'flags', _flags),
         MelWorldBounds(),
         MelFid(b'ZNAM','music'),
-        MelString(b'NNAM','canopyShadow'),
-        MelString(b'XNAM','waterNoiseTexture'),
+        MelPath(b'NNAM','canopyShadow'),
+        MelPath(b'XNAM','waterNoiseTexture'),
         MelSorted(MelGroups('swappedImpacts',
             MelStruct(b'IMPS', [u'3I'], 'materialType', (FID, 'old'),
                       (FID, 'new')),
@@ -3355,10 +3356,10 @@ class MreWthr(MelRecord, AMreWthr):
         MelFid(b'\x03IAD', 'nightImageSpaceModifier'),
         fnv_only(MelFid(b'\x04IAD', 'unknown1ImageSpaceModifier')),
         fnv_only(MelFid(b'\x05IAD', 'unknown2ImageSpaceModifier')),
-        MelString(b'DNAM','upperLayer'),
-        MelString(b'CNAM','lowerLayer'),
-        MelString(b'ANAM','layer2'),
-        MelString(b'BNAM','layer3'),
+        MelPath(b'DNAM','upperLayer'),
+        MelPath(b'CNAM','lowerLayer'),
+        MelPath(b'ANAM','layer2'),
+        MelPath(b'BNAM','layer3'),
         MelModel(),
         MelBase(b'LNAM','unknown1'),
         MelStruct(b'ONAM', [u'4B'],'cloudSpeed0','cloudSpeed1','cloudSpeed3','cloudSpeed4'),

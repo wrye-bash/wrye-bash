@@ -33,7 +33,7 @@ from ...brec import AMreCell, AMreHeader, AMreLeveledList, AutoFixedString, \
     MelStruct, MelTruncatedStruct, MelUInt8, MelUInt16, MelUInt32, \
     MelUInt32Flags, MelUnion, SaveDecider, \
     SizeDecider, color_attrs, color3_attrs, position_attrs, rotation_attrs, \
-    MelReadOnly, MgefFlagsTes3
+    MelPath, MelReadOnly, MgefFlagsTes3
 
 #------------------------------------------------------------------------------
 # Common Flags
@@ -63,7 +63,7 @@ class ServiceFlags(Flags):
 class MelModel(MelGroup):
     """Represents a model subrecord."""
     def __init__(self):
-        super().__init__('model', MelString(b'MODL', 'modPath'))
+        super().__init__('model', MelPath(b'MODL', 'modPath'))
 
 #------------------------------------------------------------------------------
 class MelMWId(MelString): # needed everywhere, so put it early
@@ -282,7 +282,7 @@ class MreAlch(MelRecord):
         MelMWId(),
         MelDeleted(),
         MelModel(),
-        MelString(b'TEXT', 'inventory_icon'),
+        MelPath(b'TEXT', 'inventory_icon'),
         MelScriptId(),
         MelFullTes3(),
         MelStruct(b'ALDT', ['f', '2I'], 'potion_weight', 'potion_value',
@@ -369,7 +369,7 @@ class MreBsgn(MelRecord):
         MelDeleted(),
         MelMWId(),
         MelFullTes3(),
-        MelString(b'TNAM', 'constellation_image'),
+        MelPath(b'TNAM', 'constellation_image'),
         MelDescription(),
         MelSpellsTes3(),
     )
@@ -671,7 +671,7 @@ class MreInfo(MelRecord):
         MelString(b'FNAM', 'speaker_faction_name'),
         MelString(b'ANAM', 'speaker_cell_name'),
         MelString(b'DNAM', 'player_faction_name'),
-        MelString(b'SNAM', 'sound_name'),
+        MelPath(b'SNAM', 'sound_name'),
         MelMWId(),
         MelDeleted(),
         MelUInt8(b'QSTN', 'quest_name'),
@@ -814,7 +814,7 @@ class MreLtex(MelRecord):
         MelDeleted(),
         MelMWId(),
         MelUInt32(b'INTV', 'ltex_index'),
-        MelString(b'DATA', 'ltex_texture_name'),
+        MelPath(b'DATA', 'ltex_texture_name'),
     )
 
 #------------------------------------------------------------------------------
@@ -833,7 +833,7 @@ class MreMgef(MelRecord):
             (MgefFlagsTes3, 'flags'), *color3_attrs('mgef_color'),
             'mgef_size_mult', 'mgef_speed_mult', 'mgef_size_cap'),
         MelIconTes3(),
-        MelString(b'PTEX', 'particle_texture'),
+        MelPath(b'PTEX', 'particle_texture'),
         MelString(b'BSND', 'boltSound'),
         MelString(b'CSND', 'castingSound'),
         MelString(b'HSND', 'hitSound'),
@@ -1083,7 +1083,7 @@ class MreSoun(MelRecord):
     melSet = MelSet(
         MelMWId(),
         MelDeleted(),
-        MelString(b'FNAM', 'sound_filename'),
+        MelPath(b'FNAM', 'sound_filename'),
         MelStruct(b'DATA', ['3B'], 'soun_volume', 'min_range', 'max_range'),
     )
 

@@ -27,7 +27,7 @@ from ..fallout3.records import MelDestructible, MelModel, MelRecord
 from ...bolt import Flags, flag
 from ...brec import FID, AMreHeader, MelBase, MelBounds, MelConditionsFo3, \
     MelDescription, MelEdid, MelFid, MelFloat, MelFull, MelGroups, \
-    MelIco2, MelIcon, MelIcons, MelNull, MelPostMast, MelPostMastSA, \
+    MelIco2, MelIcon, MelIcons, MelNull, MelPath, MelPostMast, MelPostMastSA, \
     MelScript, MelSet, MelSInt32, MelSorted, MelSoundPickupDrop, MelString, \
     MelStruct, MelTruncatedStruct, MelUInt8, MelUInt8Flags, MelUInt32, \
     MelValueWeight, MelSimpleGroups
@@ -100,8 +100,8 @@ class MreCcrd(MelRecord):
         MelIcons(),
         MelScript(),
         MelSoundPickupDrop(),
-        MelString(b'TX00','textureFace'),
-        MelString(b'TX01','textureBack'),
+        MelPath(b'TX00','textureFace'),
+        MelPath(b'TX01','textureBack'),
         MelUInt32(b'INTV', 'card_suit'),
         MelUInt32(b'INTV', 'card_value'),
         MelUInt32(b'DATA', 'value'),
@@ -185,12 +185,12 @@ class MreCsno(MelRecord):
             'slotReel6', 'numberOfDecks', 'maxWinnings', (FID, 'currency'),
             (FID, 'casinoWinningQuest'), 'flags'),
         MelGroups('chipModels',
-            MelString(b'MODL','model')
+            MelPath(b'MODL','model')
         ),
-        MelString(b'MOD2','slotMachineModel'),
-        MelString(b'MOD3','blackjackTableModel'),
-        MelString(b'MODT','extraBlackjackTableModel'),
-        MelString(b'MOD4','rouletteTableModel'),
+        MelPath(b'MOD2','slotMachineModel'),
+        MelPath(b'MOD3','blackjackTableModel'),
+        MelPath(b'MODT','extraBlackjackTableModel'),
+        MelPath(b'MOD4','rouletteTableModel'),
         MelGroups('slotReelTextures',
             MelIcon('texture'),
         ),
@@ -313,12 +313,12 @@ class MreMset(MelRecord):
         MelEdid(),
         MelFull(),
         MelUInt32(b'NAM1', 'type'),
-        MelString(b'NAM2','nam2'),
-        MelString(b'NAM3','nam3'),
-        MelString(b'NAM4','nam4'),
-        MelString(b'NAM5','nam5'),
-        MelString(b'NAM6','nam6'),
-        MelString(b'NAM7','nam7'),
+        MelPath(b'NAM2','nam2'),
+        MelPath(b'NAM3','nam3'),
+        MelPath(b'NAM4','nam4'),
+        MelPath(b'NAM5','nam5'),
+        MelPath(b'NAM6','nam6'),
+        MelPath(b'NAM7','nam7'),
         MelFloat(b'NAM8', 'nam8'),
         MelFloat(b'NAM9', 'nam9'),
         MelFloat(b'NAM0', 'nam0'),

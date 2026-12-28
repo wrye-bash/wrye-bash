@@ -82,7 +82,7 @@ from ...brec import FID, AMelItems, AMelLLItems, AMelNvnm, AMelVmad, \
     MelOcclusionPlane, MelSndrCategory, MelSndrType, MelSndrSounds, \
     MelSndrOutputModel, MelSndrLnam, MelSndrBnam, MelSopmData, MelSopmType, \
     MelSopmOutputValues, MelSounSdsc, MelSpit, AMreEyes, MelEyesFlags, \
-    MelUInt32Bool, MelEnchantmentCharge, MelModelCompare
+    MelUInt32Bool, MelEnchantmentCharge, MelModelCompare, MelPath
 
 _is_sse = bush.game.fsName in (
     'Skyrim Special Edition', 'Skyrim VR', 'Enderal Special Edition')
@@ -117,7 +117,7 @@ class MelModel(MelModelCompare):
     def __init__(self, mel_sig=b'MODL', attr='model'):
         types = self.__class__.typeSets[mel_sig]
         super().__init__(attr,
-            MelString(types[0], 'modPath'),
+            MelPath(types[0], 'modPath'),
             # Ignore texture hashes - they're only an optimization, plenty
             # of records in Skyrim.esm are missing them
             MelNull(types[1]),
@@ -698,7 +698,7 @@ class MreArmo(AMreWithKeywords):
         MelBodtBod2(),
         MelDestructible(),
         MelSoundPickupDrop(),
-        MelString(b'BMCT', 'ragdollTemplatePath'), #Ragdoll Constraint Template
+        MelPath(b'BMCT', 'ragdollTemplatePath'), #Ragdoll Constraint Template
         MelEquipmentType(),
         MelBids(),
         MelBamt(),
@@ -849,7 +849,7 @@ class MreBptd(MelRecord):
                 (FID, 'bpnd_explodable_impact_dataset'),
                 'bpnd_severable_decal_count', 'bpnd_explodable_decal_count',
                 'bpnd_unused', 'bpnd_limb_replacement_scale'),
-            MelString(b'NAM1', 'limb_replacement_model'),
+            MelPath(b'NAM1', 'limb_replacement_model'),
             MelString(b'NAM4', 'gore_effects_target_bone'),
             # Ignore texture hashes - they're only an optimization, plenty of
             # records in Skyrim.esm are missing them
@@ -964,14 +964,14 @@ class MreCell(AMreCell):
         MelBase(b'LNAM','unknown_LNAM'),
         # Drop in interior cells for Skyrim, see #302 for discussion on this
         MelSkipInterior(MelFloat(b'XCLW', u'waterHeight')),
-        MelString(b'XNAM','waterNoiseTexture'),
+        MelPath(b'XNAM','waterNoiseTexture'),
         MelRegions(),
         MelFid(b'XLCN','location',),
         MelWaterCurrents(),
         MelFid(b'XCWT','water'),
         MelOwnership(),
         MelFid(b'XILL','lockList',),
-        MelString(b'XWEM','waterEnvironmentMap'),
+        MelPath(b'XWEM','waterEnvironmentMap'),
         MelFid(b'XCCM','climate',), # xEdit calls this 'Sky/Weather From Region'
         MelFid(b'XCAS','acousticSpace',),
         MelFid(b'XEZN','encounterZone',),
@@ -1237,9 +1237,9 @@ class MreEfsh(MelRecord):
         MelEdid(),
         MelIcon('fill_texture'),
         MelIco2('particle_texture'),
-        MelString(b'NAM7', 'holes_texture'),
-        MelString(b'NAM8', 'membrane_palette_texture'),
-        MelString(b'NAM9', 'particle_palette_texture'),
+        MelPath(b'NAM7', 'holes_texture'),
+        MelPath(b'NAM8', 'membrane_palette_texture'),
+        MelPath(b'NAM9', 'particle_palette_texture'),
         MelTruncatedStruct(b'DATA',
             ['4s', '3I', '3B', 's', '9f', '3B', 's', '8f', '5I', '19f', '3B',
              's', '3B', 's', '3B', 's', '11f', 'I', '5f', '3B', 's', 'f', '2I',
@@ -1550,7 +1550,7 @@ class MreIdle(MelRecord):
     melSet = MelSet(
         MelEdid(),
         MelConditionList(),
-        MelString(b'DNAM', 'idle_filename'),
+        MelPath(b'DNAM', 'idle_filename'),
         MelIdleEnam(),
         MelIdleRelatedAnims(),
         MelIdleData(),
@@ -2605,7 +2605,7 @@ class _MelTintMasks(MelGroups):
         super().__init__(attr,
             MelGroups('tint_textures',
                 MelUInt16(b'TINI', 'tint_index'),
-                MelString(b'TINT', 'tint_file'),
+                MelPath(b'TINT', 'tint_file'),
                 MelUInt16(b'TINP', 'tint_mask_type'),
                 MelFid(b'TIND', 'tint_preset_default'),
             ),
@@ -2717,11 +2717,11 @@ class MreRace(AMreRace, AMreWithKeywords):
             (u'mount_camera_offset_y', -300.0), u'mount_camera_offset_z',
             old_versions={u'14b2s4fI7fI2ifi5fi4fI'}, is_required=True),
         MelBaseR(b'MNAM', 'male_marker'), # required
-        MelString(b'ANAM', u'male_skeletal_model'),
+        MelPath(b'ANAM', u'male_skeletal_model'),
         # Texture hash - we have to give it a name for the distributor
         MelReadOnly(MelBase(b'MODT', u'male_hash')),
         MelBaseR(b'FNAM', 'female_marker'), # required
-        MelString(b'ANAM', u'female_skeletal_model'),
+        MelPath(b'ANAM', u'female_skeletal_model'),
         # Texture hash - we have to give it a name for the distributor
         MelReadOnly(MelBase(b'MODT', u'female_hash')),
         MelBase(b'NAM2', u'marker_nam2_1'),
@@ -3511,14 +3511,14 @@ class MreTxst(MelRecord):
     melSet = MelSet(
         MelEdid(),
         MelBounds(),
-        MelString(b'TX00', 'diffuse_texture'),
-        MelString(b'TX01', 'normal_gloss_texture'),
-        MelString(b'TX02', 'environment_mask_subsurface_tint_texture'),
-        MelString(b'TX03', 'glow_detail_map_texture'),
-        MelString(b'TX04', 'height_texture'),
-        MelString(b'TX05', 'environment_texture'),
-        MelString(b'TX06', 'multilayer_texture'),
-        MelString(b'TX07', 'backlight_mask_specular_texture'),
+        MelPath(b'TX00', 'diffuse_texture'),
+        MelPath(b'TX01', 'normal_gloss_texture'),
+        MelPath(b'TX02', 'environment_mask_subsurface_tint_texture'),
+        MelPath(b'TX03', 'glow_detail_map_texture'),
+        MelPath(b'TX04', 'height_texture'),
+        MelPath(b'TX05', 'environment_texture'),
+        MelPath(b'TX06', 'multilayer_texture'),
+        MelPath(b'TX07', 'backlight_mask_specular_texture'),
         MelDecalData(),
         MelTxstFlags()
     )
@@ -3591,7 +3591,7 @@ class MreWatr(MelRecord):
         MelEdid(),
         MelFull(),
         MelGroups('unused',
-            MelString(b'NNAM','noiseMap',),
+            MelPath(b'NNAM','noiseMap',),
         ),
         MelUInt8(b'ANAM', 'opacity'),
         MelUInt8Flags(b'FNAM', u'flags', WatrTypeFlags),
@@ -3615,10 +3615,10 @@ class MreWatr(MelRecord):
         MelStruct(b'NAM0', [u'3f'],'linv_x','linv_y','linv_z',),
         # Angular Velocity
         MelStruct(b'NAM1', [u'3f'],'andv_x','andv_y','andv_z',),
-        MelString(b'NAM2', 'noiseTextureLayer1'),
-        MelString(b'NAM3', 'noiseTextureLayer2'),
-        MelString(b'NAM4', 'noiseTextureLayer3'),
-        sse_only(MelString(b'NAM5', 'flowNormalsNoiseTexture')),
+        MelPath(b'NAM2', 'noiseTextureLayer1'),
+        MelPath(b'NAM3', 'noiseTextureLayer2'),
+        MelPath(b'NAM4', 'noiseTextureLayer3'),
+        sse_only(MelPath(b'NAM5', 'flowNormalsNoiseTexture')),
     )
 
 #------------------------------------------------------------------------------
@@ -3810,11 +3810,11 @@ class MreWrld(AMreWrld):
         MelUInt8Flags(b'DATA', u'dataFlags', WrldFlags2),
         MelWorldBounds(),
         MelFid(b'ZNAM','music',),
-        MelString(b'NNAM','canopyShadowunused'),
-        MelString(b'XNAM','waterNoiseTexture'),
-        MelString(b'TNAM','hDLODDiffuseTexture'),
-        MelString(b'UNAM','hDLODNormalTexture'),
-        MelString(b'XWEM','waterEnvironmentMapunused'),
+        MelPath(b'NNAM','canopyShadowunused'),
+        MelPath(b'XNAM','waterNoiseTexture'),
+        MelPath(b'TNAM','hDLODDiffuseTexture'),
+        MelPath(b'UNAM','hDLODNormalTexture'),
+        MelPath(b'XWEM','waterEnvironmentMapunused'),
         MelNull(b'OFST'), # Not even CK/xEdit can recalculate these right now
     )
 
@@ -3868,35 +3868,35 @@ class MreWthr(AMreWthr):
 
     melSet = MelSet(
         MelEdid(),
-        MelString(b'\x300TX','cloudTextureLayer_0'),
-        MelString(b'\x310TX','cloudTextureLayer_1'),
-        MelString(b'\x320TX','cloudTextureLayer_2'),
-        MelString(b'\x330TX','cloudTextureLayer_3'),
-        MelString(b'\x340TX','cloudTextureLayer_4'),
-        MelString(b'\x350TX','cloudTextureLayer_5'),
-        MelString(b'\x360TX','cloudTextureLayer_6'),
-        MelString(b'\x370TX','cloudTextureLayer_7'),
-        MelString(b'\x380TX','cloudTextureLayer_8'),
-        MelString(b'\x390TX','cloudTextureLayer_9'),
-        MelString(b'\x3A0TX','cloudTextureLayer_10'),
-        MelString(b'\x3B0TX','cloudTextureLayer_11'),
-        MelString(b'\x3C0TX','cloudTextureLayer_12'),
-        MelString(b'\x3D0TX','cloudTextureLayer_13'),
-        MelString(b'\x3E0TX','cloudTextureLayer_14'),
-        MelString(b'\x3F0TX','cloudTextureLayer_15'),
-        MelString(b'\x400TX','cloudTextureLayer_16'),
-        MelString(b'A0TX','cloudTextureLayer_17'),
-        MelString(b'B0TX','cloudTextureLayer_18'),
-        MelString(b'C0TX','cloudTextureLayer_19'),
-        MelString(b'D0TX','cloudTextureLayer_20'),
-        MelString(b'E0TX','cloudTextureLayer_21'),
-        MelString(b'F0TX','cloudTextureLayer_22'),
-        MelString(b'G0TX','cloudTextureLayer_23'),
-        MelString(b'H0TX','cloudTextureLayer_24'),
-        MelString(b'I0TX','cloudTextureLayer_25'),
-        MelString(b'J0TX','cloudTextureLayer_26'),
-        MelString(b'K0TX','cloudTextureLayer_27'),
-        MelString(b'L0TX','cloudTextureLayer_28'),
+        MelPath(b'\x300TX','cloudTextureLayer_0'),
+        MelPath(b'\x310TX','cloudTextureLayer_1'),
+        MelPath(b'\x320TX','cloudTextureLayer_2'),
+        MelPath(b'\x330TX','cloudTextureLayer_3'),
+        MelPath(b'\x340TX','cloudTextureLayer_4'),
+        MelPath(b'\x350TX','cloudTextureLayer_5'),
+        MelPath(b'\x360TX','cloudTextureLayer_6'),
+        MelPath(b'\x370TX','cloudTextureLayer_7'),
+        MelPath(b'\x380TX','cloudTextureLayer_8'),
+        MelPath(b'\x390TX','cloudTextureLayer_9'),
+        MelPath(b'\x3A0TX','cloudTextureLayer_10'),
+        MelPath(b'\x3B0TX','cloudTextureLayer_11'),
+        MelPath(b'\x3C0TX','cloudTextureLayer_12'),
+        MelPath(b'\x3D0TX','cloudTextureLayer_13'),
+        MelPath(b'\x3E0TX','cloudTextureLayer_14'),
+        MelPath(b'\x3F0TX','cloudTextureLayer_15'),
+        MelPath(b'\x400TX','cloudTextureLayer_16'),
+        MelPath(b'A0TX','cloudTextureLayer_17'),
+        MelPath(b'B0TX','cloudTextureLayer_18'),
+        MelPath(b'C0TX','cloudTextureLayer_19'),
+        MelPath(b'D0TX','cloudTextureLayer_20'),
+        MelPath(b'E0TX','cloudTextureLayer_21'),
+        MelPath(b'F0TX','cloudTextureLayer_22'),
+        MelPath(b'G0TX','cloudTextureLayer_23'),
+        MelPath(b'H0TX','cloudTextureLayer_24'),
+        MelPath(b'I0TX','cloudTextureLayer_25'),
+        MelPath(b'J0TX','cloudTextureLayer_26'),
+        MelPath(b'K0TX','cloudTextureLayer_27'),
+        MelPath(b'L0TX','cloudTextureLayer_28'),
         MelBase(b'DNAM', 'unused1'),
         MelBase(b'CNAM', 'unused2'),
         MelBase(b'ANAM', 'unused3'),

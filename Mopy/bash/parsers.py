@@ -715,7 +715,7 @@ class EditorIds(_HandleAliases):
 
     _changed_type = list
     def _write_record(self, record, newEid, changed_stats):
-        oldEid = str(record.eid or '') # rename if only the case changed too
+        oldEid = record.eid
         if oldEid and newEid != oldEid:
             record.eid = newEid
             record.setChanged()
@@ -1053,7 +1053,7 @@ class ScriptText(PluginParser):
 
     def _check_write_record(self, rfid, record, eid_data, changed_stats):
         # the keys are eids here - look them up in our copy!
-        eid = str(record.eid)
+        eid = record.eid
         data_ = self.eid_data.get(eid, None)
         if data_:
             self._write_record(record, data_, changed_stats)
@@ -1065,7 +1065,7 @@ class ScriptText(PluginParser):
             record.script_source = '\r\n'.join(new_lines)
             record.setChanged()
             changed_stats.append(str(record.eid))
-        del self.eid_data[str(record.eid)]
+        del self.eid_data[record.eid]
 
     def _additional_processing(self, changed_stats, modFile):
         added = []

@@ -41,7 +41,8 @@ from .common_subrecords import MelBounds, MelColor, MelColorInterpolator, \
 from .record_structs import MelRecord, MelSet
 from .utils_constants import FID, FormId, gen_coed_key
 from .. import bass, bolt, bush, paths
-from ..bolt import Flags, ChardetStr, StripNewlines, flag, to_unix_newlines
+from ..bolt import ChardetStr, Flags, PathStr, flag, remove_newlines, \
+    to_unix_newlines
 from ..paths import FName, decoder, to_win_newlines
 
 #------------------------------------------------------------------------------
@@ -72,28 +73,7 @@ class AMreActor(AMreWithItems):
                          f.faction.mod_fn in keep_plugins]
 
 # PluginStr overrides
-class _CaseSensitiveStr(ChardetStr):
-    _ci_comparison = False
-
-    def _decode(self):
-        # in addition to super normalize all newlines
-        super()._decode()
-        self._decoded_str = to_unix_newlines(self._decoded_str)
-
-class _AuthorStr(_CaseSensitiveStr, StripNewlines):
-
-    def _decode(self):
-        # remove all newlines - bypass _CaseSensitiveStr._decode
-        super(_CaseSensitiveStr, self)._decode()
-
-class _DescrStr(_CaseSensitiveStr):
-
-    def _decode(self):
-        # in addition to super convert all newlines to CR-LF - description only
-        super()._decode()
-        self._decoded_str = to_win_newlines(self._decoded_str)
-
-class MasterStr(ChardetStr):
+class MasterStr(ChardetStr, PathStr):
     """The name of a master of a plugin or a save."""
 
     def _decode(self):
@@ -119,11 +99,6 @@ class _MelMaster(_AMelAppend, MelString):
     _wrapper_bytes_type = MasterStr
 
 class _MelMasterSize(_AMelAppend, MelULong64): pass
-
-class _MelChardet(MelString):
-    """Falls back to chardet to decode the string and compares case
-    sensitive. **Only** use for MelAuth and MelDesc."""
-    _wrapper_bytes_type = _CaseSensitiveStr
 
 #------------------------------------------------------------------------------
 # Base classes ----------------------------------------------------------------
@@ -272,13 +247,13 @@ class AMreHeader(MelRecord):
                         record.master_sizes[i]))
 
     class MelAuthor(MelString):
-        _wrapper_bytes_type = _AuthorStr
+        _wrapper_bytes_type = ChardetStr
         def __init__(self):
             super().__init__(b'CNAM', 'author_pstr',
                              maxSize=bush.game.Esp.max_author_length)
 
     class MelDescription(MelString):
-        _wrapper_bytes_type = _DescrStr
+        _wrapper_bytes_type = ChardetStr
         def __init__(self):
             super().__init__(b'SNAM', 'description_pstr',
                              maxSize=bush.game.Esp.max_desc_length)
@@ -288,15 +263,17 @@ class AMreHeader(MelRecord):
         return to_unix_newlines(str(self.description_pstr or ''))
     @description.setter
     def description(self, new_desc):
-        self.description_pstr = _DescrStr.from_unicode(
-            to_win_newlines(new_desc)) # we may dump the bytes as they are
+        self.description_pstr = ChardetStr.from_unicode(
+            to_win_newlines(new_desc))
 
     @property
     def author(self):
-        return str(self.author_pstr or '')
+        return remove_newlines(str(self.author_pstr or ''))
     @author.setter
     def author(self, new_author):
-        self.author_pstr = _AuthorStr.from_unicode(new_author)
+        if isinstance(new_author, str): # we also pass b'BASHED PATCH' etc
+            new_author = remove_newlines(new_author)
+        self.author_pstr = ChardetStr.from_unicode(new_author)
 
     def loadData(self, ins, endPos, *, file_offset=0):
         """Loads data from input stream - we need to grab the masters as

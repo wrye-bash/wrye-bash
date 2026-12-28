@@ -28,9 +28,9 @@ import pytest
 
 from .. import bass, paths
 from ..bolt import ChardetStr, struct_pack, structs_cache
-from ..brec import ZERO_FID, AutoFixedString, FormId, MelGroup, MelRecord, \
-    MelString, MobObjects, ModReader, MreRecord, RecHeader, RecordHeader, \
-    ShortFidWriteContext, unpack_header
+from ..brec import ZERO_FID, AutoFixedString, FormId, MelEdid, MelGroup, \
+    MelPath, MelPaths, MelRecord, MelString, MobObjects, ModReader, \
+    MreRecord, RecHeader, RecordHeader, ShortFidWriteContext, unpack_header
 from ..game.oblivion.records import MreTes4
 from ..game.skyrim.records import MreDobj
 from ..paths import GPath
@@ -90,6 +90,22 @@ class TestPluginStrings:
         fixed_str = AutoFixedString(ChardetStr.from_unicode('José'), 8)
         assert fixed_str.dump() == b'Jos\xe9\x00\x00\x00\x00'
 
+    def test_case(self):
+        """The case matters for all the strings but the paths. The eids are
+        used as keys, along with plain strings."""
+        test_group = MelGroup('test_group', MelEdid(),
+            MelPath(b'MODL', 'mod_path'), MelPaths(b'KFFZ', 'anims'))
+        mel_obj = test_group.mel_object_type()
+        for mel, raw in zip(test_group.elements, (b'IronSword\x00',
+                b'Armor\\Iron.nif\x00', b'A.kf\x00b.kf\x00')):
+            with ModReader('test.esp', io.BytesIO(raw)) as ins:
+                mel.load_mel(mel_obj, ins, mel.mel_sig, len(raw))
+        assert mel_obj.eid == 'IronSword' != mel_obj.eid.lower()
+        assert 'IronSword' in {mel_obj.eid} and mel_obj.eid in {'IronSword'}
+        assert 'ironsword' not in {mel_obj.eid}
+        assert mel_obj.mod_path == 'armor\\iron.NIF'
+        assert mel_obj.anims == ['a.kf', 'B.kf']
+
 class TestPluginHeader:
     @pytest.fixture
     def plugin_header(self):
@@ -105,6 +121,20 @@ class TestPluginHeader:
         assert plugin_header.description == 'a\nb \xf1'
         plugin_header.dumpData(out := io.BytesIO())
         assert b'a\r\nb \xf1\x00' in out.getvalue()
+
+    def test_keep_newlines(self, monkeypatch, plugin_header):
+        """Dump the author and the description as we read them - converting the
+        newlines would make a long one lose the bash tags at its end."""
+        monkeypatch.setattr(paths, 'pluginEncoding', 'cp1252')
+        raws = b'\xe0\nb\x00', b'\xe0\nb\n{{BASH:Delev}}\x00'
+        for mel, raw in zip((MreTes4.MelAuthor(), MreTes4.MelDescription()),
+                            raws):
+            with ModReader('test.esp', io.BytesIO(raw)) as ins:
+                mel.load_mel(plugin_header, ins, mel.mel_sig, len(raw))
+        assert plugin_header.author == 'àb'
+        assert plugin_header.description == 'à\nb\n{{BASH:Delev}}'
+        plugin_header.dumpData(out := io.BytesIO())
+        assert all(raw in out.getvalue() for raw in raws)
 
     @pytest.mark.parametrize('new_masters, new_sizes', [
         (['A.esm', 'B.esp'], [1, 2]), # set when editing the header in the GUI

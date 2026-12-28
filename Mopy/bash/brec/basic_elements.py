@@ -32,7 +32,7 @@ from .utils_constants import FID, ZERO_FID, get_structs, int_unpacker, null1, \
     GetAttrer, SlottedType
 from .. import bolt, exception, paths
 from ..bolt import Rounder, attrgetter_cache, sig_to_str, struct_calcsize, \
-    struct_error, structs_cache, PluginStr
+    struct_error, structs_cache, PathStr, PluginStr
 
 #------------------------------------------------------------------------------
 class _MelObjectType(SlottedType):
@@ -677,6 +677,12 @@ class MelString(_MelString):
         super()._dump_bytes(out, byte_string + null1, lenData + 1)
 
 #------------------------------------------------------------------------------
+class MelPath(MelString):
+    """The path of a file, relative to one of the game folders - the only
+    strings we compare ignoring the case, see PathStr."""
+    _wrapper_bytes_type = PathStr
+
+#------------------------------------------------------------------------------
 class MelLString(MelString):
     """Represents a mod record localized string."""
 
@@ -712,6 +718,10 @@ class MelStrings(MelString):
         # adds the null separator for the last string,  Subrecord.packSub will
         # call MelString._dump_bytes to add the last null separator
         return str_data + null1
+
+class MelPaths(MelStrings):
+    """Represents array of file names - see MelPath."""
+    _wrapper_bytes_type = PathStr
 
 #------------------------------------------------------------------------------
 class MelStruct(MelBase):

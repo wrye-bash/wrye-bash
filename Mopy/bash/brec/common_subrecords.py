@@ -28,8 +28,8 @@ from .advanced_elements import AttrValDecider, FidNotNullDecider, \
     FlagDecider, MelArray, MelCounter, MelPartialCounter, MelSimpleArray, \
     MelSorted, MelTruncatedStruct, MelUnion, PartialLoadDecider, MelExtra
 from .basic_elements import MelBase, MelFid, MelFloat, MelGroup, \
-    MelGroups, MelLString, MelNull, MelReadOnly, MelSequential, \
-    MelSInt32, MelString, MelStrings, MelStruct, MelUInt8, MelUInt8Flags, \
+    MelGroups, MelLString, MelNull, MelPath, MelPaths, MelReadOnly, \
+    MelSequential, MelSInt32, MelString, MelStruct, MelUInt8, MelUInt8Flags, \
     MelUInt16Flags, MelUInt32, MelUInt32Flags, MelSInt8, MelUInt16, \
     MelSimpleGroups, MelUInt32Bool, MelObject
 from .utils_constants import FID, ZERO_FID, ambient_lighting_attrs, \
@@ -166,7 +166,7 @@ class MelAlchEnit(MelStruct):
 class MelAnimations(MelSorted): ##: case insensitive
     """Handles the common KFFZ (Animations) subrecord."""
     def __init__(self):
-        super().__init__(MelStrings(b'KFFZ', 'animations'))
+        super().__init__(MelPaths(b'KFFZ', 'animations'))
 
 #------------------------------------------------------------------------------
 class MelArmaShared(MelSequential):
@@ -243,7 +243,7 @@ class MelBids(MelFid):
 class MelBodyParts(MelSorted):
     """Handles the common NIFZ (Body Parts) subrecord."""
     def __init__(self): ##: case insensitive
-        super().__init__(MelStrings(b'NIFZ', 'bodyParts'))
+        super().__init__(MelPaths(b'NIFZ', 'bodyParts'))
 
 #------------------------------------------------------------------------------
 class MelBookDescription(MelLString):
@@ -283,8 +283,8 @@ class MelClmtTextures(MelSequential):
     """Handles the CLMT subrecords FNAM and GNAM."""
     def __init__(self):
         super().__init__(
-            MelString(b'FNAM', 'sun_texture'),
-            MelString(b'GNAM', 'sun_glare_texture'),
+            MelPath(b'FNAM', 'sun_texture'),
+            MelPath(b'GNAM', 'sun_glare_texture'),
         )
 
 #------------------------------------------------------------------------------
@@ -539,7 +539,7 @@ class MelFactRanks(MelSorted):
             MelSInt32(b'RNAM', 'rank_level'),
             MelLString(b'MNAM', 'male_title'),
             MelLString(b'FNAM', 'female_title'),
-            MelString(b'INAM', 'insignia_path'),
+            MelPath(b'INAM', 'insignia_path'),
         ), sort_by_attrs='rank_level')
 
 #------------------------------------------------------------------------------
@@ -616,7 +616,7 @@ class MelFurnMarkerData(MelSequential):
                 MelStruct(b'FNPR', ['2H'], 'furn_marker_type',
                     (self._entry_points, 'furn_marker_entry_points')),
             ),
-            MelString(b'XMRK', 'marker_model'),
+            MelPath(b'XMRK', 'marker_model'),
         )
 
 #------------------------------------------------------------------------------
@@ -666,7 +666,7 @@ class MelHdptShared(MelSequential):
             MelSorted(MelSimpleGroups('extra_parts', MelFid(b'HNAM'))),
             MelGroups('head_parts',
                 MelUInt32(b'NAM0', 'head_part_type'),
-                MelString(b'NAM1', 'head_part_filename'),
+                MelPath(b'NAM1', 'head_part_filename'),
             ),
             MelFid(b'TNAM', 'hdpt_texture_set'),
             MelFid(b'CNAM', 'hdpt_color'),
@@ -687,10 +687,10 @@ class MelIcons(MelSequential):
             falsy, this means 'do not include a MICO subrecord'."""
         final_elements = []
         if icon_attr:
-            final_elements.append(MelString(icon_sig, icon_attr,
+            final_elements.append(MelPath(icon_sig, icon_attr,
                 set_default='' if is_required else None))
         if mico_attr:
-            final_elements.append(MelString(mico_sig, mico_attr,
+            final_elements.append(MelPath(mico_sig, mico_attr,
                 set_default='' if is_required else None))
         if not final_elements:
             raise SyntaxError('MelIcons: At least one of icon_attr or '
@@ -1042,7 +1042,7 @@ class MelLensShared(MelSequential):
     def __init__(self, *, sprites_are_sorted=True):
         lfs_element = MelGroups('lens_flare_sprites',
             MelString(b'DNAM', 'lfs_sprite_id'),
-            MelString(b'FNAM', 'lfs_texture'),
+            MelPath(b'FNAM', 'lfs_texture'),
             MelStruct(b'LFSD', ['8f', 'I'], *color3_attrs('lfs_tint'),
                 'lfs_width', 'lfs_height', 'lfs_position', 'lfs_angular_fade',
                 'lfs_opacity', (self._lfs_flags, 'lfs_flags')),
@@ -1128,7 +1128,7 @@ class MelLLGlobal(MelFid):
         super().__init__(b'LVLG', 'lvl_global')
 
 #------------------------------------------------------------------------------
-class MelLscrCameraPath(MelString):
+class MelLscrCameraPath(MelPath):
     """Handles the LSCR subrecord MOD2 (Camera Path)."""
     def __init__(self):
         super().__init__(b'MOD2', 'lscr_camera_path')
@@ -1386,8 +1386,8 @@ class MelMustShared(MelSequential):
             MelUInt32(b'CNAM', 'music_track_type'),
             MelFloat(b'FLTV', 'music_track_duration'),
             MelUInt32(b'DNAM', 'music_track_fade_out'),
-            MelString(b'ANAM', 'music_track_file_name'),
-            MelString(b'BNAM', 'music_track_finale_file_name'),
+            MelPath(b'ANAM', 'music_track_file_name'),
+            MelPath(b'BNAM', 'music_track_finale_file_name'),
             MelStruct(b'LNAM', ['3f'], 'music_track_loop_begins',
                 'music_track_loop_ends', 'music_track_loop_count'),
             MelSimpleArray('music_track_cue_points', MelFloat(b'FNAM')),
@@ -1666,7 +1666,7 @@ class MelProjMuzzleFlashModel(MelGroup):
     """Handles the PROJ subrecords NAM1 and NAM2 (Muzzle Flash Model)."""
     def __init__(self, ignore_texture_hashes=True):
         super().__init__('muzzle_flash_model',
-            MelString(b'NAM1', 'muzzle_flash_path'),
+            MelPath(b'NAM1', 'muzzle_flash_path'),
             # Ignore texture hashes - they're only an optimization, plenty of
             # records in Skyrim.esm are missing them
             (MelNull(b'NAM2') if ignore_texture_hashes else
@@ -2186,7 +2186,7 @@ class MelSndrSounds(MelGroups):
     """Handles the SNDR subrecord ANAM (Sounds)."""
     def __init__(self):
         super().__init__('sound_files',
-            MelString(b'ANAM', 'sound_file_name'),
+            MelPath(b'ANAM', 'sound_file_name'),
         )
 
 #------------------------------------------------------------------------------

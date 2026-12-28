@@ -35,7 +35,7 @@ from functools import wraps
 from typing import get_type_hints
 from zlib import crc32
 
-from ..bolt import AFile, DelFile, PluginStr, deprint, \
+from ..bolt import AFile, DelFile, PathStr, PluginStr, deprint, \
     pack_4s, pack_byte, pack_double, pack_float, pack_int, pack_int_signed, \
     pack_short, struct_error, struct_pack, struct_unpack, unpack_4s, \
     unpack_byte, unpack_double, unpack_float, unpack_int, unpack_int_signed, \
@@ -78,7 +78,7 @@ class _Remappable(object):
     of one or more plugin files referenced in the cosave has been changed."""
     __slots__ = ()
 
-    def remap_plugins(self, fnmod_rename:  dict[PluginStr, PluginStr]):
+    def remap_plugins(self, fnmod_rename: dict[PathStr, PathStr]):
         """Remaps the names of relevant plugin entries in this object.
 
         :param fnmod_rename: A dictionary containing the renames: key is the
@@ -514,7 +514,7 @@ class _xSEChunkDATA(_xSEModListChunk):
                 # This chunk always has 256 mods listed, any excess ones
                 # just get the string 'nomod' stored.
                 plugin_str = _CosaveMaster(unpack_spaced_string(ins))
-                if plugin_str != 'nomod': # PluginStr compare in lowercase
+                if plugin_str != 'nomod': # PathStr compares in lowercase
                     self.mod_names.append(plugin_str)
         # Treat the remainder as a binary blob, no mod names in there
         read_size = ins.tell() - start_pos
