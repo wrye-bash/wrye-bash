@@ -88,7 +88,7 @@ class Installers_MonitorExternalInstallation(Installer_Op, Installers_Link):
         # Refresh Data
         self.iPanel.ShowPanel(canCancel=False, scan_data_dir=True)
         # Backup CRC data
-        scd_before_install = self.idata.data_sizeCrcDate.copy()
+        scd_before_install = self.idata.data_dir_scd()
         # Install and wait
         self._showOk(_('You may now install your mod. When installation is '
                        'complete, press OK.'), _('External Installation'))
@@ -97,7 +97,7 @@ class Installers_MonitorExternalInstallation(Installer_Op, Installers_Link):
             bosh.data_tracking_stores()} # unlock_lo to avoid prints in refresh_lo
         self.iPanel.ShowPanel(canCancel=False, scan_data_dir=True)
         # Determine changes
-        curData = self.idata.data_sizeCrcDate
+        curData = self.idata.data_dir_scd()
         newFiles = curData.keys() - scd_before_install.keys()
         delFiles = scd_before_install.keys() - curData.keys()
         sameFiles = curData.keys() & scd_before_install.keys()

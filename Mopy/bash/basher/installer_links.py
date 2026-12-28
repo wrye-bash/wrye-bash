@@ -57,6 +57,7 @@ __all__ = ['Installer_Duplicate',
            'Installer_OpenSearch', 'Installer_CaptureFomodOutput',
            'Installer_OpenTESA', 'Installer_Hide',
            u'Installer_Refresh', u'Installer_Move', u'Installer_HasExtraData',
+           'Installer_GameDirLayout',
            u'Installer_OverrideSkips', u'Installer_SkipVoices',
            u'Installer_SkipRefresh', u'Installer_Wizard',
            u'Installer_EditWizard', u'Installer_OpenReadme',
@@ -493,6 +494,24 @@ class Installer_HasExtraData(CheckLink, _RefreshingLink):
         self._selected_info.hasExtraData ^= True
         super(Installer_HasExtraData, self).Execute()
 
+class Installer_GameDirLayout(CheckLink, _RefreshingLink):
+    """Toggle the game_dir_layout flag of the installer."""
+    _text = _('Game Folder Layout')
+    _help = _('The package is laid out as the game folder - only what is in '
+              'its %(data_folder)s folder is installed there.') % {
+        'data_folder': bush.game.mods_dir_name}
+    _overrides_skips = True # look for its files in the game folder
+
+    def _check(self):
+        return self._enable() and self._selected_info.extras_dict.get(
+            'game_dir_layout', False)
+
+    def Execute(self):
+        if not self._selected_info.extras_dict.pop('game_dir_layout', False):
+            self._selected_info.extras_dict['game_dir_layout'] = True
+        self._selected_info._reset_cache() # its structure depends on that
+        super().Execute()
+
 class Installer_OverrideSkips(CheckLink, _RefreshingLink):
     """Toggle overrideSkips flag on installer."""
     _text = _(u'Override Skips')
@@ -686,8 +705,10 @@ class Installer_ExportAchlist(_SingleInstallable):
         pdata = '\\\\'.join((bgame := bush.game).mods_dir_path)
         it = bolt.sortFiles(self._selected_info.ci_dest_sizeCrc)
         it = (d.replace('\\', '\\\\') for d in it
-              # exclude top level files and docs - last one monkey patched
-              if os.path.split(d)[0] and not d.lower().startswith('docs'))
+              # exclude top level files, docs - that one monkey patched - and
+              # what goes to the game folder
+              if os.path.split(d)[0] and not d.lower().startswith(
+                  ('docs', os.pardir)))
         if exc := bgame.Bain.achlist_excludes:
             it = (d for d in it if os.path.splitext(d)[1] not in exc)
         ##: Windows-1252 is a guess. The CK is able to decode non-ASCII
@@ -1218,6 +1239,9 @@ class Installer_SyncFromData(_SingleInstallable):
                 created_package = self.idata.new_info(final_package, sub,
                     is_proj=False, do_refresh=False,
                     install_order=self._selected_info.order + 1)
+                if self._selected_info.extras_dict.get('game_dir_layout'):
+                    created_package.extras_dict['game_dir_layout'] = True
+                    created_package._reset_cache()
                 created_package.is_active = self._selected_info.is_active
             self.idata.refresh_ns(progress=SubProgress(progress, 0.9, 0.99))
             self.window.RefreshUI()

@@ -64,6 +64,10 @@ def _init_bain(monkeypatch, ask_yes=None):
     monkeypatch.setattr(Installer, 'dataDirsPlus',
                         Installer.dataDirsPlus | bush.game.Bain.data_dirs)
     monkeypatch.setattr(bain, 'data_tracking_stores', lambda: [])
+    monkeypatch.setitem(bass.dirs, 'app', GPath(os.path.abspath('Game')))
+    monkeypatch.setitem(bass.dirs, 'mods', bass.dirs['app'].join(
+        *bush.game.mods_dir_path))
+    monkeypatch.setattr(InstallersData, 'overridden_skips', set())
     monkeypatch.setattr(Installer, '_executables_process', {})
     Installer.init_attributes_process()
     Installer.init_global_skips(ask_yes)
@@ -100,6 +104,96 @@ def test_executables_install_once_allowed(monkeypatch):
         assert _dests(package) == {'tool.exe'} and len(asked) == 2
     package.refreshDataSizeCrc()
     assert _dests(package) == {'tool.exe'}
+
+def _structure(package_files, **extras):
+    """Return the wrapper folder, the BAIN type and the sub-packages detected
+    for a package with those files."""
+    package = _Package('Package', 0, package_files, **extras)
+    return (package.extras_dict.get('root_path', '').rstrip(os.sep),
+            package.bain_type, [*package.sub_active])
+
+def test_game_dir_layout_structure(monkeypatch):
+    """A package laid out as the game folder is installed as it is laid out,
+    less its wrapper folder - one laid out for the Data folder is detected
+    the same, whether we are told it is laid out as the game folder or not.
+    Adapted from the tests of BeermotorWB's branch for #632."""
+    _init_bain(monkeypatch)
+    simple = ['Plugin.esp', 'Docs/Readme.txt']
+    subs = ['00 Core/Plugin.esp', '01 Extra/Docs/Readme.txt']
+    wrapped = ['Some Mod 1.0/Plugin.esp', 'Some Mod 1.0/Docs/Readme.txt']
+    for game_dir in (False, True):
+        assert _structure(simple, game_dir_layout=game_dir) == ('', 1, [])
+        assert _structure(subs, game_dir_layout=game_dir) == (
+            '', 2, ['00 Core', '01 Extra'])
+        assert _structure(wrapped, game_dir_layout=game_dir) == (
+            'Some Mod 1.0', 1, [])
+    # A top level binary - not recognized, unless laid out as the game folder
+    flat = ['d3d11.dll', 'enbseries/effect.fx']
+    assert _structure(flat) == ('', 0, [])
+    assert _structure(flat, game_dir_layout=True) == ('', 1, [])
+    wrapped = ['Some Preset/d3d11.dll', 'Some Preset/enbseries/effect.fx']
+    assert _structure(wrapped) == ('Some Preset', 0, [])
+    assert _structure(wrapped, game_dir_layout=True) == ('Some Preset', 1, [])
+    # Its Data folder is neither a wrapper folder nor a sub-package
+    in_data = ['Data/Textures/a.dds']
+    assert _structure(in_data) == ('Data', 1, [])
+    assert _structure(in_data, game_dir_layout=True) == ('', 1, [])
+    mixed = ['Data/Textures/a.dds', 'Other/effect.fx']
+    assert _structure(mixed, game_dir_layout=True) == ('', 1, [])
+    # nor are the folders tools want in the game folder
+    assert _structure(['enbseries/effect.fx']) == ('enbseries', 0, [])
+    assert _structure(['enbseries/effect.fx'], game_dir_layout=True) == (
+        '', 1, [])
+    # Sub-packages are detected by those folders and by binaries, too
+    options = ['Version A/d3d11.dll', 'Version B/Injector.exe',
+               'Preset/enbseries/effect.fx']
+    assert _structure(options) == ('', 0, [])
+    assert _structure(options, game_dir_layout=True) == (
+        '', 2, ['Preset', 'Version A', 'Version B'])
+
+def test_game_dir_layout_destinations(monkeypatch):
+    """What is in the Data folder of a package laid out as the game folder
+    goes through the rules of any other package - the rest leaves the Data
+    folder the way it is laid out, except plugins and what is for us."""
+    _init_bain(monkeypatch)
+    vanilla_master = min(f for f in bush.game.bethDataFiles if
+                         f.endswith('.esm'))
+    package_files = ['binary.dll', 'Plugin.esp', 'enbseries/effect.fx',
+        'wizard.txt', 'fomod/info.xml', 'Data/Plugin.esp', 'Data/--x/c.dds',
+        'Data/Textures/a.dds', f'Data/{vanilla_master}', 'Data/Unknown/b.nif']
+    package = _Package('Package', 0, package_files, game_dir_layout=True)
+    assert _dests(package) == {'plugin.esp', 'textures/a.dds',
+                               '../binary.dll', '../enbseries/effect.fx'}
+    assert package.hasWizard
+    assert InstallersData.overridden_skips == {
+        os.path.join('..', 'binary.dll'),
+        os.path.join('..', 'enbseries', 'effect.fx')}
+    # we map them to their paths in the package to install them
+    dest_src = package.refreshDataSizeCrc()
+    assert dest_src['Plugin.esp'] == os.path.join('Data', 'Plugin.esp')
+    assert dest_src[os.path.join('..', 'binary.dll')] == 'binary.dll'
+    # the Data folder of a sub-package
+    package = _Package('Package', 0, ['00 Core/binary.dll',
+        '00 Core/Data/Plugin.esp', '01 Extra/enbseries/effect.fx',
+        '01 Extra/Data/Textures/a.dds', 'Preset/a.fx'], game_dir_layout=True)
+    package.sub_active['00 Core'] = True
+    package.refreshDataSizeCrc()
+    assert _dests(package) == {'plugin.esp', '../binary.dll'}
+    assert package.skipDirFiles == {os.path.join('Preset', 'a.fx')}
+    # laid out for the Data folder nothing leaves it
+    assert _dests(_Package('Package', 0, package_files)) == {
+        'plugin.esp', 'binary.dll'}
+    # the destinations of a FOMOD are relative to the Data folder
+    assert _dests(_Package('Package', 0, ['a.dds'], game_dir_layout=True,
+        fomod_active=True, fomod_dict_v2=LowerDict({'a.dds': {
+            os.path.join('Textures', 'a.dds')}}))) == {'textures/a.dds'}
+    # with the Data folder deeper in the game folder a file has one key still
+    monkeypatch.setattr(bush.game, 'mods_dir_path', ['Sub', 'Dir', 'Data'])
+    _init_bain(monkeypatch)
+    package = _Package('Package', 0, ['top.dll', 'Sub/binary.dll',
+        'Sub/Dir/Data/Plugin.esp'], game_dir_layout=True)
+    assert _dests(package) == {'plugin.esp', '../../../top.dll',
+                               '../../binary.dll'}
 
 def test_uninstall_all(monkeypatch):
     """Uninstall All (bain_uninstall(None)) uninstalls every package - it

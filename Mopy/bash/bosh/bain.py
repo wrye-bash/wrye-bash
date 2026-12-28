@@ -53,6 +53,7 @@ from ..paths import FName, GPath_no_norm, Path
 from ..wbtemp import TempFile, cleanup_temp_dir, new_temp_dir
 
 os_sep = os.path.sep ##: track
+_out_of_data = f'{os.pardir}{os_sep}' # the start of the paths that leave Data
 _bain_image_exts = {*common_image_exts, '.webp'}
 
 _fnames = Iterable[FName] | None
@@ -477,6 +478,9 @@ class Installer(ListInfo):
                 self.refreshDataSizeCrc()
             if self.overrideSkips:
                 InstallersData.overridden_skips.update(dest_scr)
+            # the Data scan won't find what we are yet to remove out of Data
+            InstallersData.overridden_skips.update(CIstr(d) for d in
+                self.dirty_sizeCrc if d.startswith(_out_of_data))
 
     #--refreshDataSizeCrc, err, framework -------------------------------------
     # Those files/folders will be always skipped by refreshDataSizeCrc()
@@ -766,7 +770,7 @@ class Installer(ListInfo):
             return dest_src
         archiveRoot = self.fn_key.fn_body if self.file_exts else self.fn_key
         docExts = self.docExts
-        dataDirsPlus = self.dataDirsPlus
+        dataDirsPlus = {*self.dataDirsPlus, os.pardir} # '..': out of Data
         dataDirsMinus = self.dataDirsMinus
         unSize = 0
         bethFiles = bush.game.bethDataFiles
@@ -804,6 +808,17 @@ class Installer(ListInfo):
         fm_active = self.extras_dict.get(u'fomod_active', False)
         fm_dict = self.extras_dict.get('fomod_dict_v2', {})
         module_config = os.path.join(u'fomod', u'moduleconfig.xml')
+        complex_subs = self.is_complex_package and not fm_active
+        # A package laid out as the game folder: what is in its Data folder
+        # goes to Data, the rest leaves it - '..\d3d11.dll' - still keyed
+        # by its path relative to Data, as all BAIN knows about files is.
+        # Not the destinations of a FOMOD, which are relative to Data
+        data_start = game_dir = mods_dir = same_drive = ''
+        if self.extras_dict.get('game_dir_layout') and not fm_active:
+            data_start = os.path.join(*bush.game.mods_dir_path, '').lower()
+            game_dir = os.path.join(bass.dirs['app'].s, '')
+            mods_dir = bass.dirs['mods'].s
+            same_drive = bass.dirs['app'].drive() == bass.dirs['mods'].drive()
         iprocess = Installer._attributes_process
         for full, cached_size, crc in self.fileSizeCrcs:
             if rootIdex: # exclude all files that are not under root_dir
@@ -828,10 +843,11 @@ class Installer(ListInfo):
             for file_relative in files_to_process:
                 fileLower = file_relative.lower()
                 sub = ''
+                in_game_dir = False
                 # Complex archive; skip the logic if FOMOD mode is active
                 # (since sub-package selection doesn't (currently) work in
                 # FOMOD mode anyways)
-                if self.is_complex_package and not fm_active:
+                if complex_subs:
                     split = file_relative.split(os_sep, 1)
                     if len(split) > 1:
                         # redefine file, excluding the sub-package directory
@@ -839,9 +855,33 @@ class Installer(ListInfo):
                         fileLower = file_relative.lower()
                         if fileLower.startswith(Installer._silentSkipsStart):
                             continue # skip sub-package level '--', etc
+                if fileLower.startswith(data_start): # '' if laid out for Data
+                    file_relative = file_relative[len(data_start):]
+                    fileLower = fileLower[len(data_start):]
+                    if data_start and fileLower.startswith(
+                            Installer._silentSkipsStart):
+                        continue # skip Data folder level '--', etc
+                elif fileLower not in ('wizard.txt', 'package.txt',
+                        'package.jpg') and not fileLower.startswith(
+                        f'fomod{os_sep}'): # those are for us, not the game
+                    # relpath, as the game folder may be many folders up and
+                    # the key must be the one the path of the file gives back
+                    # - there is none if Data is on another drive
+                    dest = os.path.normpath(os.path.join(game_dir,
+                                                         file_relative))
+                    in_game_dir = same_drive and dest.startswith(game_dir)
+                    file_relative = os.path.relpath(dest, mods_dir) if \
+                        in_game_dir else os.curdir
+                    if file_relative == os.curdir: # or named as Data itself
+                        skipDirFilesAdd(full)
+                        continue
+                    fileLower = file_relative.lower()
+                if complex_subs: # nested to keep the diff small
                     if not self.sub_active.get(sub):
                         if sub == '':
                             skipDirFilesAdd(file_relative)
+                        elif data_start and sub not in self.sub_active:
+                            skipDirFilesAdd(full) # no sub-package, tell so
                         # Run a modified version of the normal checks, just
                         # looking for esp's for the wizard espmMap, wizard.txt
                         # and readme's
@@ -943,8 +983,10 @@ class Installer(ListInfo):
                 dest = self._remap_files(dest, fileLower, rootLower, fileExt,
                     file_relative, data_sizeCrc, archiveRoot, language_lower,
                     redirect_scripts)
+                if in_game_dir: # the Data scan won't find those
+                    InstallersData.overridden_skips.add(CIstr(dest))
                 # On a drive, rooted or with a '..' - it would leave Data
-                if (os.path.splitdrive(dest)[0] or dest.startswith(os_sep) or
+                elif (os.path.splitdrive(dest)[0] or dest.startswith(os_sep) or
                         os.pardir in dest.split(os_sep)):
                     skipDirFilesAdd(full)
                     continue
@@ -972,6 +1014,10 @@ class Installer(ListInfo):
         # Sort file names as (dir_path, filename) pairs
         self.fileSizeCrcs.sort(key=lambda x: x[0].lower().rpartition(_os_sep))
         data_dirs, top_exts = self.dataDirsPlus, self._top_files_extensions
+        if game_dir_layout := self.extras_dict.get('game_dir_layout'):
+            data_dirs = {*data_dirs, *bush.game.Bain.game_dir_dirs,
+                         bush.game.mods_dir_path[0].lower()}
+            top_exts = (*top_exts, *self._executables_ext)
         #--The root path is the folders that all files are in, up to the first
         # one we know: a Data sub-folder, fomod (this is a scattered package)
         # or the Data folder itself, except if it is the outermost one
@@ -1014,7 +1060,8 @@ class Installer(ListInfo):
                     sub_parts, sub_exts):
                 subs[top_dir] = FName(full.split(_os_sep, 1)[0])
         else: # scattered, if we've got an FOMOD to guide us
-            self.bain_type = 2 if subs else 3 if has_module_config else 0
+            self.bain_type = 2 if subs else 3 if has_module_config else (
+                1 if game_dir_layout else 0) # installs as it is laid out
         # The check marks go by name, else (renamed? BCF?) by position. A
         # single sub-package is always active - a complex/simple package
         subs = sorted(subs.values())
@@ -2451,6 +2498,12 @@ class InstallersData(DataStore):
             'data_folder': bush.game.mods_dir_name} + '\n')
         self.update_data_SizeCrcDate(new_skips_overrides, progress, old_scd)
 
+    def data_dir_scd(self):
+        """Return a copy of data_sizeCrcDate, less the files we know outside
+        the Data folder - Clean Data must leave those where they are."""
+        return {k: v for k, v in self.data_sizeCrcDate.items() if
+                not k.startswith(_out_of_data)}
+
     @staticmethod
     def track(abspath):
         InstallersData._miscTrackedFiles[abspath] = AFile(abspath)
@@ -2641,7 +2694,8 @@ class InstallersData(DataStore):
         # allRemoves by their parent dir if the latter will be emptied
         emptyDirs = {p.head for p in allRemoves}
         # exclude those (Data won't likely be removed, Docs we want it around)
-        excludir = {bass.dirs['mods'], bass.dirs['mods'].join('Docs')}
+        excludir = {bass.dirs['mods'], bass.dirs['mods'].join('Docs'),
+                    bass.dirs['app']}
         emptyDirs -= excludir
         while emptyDirs:
             testDirs: set[Path] = set(emptyDirs)
@@ -2823,7 +2877,7 @@ class InstallersData(DataStore):
                 ci_keep_files.add(CIstr(u'%s' % bp_doc))
                 ci_keep_files.add(CIstr(bp_doc.root.s + (
                     u'.txt' if bp_doc.cext == u'.html' else u'.html')))
-        ci_removes = self.data_sizeCrcDate.keys() - ci_keep_files
+        ci_removes = self.data_dir_scd().keys() - ci_keep_files
         # Don't remove files in Wrye Bash-related directories or INI Tweaks
         skip_start = (*bain.keep_data_file_prefixes, *(f'{skipDir}{os_sep}' for
             skipDir in bain.wrye_bash_data_dirs | bain.keep_data_dirs))

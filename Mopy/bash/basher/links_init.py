@@ -358,6 +358,7 @@ def InitInstallerLinks():
         package_menu.links.append_link(Installer_CopyConflicts())
         package_menu.links.append_link(SeparatorLink())
         package_menu.links.append_link(Installer_HasExtraData())
+        package_menu.links.append_link(Installer_GameDirLayout())
         package_menu.links.append_link(Installer_OverrideSkips())
         package_menu.links.append_link(Installer_SkipVoices())
         InstallersList.context_links.append_link(package_menu)

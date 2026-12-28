@@ -838,6 +838,9 @@ class GameInfo(object):
         keep_data_files = set()
         # File prefixes in the Data folder to exclude from Clean Data
         keep_data_file_prefixes = set()
+        # The folders tools want in the game folder (ENB, ReShade) - we know
+        # a package laid out as the game folder by them, too
+        game_dir_dirs = {'enbseries', 'reshade-shaders'}
         # The directory into which LOD meshes are installed. An empty string
         # means no such directory exists.
         lod_meshes_dir = _j('meshes', 'lod')
