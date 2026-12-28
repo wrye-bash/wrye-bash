@@ -58,6 +58,7 @@ class _MelObjectType(SlottedType):
 class MelObject(GetAttrer, metaclass=_MelObjectType):
     """An empty class used by group and structure elements for data storage.
     Compares equal based on a set of compare_attrs class variable."""
+    compare_actions = {} # attrs --> functions applied to them before comparing
 
     def has_mel_data(self):
         """Return True if any of our attributes was loaded or set. GetAttrer
@@ -81,9 +82,12 @@ class MelObject(GetAttrer, metaclass=_MelObjectType):
     def __eq__(self, other):
         """Operator: =="""
         try:
-            comp_att = type(self).compare_attrs
-            return type(other).compare_attrs == comp_att and all(
-                getattr(self, a) == getattr(other, a) for a in comp_att)
+            cls, other_cls = type(self), type(other)
+            # check the actions too - a == b applies ours, b == a the other's
+            return (cls.compare_attrs == other_cls.compare_attrs and
+                    cls.compare_actions is other_cls.compare_actions and
+                    all(getattr(self, a) == getattr(other, a) for a in
+                        cls.compare_attrs))
         except AttributeError:
             return False
 
@@ -101,13 +105,13 @@ class MelObject(GetAttrer, metaclass=_MelObjectType):
         return f'<{", ".join(to_show)}>'
 
 class AttrsCompare(MelObject):
-    """MelObject that applies an action before comparing (like str.lower())."""
-    compare_actions = {} # attrs --> functions applied to them before comparing
+    """MelObject that applies compare_actions before comparing (like
+    str.lower())."""
     ignored_attrs = set() # attrs that may differ
 
     def __eq__(self, other):
         """Operator: =="""
-        try: ##: another asymmetry - only our actions are applied
+        try:
             return super().__eq__(other) and all(
                 act(getattr(self, a)) == act(getattr(other, a)) for a, act in
                 type(self).compare_actions.items() if a in self.__slots__)
