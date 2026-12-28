@@ -32,6 +32,17 @@ from ..gui import CENTER, Button, CheckBox, GridLayout, HLayout, \
     HtmlDisplay, Label, LayoutOptions, TextArea, TextField, VLayout, \
     call_after
 
+def _custom_url_target(text):
+    """The web address Custom URL opens, or '' if it is not one: it can come
+    from the package, so it must never start a program or open a file. The
+    https:// may be left out."""
+    text = text.strip()
+    if target := link_target(text):
+        return target
+    if not text or ':' in text or '\\' in text or text.startswith('/'):
+        return ''
+    return link_target(f'https://{text}')
+
 class ModInfoPane:
     """Builds the pane in parent and shows the package set_package gives.
     on_change is called when something was saved in a package."""
@@ -109,7 +120,7 @@ class ModInfoPane:
         size_time = inst.fsize, inst.ftime
         def _read():
             read = mod_info.read_info_xml(inst, info_xml)
-            call_after(self._read_done, serial, inst, size_time, read or {})
+            call_after(self._read_done, serial, inst, size_time, read)
         threading.Thread(target=_read, daemon=True).start()
 
     def _read_done(self, serial, inst, size_time, read):
@@ -121,17 +132,23 @@ class ModInfoPane:
     def _apply_read(self, serial, inst, size_time, read):
         if (inst.fsize, inst.ftime) != size_time:
             return # changed while we read it, read again when selected
+        if read is None:
+            return # could not be read, try again when selected
         mod_info.store_read(inst, read)
         self._on_change()
         if serial == self._read_serial:
             self._read = read
-            self._show(keep_comments=True)
+            self._show(keep_typed=True)
 
-    def _show(self, keep_comments=False):
+    def _show(self, keep_typed=False):
+        """Fill the pane. With keep_typed, leave alone what was typed and
+        not saved yet."""
         inst = self._inst
         info = mod_info.resolve(inst, self._read) if inst else None
         is_info = info is not None and not inst.is_marker
         for k, fld in self._fields.items():
+            if keep_typed and fld.modified:
+                continue
             f = getattr(info, k) if info else mod_info.Field()
             fld.text_content = f.value
             fld.modified = False
@@ -140,7 +157,7 @@ class ModInfoPane:
         self._use_url.is_checked = bool(info and info.use_url)
         self._use_url.enabled = is_info
         self._update_open_url()
-        if not keep_comments or not self.comments.modified:
+        if not keep_typed or not self.comments.modified:
             self._show_description(info)
         # The grey labels change width with their text
         self._parent.update_layout()
@@ -174,7 +191,7 @@ class ModInfoPane:
     def _update_open_url(self):
         self._open_url.enabled = (self._use_url.is_checked and
             self._use_url.enabled and
-            bool(self._fields['url'].text_content.strip()))
+            bool(_custom_url_target(self._fields['url'].text_content)))
 
     # Saving ------------------------------------------------------------------
     def _save_field(self, key):
@@ -184,7 +201,7 @@ class ModInfoPane:
         fld.modified = False
         if mod_info.set_edit(self._inst, key, fld.text_content, self._read):
             self._on_change()
-        self._show(keep_comments=True)
+        self._show(keep_typed=True)
 
     def _on_use_url(self, checked):
         if self._inst is not None and mod_info.set_edit(
@@ -199,8 +216,8 @@ class ModInfoPane:
 
     def _on_open_url(self):
         self._save_field('url')
-        if url := self._fields['url'].text_content.strip():
-            webbrowser.open(url)
+        if target := _custom_url_target(self._fields['url'].text_content):
+            webbrowser.open(target)
 
     def save(self, inst):
         """Save what was typed and not saved yet into inst, the package
