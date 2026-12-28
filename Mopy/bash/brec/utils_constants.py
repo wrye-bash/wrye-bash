@@ -651,8 +651,8 @@ class GetAttrer(metaclass=SlottedType):
             target = []
         elif missing_attr in (mpd := self.__class__.melSet.mel_providers_dict):
             target = mpd[missing_attr].mel_object_type()
-        else: # todo add support for slots only specified attrs? The
-            # extra_attr of MelExtra (regn_data_unknown) blows if unset
+        else: # not ours - or a slot no element registers a default for, as
+            # the extra_attr of MelExtra (regn_data_unknown)
             raise AttributeError(missing_attr)
         setattr(self, missing_attr, target)
         return target

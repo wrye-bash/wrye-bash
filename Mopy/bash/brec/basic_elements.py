@@ -200,6 +200,9 @@ class MelBase(Subrecord):
     def getSlotsUsed(self):
         return self.attr,
 
+    ##: we register in the mel set, we get nothing - register_defaults?
+    # Rename along with getLoaders and hasFids, they fill in what they are
+    # passed too
     def getDefaulters(self, mel_set_instance):
         # type: (MelSet) -> None
         """Register self as a default/mel_object provider.
