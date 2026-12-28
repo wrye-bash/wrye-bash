@@ -46,7 +46,7 @@ from .gui_fomod import InstallerFomod
 from .. import archives, balt, bass, bolt, bosh, bush, env
 from ..balt import AppendableLink, CheckLink, EnabledLink, OneItemLink, \
     UIList_Hide, Installer_Op
-from ..bolt import LogFile, RefrIn, SubProgress, deprint, round_size
+from ..bolt import FNDict, LogFile, RefrIn, SubProgress, deprint, round_size
 from ..bosh import bain, converters
 from ..exception import CancelError, SkipError, StateError, XMLParsingError
 from ..gui import BusyCursor, copy_text_to_clipboard
@@ -350,12 +350,9 @@ class Installer_Wizard(Installer_Op, _NoMarkerLink):
                 idetails.refreshCurrent(sel_package)
                 continue
             sel_package.resetAllEspmNames()
-            sub_names = sel_package.subNames[1:] # drop silly empty string
-            if len(sub_names) > 1: # a single one is always active, not listed
-                for index, pack in enumerate(sub_names):
-                    select = pack in ret.select_sub_packages
-                    idetails.gSubList.lb_check_at_index(index, select)
-                    sel_package.subActives[index + 1] = select
+            if len(subs := sel_package.sub_active) > 1: # else always active
+                for sub_name in subs:
+                    subs[sub_name] = str(sub_name) in ret.select_sub_packages
             idetails.refreshCurrent(sel_package)
             # Check the plugins that were selected by the wizard
             espm_fns = list(map(FName, idetails.gEspmList.lb_get_str_items()))
@@ -578,12 +575,11 @@ class Installer_Install(Installer_Op, _NoMarkerLink):
             self._showInfo(msg, title=_('INI Tweaks'))
 
     def _warn_nothing_installed(self):
-        # See set_subpackage_checkmarks for the off-by-one explanation
-        # Note also we have to skip active FOMODs, otherwise install commands
+        # Note we have to skip active FOMODs, otherwise install commands
         # will break on them since they often have sub-packages but will pretty
         # much never have any active ones.
         unconf_packages = [p for p in self._installables if
-            p.is_complex_package and not any(p.subActives[1:]) and
+            p.is_complex_package and not any(p.sub_active.values()) and
             not p.extras_dict.get('fomod_active', False)]
         if unconf_packages:
             up_title = _('Installed unconfigured packages')
@@ -1061,7 +1057,8 @@ class _Installer_Subs_MassSelect(_Installer_Subs):
     _should_check = False
 
     def _details_action(self):
-        self.window.set_subpackage_checkmarks(checked=self._should_check)
+        self._installer.sub_active = FNDict.fromkeys(
+            self._installer.sub_active, self._should_check)
 
 class Installer_Subs_SelectAll(_Installer_Subs_MassSelect):
     """Select All sub-packages in installer for installation."""
@@ -1081,11 +1078,8 @@ class Installer_Subs_ToggleSelection(_Installer_Subs):
     _help = _(u'Deselects all selected sub-packages and vice versa.')
 
     def _details_action(self):
-        for index in range(self.window.gSubList.lb_get_items_count()):
-            # + 1 due to empty string included in subActives by BAIN
-            check = not self._installer.subActives[index + 1]
-            self.window.gSubList.lb_check_at_index(index, check)
-            self._installer.subActives[index + 1] = check
+        self._installer.sub_active = FNDict(
+            (k, not v) for k, v in self._installer.sub_active.items())
 
 class Installer_Subs_ListSubPackages(_Installer_Subs):
     """Lists all sub-packages in installer for user information/w/e."""

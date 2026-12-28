@@ -2649,14 +2649,8 @@ class InstallersDetails(_SashDetailsPanel):
                 else: gPage.text_content = u''
             #--Sub-Packages
             self.gSubList.lb_clear()
-            if len(installer.subNames) <= 2:
-                self.gSubList.lb_clear()
-            else:
-                ##: TODO(ut) subNames/subActives should be a dict really no?
-                sub_isactive = zip(installer.subNames, installer.subActives)
-                next(sub_isactive) # pop empty sub-package, duh
-                sub_isactive = {k: v for k, v in sub_isactive}
-                self.gSubList.set_all_items_keep_pos(sub_isactive)
+            if len(installer.sub_active) > 1: # a single one is always active
+                self.gSubList.set_all_items_keep_pos(installer.sub_active)
             self._update_fomod_state()
             #--Espms
             if not installer.espms:
@@ -2782,8 +2776,9 @@ class InstallersDetails(_SashDetailsPanel):
         """Handle check/uncheck of item."""
         installer = self.file_info
         self.gSubList.lb_select_index(lb_selection_dex)
-        for lb_selection_dex in range(self.gSubList.lb_get_items_count()):
-            installer.subActives[lb_selection_dex+1] = self.gSubList.lb_is_checked_at_index(lb_selection_dex)
+        sub_name = self.gSubList.lb_get_str_item_at_index(lb_selection_dex)
+        installer.sub_active[sub_name] = self.gSubList.lb_is_checked_at_index(
+            lb_selection_dex)
         self.file_infos.hasChanged = True # also if we refresh later
         if not get_shift_down():
             self.refreshCurrent(installer)
@@ -2831,14 +2826,6 @@ class InstallersDetails(_SashDetailsPanel):
         selected_name = self.get_espm(selected_index)
         if selected_name not in bosh.modInfos: return
         balt.Link.Frame.notebook.jump_to('Mods', selected_name)
-
-    def set_subpackage_checkmarks(self, checked):
-        """Checks or unchecks all sub-package checkmarks and propagates that
-        information to BAIN."""
-        self.gSubList.set_all_checkmarks(checked=checked)
-        for index in range(self.gSubList.lb_get_items_count()):
-            # + 1 due to empty string included in subActives by BAIN
-            self.file_info.subActives[index + 1] = checked
 
     # FOMOD Handling Implementation & API -------------------------------------
     def _update_fomod_state(self):

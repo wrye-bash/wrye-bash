@@ -43,8 +43,8 @@ from .converters import InstallerConverter
 from .. import archives, bass, bolt, bush, env
 from ..archives import compress7z, defaultExt, extract7z, list_archive, \
     readExts
-from ..bolt import AFile, AFileInfo, CIstr, DefaultFNDict, ListInfo, \
-    RefrData, RefrIn, SubProgress, deprint, dict_sort, \
+from ..bolt import AFile, AFileInfo, CIstr, DefaultFNDict, FNDict, \
+    ListInfo, RefrData, RefrIn, SubProgress, deprint, dict_sort, \
     forward_compat_path_to_fn, forward_compat_path_to_fn_list, round_size
 from ..exception import ArgumentError, BSAError, CancelError, \
     InstallerArchiveError, SkipError, StateError
@@ -139,7 +139,7 @@ class Installer(ListInfo):
     its installation state."""
     #--Member data
     persistent = ('fn_key', 'order', 'group', 'ftime', 'fsize', 'crc',
-        'fileSizeCrcs', 'bain_type', 'is_active', 'subNames', 'subActives',
+        'fileSizeCrcs', 'bain_type', 'is_active', 'sub_active',
         'dirty_sizeCrc', 'comments', 'extras_dict', 'packageDoc', 'packagePic',
         'src_sizeCrcDate', 'hasExtraData', 'skipVoices', 'espmNots', 'isSolid',
         'blockSize', 'overrideSkips', '_remaps', 'skipRefresh', 'fileRootIdex')
@@ -273,8 +273,8 @@ class Installer(ListInfo):
         # Package type: -1 -> corrupt; 0 -> unset/unrecognized; 1 -> simple;
         # 2 -> complex; 3 -> scattered
         self.bain_type = 0
-        self.subNames = []
-        self.subActives = []
+        # Sorted sub-packages -> are they active - empty if not complex
+        self.sub_active: FNDict[FName, bool] = FNDict()
         self.extras_dict = {} # hack to add more persistent attributes
         #--Set by refreshDataSizeCrc
         self.dirty_sizeCrc = bolt.LowerDict()
@@ -363,7 +363,7 @@ class Installer(ListInfo):
         if self.is_simple_package:
             return _(u'Structure: Simple')
         elif self.is_complex_package:
-            if len(self.subNames) == 2:
+            if len(self.sub_active) == 1:
                 return _(u'Structure: Complex/Simple')
             else:
                 return _(u'Structure: Complex')
@@ -416,8 +416,15 @@ class Installer(ListInfo):
 
     def __reduce__(self):
         """Used by pickler to save object state."""
-        return type(self), (self.fn_key,), (f'{self.fn_key}', *(
-            getattr(self, a) for a in self.persistent[1:]))
+        return type(self), (self.fn_key,), (f'{self.fn_key}',
+            *chain.from_iterable(self.sub_lists() if a == 'sub_active' else [
+                getattr(self, a)] for a in self.persistent[1:]))
+
+    def sub_lists(self): #734:632 older versions and BCFs need those
+        """Return sub_active as two parallel lists, the names and if they are
+        active - they start with an active sub-package that has no name."""
+        return ([], []) if not (subs := self.sub_active) else (
+            ['', *map(str, subs)], [True, *subs.values()])
 
     def __setstate__(self,values):
         """Used by unpickler to recreate object."""
@@ -431,9 +438,14 @@ class Installer(ListInfo):
         self.fn_key = '' # reset self.fn_key to '' to remove self in _load_dat
 
     def __setstate(self,values):
-        for a, v in zip(self.persistent, values, strict=True):
+        dex = self.persistent.index('sub_active') #734:632 see sub_lists
+        subs = FNDict()
+        for sub, act in zip(*(v[1:] for v in values[dex:dex + 2])):
+            subs[sub] = act or subs.get(sub, False) # 314 told case apart
+        for a, v in zip(self.persistent, (*values[:dex], subs,
+                                          *values[dex + 2:]), strict=True):
             setattr(self, a, v)
-        rescan = False
+        rescan = len(subs) < len(values[dex]) - 1
         ##:(734) This is a whole load of backwards compat code - should be
         # dropped at some point in the (more or less far, depending on when
         # the code was added) future - keep the lowerdict conversion!
@@ -447,10 +459,10 @@ class Installer(ListInfo):
             self.extras_dict['fomod_dict_v2'] = bolt.LowerDict(
                 {k: {v} for k, v in old_fm_dict.items()})
         #734:632 the sub-packages used to be unchecked while the FOMOD was on
-        prev_actives = self.extras_dict.pop('fomod_prev_sub_actives', [])
-        if self.extras_dict.get('fomod_active') and len(prev_actives) == len(
-                self.subActives):
-            self.subActives = prev_actives
+        prev_actives = self.extras_dict.pop('fomod_prev_sub_actives', ())
+        if self.extras_dict.get('fomod_active') and len(
+                prev_actives) == len(self.sub_active) + 1:
+            self.sub_active = FNDict(zip(self.sub_active, prev_actives[1:]))
         if isinstance(self.fn_key, bytes):
             deprint(f'{repr(self.fn_key)} in Installers.dat')
             self.fn_key = self.fn_key.decode('utf-8')
@@ -802,10 +814,6 @@ class Installer(ListInfo):
                     and not bass.settings[u'bash.installers.skipScriptSources']
                     and bass.settings[u'bash.installers.redirect_scripts'])
         hasExtraData = self.hasExtraData
-        # exclude '' from active sub-packages
-        activeSubs = (
-            {x.lower() for x, y in zip(self.subNames[1:], self.subActives[1:])
-             if y} if self.is_complex_package else set())
         data_sizeCrc = bolt.LowerDict()
         skipDirFiles = self.skipDirFiles
         skipDirFilesAdd = skipDirFiles.add
@@ -856,7 +864,7 @@ class Installer(ListInfo):
                         fileLower = file_relative.lower()
                         if fileLower.startswith(Installer._silentSkipsStart):
                             continue # skip sub-package level '--', etc
-                    if sub.lower() not in activeSubs:
+                    if not self.sub_active.get(sub):
                         if sub == '':
                             skipDirFilesAdd(file_relative)
                         # Run a modified version of the normal checks, just
@@ -1132,8 +1140,8 @@ class Installer(ListInfo):
         #--Text
         item_format.text_key = ('default.text' if self.has_recognized_structure
                                 else 'installers.text.invalid')
-        if self.is_complex_package and len(self.subNames) != 2:
-            # 2 subNames would be a Complex/Simple package
+        if self.is_complex_package and len(self.sub_active) != 1:
+            # 1 sub-package would be a Complex/Simple package
             item_format.text_key = 'installers.text.complex'
         #--Background
         mouse_text = ''
@@ -1203,9 +1211,9 @@ class _InstallerPackage(Installer, AFileInfo):
             return bolt.LowerDict()
         self._find_root_index()
         # fileRootIdex now points to the start in the file strings to ignore
-        #--Type, subNames
+        #--Type, sub-packages
         found_bain_type = 0
-        low_subname = {'': ''}
+        low_subname = {}
         valid_top_ext = self.__class__._re_top_extensions.search
         valid_sub_top_ext = self.__class__._re_top_plus_docs.search
         dataDirsPlus = self.dataDirsPlus
@@ -1232,7 +1240,7 @@ class _InstallerPackage(Installer, AFileInfo):
                 found_bain_type = 1
                 break
             #--Else churn on to see if we have a Type 2 package
-            elif not f0_lower in low_subname and (
+            elif f0_lower and not f0_lower in low_subname and (
                     (nfrags > 2 and frags_lower[1] in dataDirsPlus) or
                     (nfrags == 2 and valid_sub_top_ext(frags_lower[1]))):
                 low_subname[f0_lower] = full.split(__os_sep, 1)[0]
@@ -1244,22 +1252,14 @@ class _InstallerPackage(Installer, AFileInfo):
             # Type 3 - scattered, but we've got an FOMOD to guide us
             found_bain_type = 3
         self.bain_type = found_bain_type
-        #--SubNames, SubActives
-        if self.is_complex_package:
-            low_names = sorted(low_subname) # '' first
-            # The check marks go by name, else (renamed? BCF?) by position
-            actives = dict(zip(low_names, self.subActives)) if len(
-                low_names) == len(self.subActives) else {}
-            actives.update(zip(map(str.lower, self.subNames), self.subActives))
-            self.subNames = [low_subname[x] for x in low_names]
-            if len(self.subNames) == 2: #--If only one subinstall, then make it active.
-                self.subActives = [True,True] # that's a complex/simple package
-            else:
-                self.subActives = [not x or actives.get(x, False) for x in
-                                   low_names]
-        else:
-            self.subNames = []
-            self.subActives = []
+        # The check marks go by name, else (renamed? BCF?) by position. A
+        # single sub-package is always active - a complex/simple package
+        subs = [] if not self.is_complex_package else sorted(
+            map(FName, low_subname.values()))
+        by_position = dict(zip(subs, self.sub_active.values())) if len(
+            subs) == len(self.sub_active) else {}
+        self.sub_active = FNDict((sub, len(subs) == 1 or self.sub_active.get(
+            sub, by_position.get(sub, False))) for sub in subs)
         #--Data Size Crc
         return self.refreshDataSizeCrc()
 

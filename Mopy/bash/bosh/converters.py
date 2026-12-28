@@ -33,7 +33,7 @@ from itertools import chain
 
 from .. import archives, bolt
 from ..archives import defaultExt, readExts
-from ..bolt import DataDict, PickleDict, SubProgress, \
+from ..bolt import DataDict, FNDict, PickleDict, SubProgress, \
     forward_compat_path_to_fn_list, top_level_files
 from ..paths import Path
 from ..env import convert_separators, copy_to, move_to
@@ -225,9 +225,10 @@ class InstallerConverter(object):
         # They're always read from BCF.dat
         #--Do NOT reorder settings,volatile,addedSettings or you will break
         # existing BCFs!
-        self._converter_settings = [u'comments', u'espmNots', u'hasExtraData',
-                                    u'isSolid', u'skipVoices', u'subActives']
-        self.volatile = [u'convertedFiles', u'dupeCount']
+        self._converter_settings = ['comments', 'espmNots', 'hasExtraData',
+                                    'isSolid', 'skipVoices']
+        # subActives: which sub-packages are active, see Installer.sub_lists
+        self.volatile = ['subActives', 'convertedFiles', 'dupeCount']
         #--Any new saved variables, whether they're settings or volatile
         # must be appended to addedSettings.
         #----They must be able to handle being set to None
@@ -361,7 +362,10 @@ class InstallerConverter(object):
             if a == 'espmNots':
                 v = forward_compat_path_to_fn_list(v, ret_type=set)
             setattr(destInstaller, a, v)
-        destInstaller.subNames = [] # not detected yet, see _reset_cache
+        # The sub-packages are not detected yet, so those go by position, see
+        # _reset_cache - under names that no folder has
+        destInstaller.sub_active = FNDict((f'{i}{os.sep}', v) for i, v in
+                                          enumerate(self.subActives[1:]))
 
     def _arrangeFiles(self, src_temp: Path, dst_temp: Path, *, progress):
         """Copy and/or move extracted files into their proper arrangement.
@@ -422,6 +426,7 @@ class InstallerConverter(object):
         attrs = self._converter_settings
         for a in attrs:
             setattr(self, a, getattr(destInstaller, a))
+        _sub_names, self.subActives = destInstaller.sub_lists()
         #--Make list of source files
         for installer in [idata[x] for x in srcArchives]: # few items
             installerCRC = installer.crc

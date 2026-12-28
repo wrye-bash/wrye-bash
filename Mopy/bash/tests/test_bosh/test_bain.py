@@ -25,11 +25,11 @@ import os
 from collections import defaultdict
 
 from ... import bass, bolt, bush
-from ...bolt import DataDict, LowerDict
+from ...bolt import DataDict, FNDict, LowerDict
 from ...bosh import bain
 from ...bosh.bain import Installer, InstallerProject, InstallersData, \
     _remove_empty_dirs
-from ...paths import FName
+from ...paths import FName, GPath
 from ...wbtemp import TempDir
 
 def test__remove_empty_dirs():
@@ -93,3 +93,27 @@ def test_uninstall_all(monkeypatch):
     idata.refreshTracked = idata.refresh_ns = lambda *args: None
     idata.bain_uninstall(None, progress=bolt.Progress(), rui_data={})
     assert not any(p.is_active for p in packages)
+
+def test_sub_active(monkeypatch):
+    """The check marks stay with their sub-packages when others come and go -
+    and are stored as the two lists that older versions read."""
+    _init_bain(monkeypatch)
+    monkeypatch.setitem(bass.dirs, 'installers', GPath('Bash Installers'))
+    package = _Package('Package', 0, ['01 Extra/a.esp', '02 Patch/b.esp'])
+    assert package.sub_active == FNDict.fromkeys(['01 Extra', '02 Patch'],
+                                                 False)
+    package.sub_active['02 patch'] = True
+    package.fileSizeCrcs.append((os.path.join('00 Core', 'Textures', 'c'),1,0))
+    package._reset_cache()
+    assert package.sub_active == FNDict({'00 Core': False, '01 Extra': False,
+                                         '02 Patch': True})
+    package.fileSizeCrcs[-1] = os.path.join('02 Patch v2', 'b.esp'), 1, 0
+    package._reset_cache() # a renamed one keeps it too
+    assert package.sub_active['02 Patch v2']
+    _cls, _args, stored = package.__reduce__()
+    dex = stored.index(sub_names := ['', '00 Core', '01 Extra', '02 Patch v2'])
+    assert stored[dex + 1] == [True, False, False, True]
+    assert {type(sub_name) for sub_name in sub_names} == {str}
+    loaded = _Package('Package', 0, [])
+    loaded.__setstate__(stored)
+    assert loaded.sub_active == package.sub_active and loaded.is_active
