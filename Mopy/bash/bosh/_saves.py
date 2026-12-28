@@ -39,7 +39,6 @@ from ..brec import FormId, ModReader, MreRecord, RecordType, \
 from ..exception import ModError, StateError
 from ..mod_files import LoadFactory, ModFile
 from ..paths import FName, Path, encoder
-from ..wbtemp import TempFile
 
 #------------------------------------------------------------------------------
 # Save I/O --------------------------------------------------------------------
@@ -401,9 +400,8 @@ class SaveFile(object):
     def safeSave(self,progress=None):
         """Save data to file safely."""
         self.fileInfo.makeBackup()
-        with TempFile() as tmp_path:
+        with self.fileInfo.abs_path.replace_with_temp() as tmp_path:
             self.save(tmp_path, progress)
-            self.fileInfo.abs_path.replace_with_temp(tmp_path)
         self.fileInfo.setmtime()
 
     def addMaster(self, master):

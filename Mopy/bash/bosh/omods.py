@@ -31,7 +31,7 @@ from ..bolt import pack_byte, pack_byte_signed, pack_int_signed, \
     unpack_byte, unpack_int64_signed, unpack_int_signed, unpack_short
 from ..exception import StateError
 from ..paths import decoder, encoder, Path
-from ..wbtemp import TempDir, TempFile
+from ..wbtemp import TempDir
 
 def _readNetString(open_file):
     """Read a .net string. THIS CODE IS DUBIOUS!"""
@@ -334,7 +334,7 @@ class OmodConfig(object):
         configPath = bass.dirs[u'installers'].join(self.omod_proj,
             u'omod conversion data', u'config')
         configPath.head.makedirs()
-        with TempFile() as tmp_config:
+        with configPath.replace_with_temp() as tmp_config:
             with open(tmp_config, 'wb') as out:
                 pack_byte(out, 4)
                 _writeNetString(out, self.omod_proj.encode('utf-8'))
@@ -347,4 +347,3 @@ class OmodConfig(object):
                 out.write(b'\x74\x1a\x74\x67\xf2\x7a\xca\x88')
                 pack_byte_signed(out, 0) #--zip compression (will be ignored)
                 out.write(b'\xFF\xFF\xFF\xFF')
-            configPath.replace_with_temp(tmp_config)
