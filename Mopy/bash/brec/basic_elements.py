@@ -49,6 +49,25 @@ class MelObject(GetAttrer, metaclass=_MelObjectType):
     """An empty class used by group and structure elements for data storage.
     Compares equal based on a set of compare_attrs class variable."""
 
+    def has_mel_data(self):
+        """Return True if any of our attributes was loaded or set. GetAttrer
+        creates us empty for a group the record lacks, so this tells what
+        hasattr(record, group_attr) used to."""
+        for a in self.__slots__:
+            try:
+                v = object.__getattribute__(self, a) # bypass GetAttrer
+            except AttributeError:
+                continue
+            if isinstance(v, MelObject): # an empty one does not count
+                if v.has_mel_data(): return True
+            elif v is not None and (v or not isinstance(v, list)):
+                return True # nor does an empty list
+        return False
+
+    def __bool__(self): # too implicit, ask has_mel_data instead
+        raise NotImplementedError(
+            f'{type(self)}.__bool__: use has_mel_data()')
+
     def __eq__(self, other):
         """Operator: =="""
         try:
@@ -64,20 +83,6 @@ class MelObject(GetAttrer, metaclass=_MelObjectType):
 
     def __hash__(self):
         raise TypeError(f'unhashable type: {type(self)}')
-
-    def __bool__(self):
-        """The code used to check if hasattr(record, mel_obj_attr) - since
-        the MelObject instance will be created in GetAttrer.__getattr__,
-        hasattr will return True. So check if any of our attributes was loaded
-        or set - reading one won't do, GetAttrer does not store defaults."""
-        for a in self.__slots__:
-            try:
-                v = object.__getattribute__(self, a) # bypass GetAttrer
-            except AttributeError:
-                continue
-            if v is not None and (v or not isinstance(v, (list, MelObject))):
-                return True # empty lists and MelObjects don't count
-        return False
 
     def __repr__(self):
         """Carefully try to show as much info about ourselves as possible."""
@@ -457,19 +462,16 @@ class MelGroup(MelSequential):
                                         sub_type, size_, *debug_strs)
 
     def dumpData(self,record,out):
-        if target := getattr(record, self.attr):
+        if (target := getattr(record, self.attr)).has_mel_data():
             super().dumpData(target, out) # call getattr on target
 
     def mapFids(self, record, function, save_fids=False):
-        target = getattr(record, self.attr)
-        if not target: return
-        super(MelGroup, self).mapFids(target, function, save_fids)
+        if (target := getattr(record, self.attr)).has_mel_data():
+            super().mapFids(target, function, save_fids)
 
     def sort_subrecord(self, record):
-        target = getattr(record, self.attr)
-        ##: todo drop - avoid checking a MelObject truth value
-        if not target: return
-        super().sort_subrecord(target)
+        if (target := getattr(record, self.attr)).has_mel_data():
+            super().sort_subrecord(target)
 
 #------------------------------------------------------------------------------
 class MelGroups(MelGroup):

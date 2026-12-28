@@ -468,7 +468,11 @@ class AMreLeveledList(MelRecord):
         else:
             for attr in self.__class__._top_copy_attrs:
                 otherAttr = getattr(other, attr)
-                if otherAttr is not None:
+                try: # a group that other lacks is not None but empty
+                    is_set = otherAttr.has_mel_data()
+                except AttributeError: # not a group
+                    is_set = otherAttr is not None
+                if is_set:
                     setattr(self, attr, otherAttr)
             self.flags |= other.flags
         #--Remove items based on other.removes

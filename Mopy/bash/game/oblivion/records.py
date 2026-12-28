@@ -373,7 +373,7 @@ class MreHasEffects(MelRecord):
             school = self._get_spell_school()
             buffWrite(f'{aValues[20 + school]}\n')
         for index, effect in enumerate(self.effects):
-            if se := effect.scriptEffect:  # should evaluate to False if empty
+            if (se := effect.scriptEffect).has_mel_data():
                 effectName = se.full or 'Script Effect'
             else:
                 effectName = MreMgef.mgef_name[effect.effect_sig]
@@ -467,7 +467,7 @@ class MreHasEffects(MelRecord):
             actorvalue = actorValueNumber_Name.get(actorvalue,actorvalue)
             output.append(f',,"{efname}","{magnitude:d}","{area:d}",'
                           f'"{duration:d}","{range_}","{actorvalue}"')
-            if se := effect.scriptEffect: # should evaluate to False if empty
+            if (se := effect.scriptEffect).has_mel_data():
                 longid, seschool, sevisual, seflags, sename = \
                     se.script_fid, se.school, se.visual, se.flags, se.full
                 sevisual = 'NONE' if sevisual == null4 else sig_to_str(
@@ -489,7 +489,7 @@ class MreHasEffects(MelRecord):
         """Return True if all the effects on the specified record are
         harmful/hostile."""
         for rec_eff in self.effects:
-            if se := rec_eff.scriptEffect:
+            if (se := rec_eff.scriptEffect).has_mel_data():
                 is_effect_hostile = se.flags.hostile
             elif look_up_mgef and (
                     mgef := look_up_mgef.get(rec_eff.effect_sig)):
@@ -507,7 +507,7 @@ class MreHasEffects(MelRecord):
         the school of Destruction)."""
         if self.effects:
             first_eff = self.effects[0]
-            if se := first_eff.scriptEffect:
+            if (se := first_eff.scriptEffect).has_mel_data():
                 school = se.school
             elif look_up_mgef and (
                     mgef := look_up_mgef.get(first_eff.effect_sig)):

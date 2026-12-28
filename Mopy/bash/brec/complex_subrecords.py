@@ -2495,7 +2495,8 @@ class AMelVmad(MelBase):
             dump_script(vmad_script, out, vmad_ctx)
         # If the subrecord has special data attached, ask the appropriate
         # handler to dump that out
-        if vmad.special_data and record._rec_sig in self._handler_map:
+        if (vmad.special_data is not None and
+                record._rec_sig in self._handler_map):
             special_handler = self._get_special_handler(record._rec_sig)
             special_handler.dump_frag(vmad.special_data, out, vmad_ctx)
         return out.getvalue()
@@ -2511,6 +2512,7 @@ class AMelVmad(MelBase):
         map_script = self._script_loader.map_fids
         for vmad_script in vmad.scripts:
             map_script(vmad_script, function, save_fids)
-        if vmad.special_data and record._rec_sig in self._handler_map:
+        if (vmad.special_data is not None and
+                record._rec_sig in self._handler_map):
             self._get_special_handler(record._rec_sig).map_fids(
                 vmad.special_data, function, save_fids)

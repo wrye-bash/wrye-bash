@@ -557,7 +557,8 @@ class ImportRacesPatcher(APreserver):
                 if att in self._union_attrs:
                     if set(record_val) != set(val): break
                 else:
-                    if att in ('leftEye', 'rightEye') and not record_val:
+                    if (att in ('leftEye', 'rightEye') and
+                            not record_val.has_mel_data()):
                         deprint(f'Very odd race {record.full} found - {att} '
                                 f'is None')
                     elif record_val != val: break

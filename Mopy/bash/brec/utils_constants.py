@@ -638,14 +638,14 @@ class GetAttrer(metaclass=SlottedType):
     this behavior - as it makes little sense to ask for an attribute to a
     record that misses it. This is meant especially for defaulters, as the
     mel_providers_dict will be difficult to uproot and listers is somewhat
-    convenient. Defaulters are not stored, so MelObject.__bool__ can tell
-    the attributes that were loaded or set from the ones just read."""
+    convenient. Defaulters are not stored, so MelObject.has_mel_data can
+    tell the attributes that were loaded or set from the ones just read."""
 
     def __getattr__(self, missing_attr):
         if missing_attr in self.__class__.melSet.defaulters:
             target = self.__class__.melSet.defaulters[missing_attr]
             if not isinstance(target, (Flags, list)):
-                return target # not stored - see MelObject.__bool__
+                return target # not stored - see MelObject.has_mel_data
             target = copy(target) # don't share mutable defaults
         elif missing_attr in self.__class__.melSet.listers:
             target = []

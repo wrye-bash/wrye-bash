@@ -398,8 +398,7 @@ class _ARFBGGTweak(_ARaceTweak):
 
     def wants_record(self, record):
         target_graph = self.get_target_graph(record)
-        return (target_graph and target_graph.modPath.lower() ==
-                self._target_graph_in)
+        return (target_graph.modPath or '').lower() == self._target_graph_in
 
     def tweak_record(self, record):
         self.get_target_graph(record).modPath = self._target_graph_out

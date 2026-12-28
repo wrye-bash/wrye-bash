@@ -1185,7 +1185,7 @@ class _UsesEffectsMixin(_HandleAliases):
                 # field inside the SEFF struct, set the record's unused1 to
                 # three null bytes before comparing
                 for eff in old_val:
-                    if se := eff.scriptEffect:
+                    if (se := eff.scriptEffect).has_mel_data():
                         se.unused1 = null3
             if old_val != val:
                 imported = True

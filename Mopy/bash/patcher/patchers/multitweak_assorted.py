@@ -478,16 +478,18 @@ class AssortedTweak_ScriptEffectSilencer(MultiTweakItem):
     _silent_attrs = dict.fromkeys(
         ['areaSound', 'boltSound', 'castingSound', 'effectShader',
          'enchantEffect', 'hitSound', 'light'], bush.game.master_fid(0))
-    _silent_attrs['model'] = None
     _silent_attrs['projectileSpeed'] = 9999
 
     def wants_record(self, record):
-        return record.eid == 'SEFF' and any( # check the (decoded) EDID
-            getattr(record, a) != v for a, v in self._silent_attrs.items())
+        return record.eid == 'SEFF' and ( # check the (decoded) EDID
+            record.model.has_mel_data() or any(getattr(record, a) != v for
+                a, v in self._silent_attrs.items()))
 
     def tweak_record(self, record):
         for mgef_attr, mgef_val in self._silent_attrs.items():
             setattr(record, mgef_attr, mgef_val)
+        # drop the model - an empty one is not dumped, None would raise
+        record.model = record.get_mel_object_for_group('model')
         record.flags.no_hit_effect = True
 
     def tweak_log(self, log, count):
