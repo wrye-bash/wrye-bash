@@ -1474,8 +1474,8 @@ class MelStagTnam(MelString):
         super().load_mel(record, ins, sub_type, size_ - 4, *debug_strs)
 
     def pack_subrecord_data(self, record):
-        bstr = struct_pack('I', record.stag_sound_fid.dump())
-        return bstr + super().pack_subrecord_data(record)
+        if (bstr := super().pack_subrecord_data(record)) is None: return None
+        return struct_pack('I', record.stag_sound_fid.dump()) + bstr
 
 #------------------------------------------------------------------------------
 # VMAD - Virtual Machine Adapter

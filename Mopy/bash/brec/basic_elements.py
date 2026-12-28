@@ -648,8 +648,13 @@ class _MelString(MelBase):
     def pack_subrecord_data(self, record):
         """Write out a string subrecord, properly encoding it beforehand and
         respecting maxSize, minSize if they are set."""
-        pstr: PluginStr = super().pack_subrecord_data(record)
+        pstr = super().pack_subrecord_data(record)
         # Null terminator is accounted for in _dump_bytes
+        return None if pstr is None else self._encoded(pstr)
+
+    def _encoded(self, pstr: PluginStr | str):
+        if isinstance(pstr, str): # the patchers and parsers set those
+            pstr = self._wrapper_bytes_type.from_unicode(pstr)
         return pstr.reencode(paths.pluginEncoding, self.maxSize, self.minSize)
 
 #------------------------------------------------------------------------------
@@ -693,12 +698,11 @@ class MelStrings(MelString):
     def pack_subrecord_data(self, record):
         """Writes out a strings array subrecord, encoding and adding a null
         terminator to each string separately."""
-        if not (strings := super(MelString, self).pack_subrecord_data(record)):
+        if not (strings := getattr(record, self.attr)):
             # Don't dump out a pointless terminator when we have zero strings
             return
-        str_data = null1.join(
-            x.reencode(paths.pluginEncoding, self.maxSize) for x in strings)
-        if not str_data: ## todo bool(b'\0') == True??
+        str_data = null1.join(map(self._encoded, strings))
+        if not str_data:
             # Similarly, don't dump out a pointless terminator just because the
             # plugin we read it from had a pointless terminator
             return
