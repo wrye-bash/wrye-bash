@@ -32,7 +32,7 @@ import sys
 import time
 from collections import defaultdict
 from collections.abc import Iterable
-from functools import partial, wraps
+from functools import wraps
 from itertools import chain, groupby
 from operator import attrgetter, itemgetter
 from zlib import crc32
@@ -164,9 +164,9 @@ class Installer(ListInfo):
                          'version[ _]?history'}
     re_common_docs = re.compile(f'^(.*)(?:{"|".join(_common_doc_roots)})(.*)$',
                                 re.I)
-    skipExts = frozenset([*readExts, '.exe', '.py', '.pyc', '.db', '.ace',
-        '.tgz', '.tar', '.gz', '.bz2', '.omod', '.fomod', '.tb2', '.lzma',
-        '.manifest', '.ckm', '.vortex_backup', '.ghost'])
+    skipExts = frozenset([*readExts, '.py', '.pyc', '.db', '.ace', '.tgz',
+        '.tar', '.gz', '.bz2', '.omod', '.fomod', '.tb2', '.lzma', '.manifest',
+        '.ckm', '.vortex_backup', '.ghost'])
     commonlyEditedExts = {'.cfg', '.ini', '.modgroups', '.toml', '.txt',
                           '.xml'}
     #--Regular game directories - needs update after bush.game has been set
@@ -489,8 +489,8 @@ class Installer(ListInfo):
     _global_skips = []
     _global_start_skips = []
     _global_skip_extensions = set()
-    # executables - global but if not skipped need additional processing
-    _executables_ext = {'.dll', '.dlx', '.asi', '.jar'}
+    # executables - global but if not skipped the user must allow each one
+    _executables_ext = {'.dll', '.dlx', '.asi', '.jar', '.exe'}
     _executables_process = {}
     # while checking for skips process some installer attributes
     _attributes_process = {}
@@ -684,8 +684,7 @@ class Installer(ListInfo):
     @staticmethod
     def _init_executables_skips(ask_yes):
         def __skipExecutable(checkOBSE, fileLower, full, archiveRoot, dll_size,
-                             crc, exeDir):
-            if not fileLower.startswith(exeDir): return True
+                             crc):
             badDlls = bass.settings['bash.installers.badDlls']
             goodDlls = bass.settings['bash.installers.goodDlls']
             dll_version = [archiveRoot, dll_size, crc]
@@ -700,19 +699,8 @@ class Installer(ListInfo):
                 return True
             goodDlls.setdefault(fileLower, []).append(dll_version)
             return False
-        if bush.game.Se.se_abbrev:
-            _obse = partial(__skipExecutable,
-                    exeDir=(bush.game.Se.plugin_dir.lower() + os_sep))
-            Installer._executables_process['.dll'] = \
-            Installer._executables_process['.dlx'] = _obse
-        if bush.game.Sd.sd_abbrev:
-            _asi = partial(__skipExecutable,
-                   exeDir=(bush.game.Sd.install_dir.lower() + os_sep))
-            Installer._executables_process['.asi'] = _asi
-        if bush.game.Sp.sp_abbrev:
-            _jar = partial(__skipExecutable,
-                   exeDir=(bush.game.Sp.install_dir.lower() + os_sep))
-            Installer._executables_process['.jar'] = _jar
+        Installer._executables_process.update(dict.fromkeys(
+            Installer._executables_ext, __skipExecutable))
 
     @staticmethod
     def _dllMsg(fileLower, full, archiveRoot, badDlls, goodDlls):
@@ -929,10 +917,6 @@ class Installer(ListInfo):
                     continue
                 if fileExt in global_skip_ext: # docs/imgs treated above
                     continue
-                elif fileExt in Installer._executables_process: # and handle execs
-                    if Installer._executables_process[fileExt](checkOBSE,
-                            fileLower, full, archiveRoot, cached_size, crc):
-                        continue
                 #--Noisy skips
                 if fileLower in bethFiles:
                     self.hasBethFiles = True
@@ -948,6 +932,11 @@ class Installer(ListInfo):
                     continue
                 elif fileExt in __skip_exts:
                     skipExtFilesAdd(full)
+                    continue
+                # handle execs last - we only ask about those we would install
+                if fileExt in Installer._executables_process and \
+                        Installer._executables_process[fileExt](checkOBSE,
+                            fileLower, full, archiveRoot, cached_size, crc):
                     continue
                 #--Remap docs, strings
                 if dest is None: dest = file_relative

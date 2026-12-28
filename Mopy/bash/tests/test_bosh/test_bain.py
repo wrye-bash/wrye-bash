@@ -55,13 +55,18 @@ class _Package(InstallerProject):
     def _stat_tuple(self, cached_stat=None): return ()
     def _fs_refresh(self, progress, stat_tuple, **kwargs): pass
 
-def _init_bain(monkeypatch):
-    """All BAIN settings off and the directories of the Data folder known."""
-    monkeypatch.setattr(bass, 'settings', defaultdict(bool))
+def _init_bain(monkeypatch, ask_yes=None):
+    """All BAIN settings off - but executables are not skipped - and the
+    directories of the Data folder known."""
+    monkeypatch.setattr(bass, 'settings', defaultdict(bool, {
+        'bash.installers.allowOBSEPlugins': True,
+        'bash.installers.goodDlls': {}, 'bash.installers.badDlls': {}}))
     monkeypatch.setattr(Installer, 'dataDirsPlus',
                         Installer.dataDirsPlus | bush.game.Bain.data_dirs)
     monkeypatch.setattr(bain, 'data_tracking_stores', lambda: [])
+    monkeypatch.setattr(Installer, '_executables_process', {})
     Installer.init_attributes_process()
+    Installer.init_global_skips(ask_yes)
 
 def _dests(package):
     return {os.path.join(*d.split(os.sep)).lower().replace(os.sep, '/')
@@ -80,6 +85,21 @@ def test_destinations_stay_in_data(monkeypatch):
     package.refreshDataSizeCrc()
     assert _dests(package) == {'textures/d.dds'}
     assert package.skipDirFiles == {os.path.join('Textures', 'a.dds')}
+
+def test_executables_install_once_allowed(monkeypatch):
+    """An executable is installed wherever the package puts it, once the
+    user allows it - we ask on installing, once for each executable."""
+    asked = [] # we allow the first one and refuse the second
+    _init_bain(monkeypatch, lambda _parent, msg, _title: not (
+        asked.append(msg) or asked[1:]))
+    package = _Package('Package', 0, ['Tool.exe', 'Textures/a.dll',
+                                      'Unknown/b.dll']) # skipped, not asked
+    assert _dests(package) == {'tool.exe', 'textures/a.dll'} and not asked
+    for _install in range(2):
+        package.refreshDataSizeCrc(True)
+        assert _dests(package) == {'tool.exe'} and len(asked) == 2
+    package.refreshDataSizeCrc()
+    assert _dests(package) == {'tool.exe'}
 
 def test_uninstall_all(monkeypatch):
     """Uninstall All (bain_uninstall(None)) uninstalls every package - it
