@@ -72,7 +72,7 @@ class _CoblCatalogsPatcher(ExSpecial):
                 if record.full and record.obme_record_version is None:
                     effs = record.effect_sigs_avs()
                     if not any(s == b'SEFF' for s, _av in effs):
-                        self.id_ingred[rid] = (record.full, effs)
+                        self.id_ingred[rid] = (str(record.full), effs)
         super().scanModFile(modFile, progress, [b'BOOK'])
 
     def buildPatch(self,log,progress):
@@ -83,7 +83,7 @@ class _CoblCatalogsPatcher(ExSpecial):
         # The effect names of the load order (the patch file keeps every MGEF)
         # override the vanilla ones
         alt_names = {**mgef_class.mgef_name, **{
-            code: mgef.full or '' for code, mgef in # could this be None?
+            code: str(mgef.full or '') for code, mgef in # could this be None?
             mgef_class.index_by_code(self.patchFile.tops[b'MGEF']).items()}}
         attr_or_skill = f"({_('Attribute')}|{_('Skill')})"
         for mgef_sig, mgef_name in alt_names.items():

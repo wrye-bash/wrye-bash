@@ -137,16 +137,16 @@ class _ANamesTweak(CustomChoiceTweak):
         return super().validate_values(chosen_values)
 
     def wants_record(self, record):
-        old_full = record.full
+        old_full = str(record.full or '')
         # Skip records that are probably already labeled or otherwise unusual
         # (i.e. start with a non-word character)
         return (old_full and old_full[0] not in _ignored_chars and
-                old_full != self._exec_rename(record))
+                old_full != self._exec_rename(record, old_full))
 
     def tweak_record(self, record):
-        record.full = self._exec_rename(record)
+        record.full = self._exec_rename(record, str(record.full))
 
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         """Does the actual renaming, returning the new name as its result."""
         raise NotImplementedError
 
@@ -164,9 +164,9 @@ class _AMgefNamesTweak_Tes4(_ANamesTweak):
     def wants_record(self, record):
         # Once we have MGEFs indexed, we can try renaming to check more
         # thoroughly (i.e. during the buildPatch/apply phase)
-        old_full = record.full
+        old_full = str(record.full or '')
         return (old_full and (not self._look_up_mgef or
-                              old_full != self._exec_rename(record)))
+                              old_full != self._exec_rename(record, old_full)))
 
 class _AEffectsTweak_Tes5(IndexingTweak, _ANamesTweak):
     """Skyrim implementation of _AEffectsTweak's API."""
@@ -224,7 +224,7 @@ class _ANamesTweak_Body(_ANamesTweak):
         return not record.is_not_playable() and super().wants_record(record)
 
 class _ANamesTweak_Body_Tes4(_ANamesTweak_Body):
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         amulet_tag, ring_tag, gloves_tag, head_tag, tail_tag, robe_tag, \
         chest_tag, pants_tag, shoes_tag, shield_tag = self._tweak_body_tags
         body_flags = record.biped_flags
@@ -249,7 +249,7 @@ class _ANamesTweak_Body_Tes4(_ANamesTweak_Body):
         elif body_flags.shield:
             equipment_tag = shield_tag
         else:
-            return record.full # Weird record, don't change anything
+            return old_full # Weird record, don't change anything
         armor_addition = (u'LH'[body_flags.heavy_armor]
                           if record._rec_sig == b'ARMO' else u'')
         prefix_subs = (equipment_tag + armor_addition,)
@@ -257,7 +257,7 @@ class _ANamesTweak_Body_Tes4(_ANamesTweak_Body):
         if self._may_have_stats and u'%02d' in prefix_format:
             # Armor rating is scaled up x100 in the records
             prefix_subs += (record.strength / 100,)
-        return prefix_format % prefix_subs + record.full
+        return prefix_format % prefix_subs + old_full
 
 #------------------------------------------------------------------------------
 class _ANamesTweak_Body_Armor(_ANamesTweak_Body):
@@ -284,7 +284,7 @@ class NamesTweak_Body_Armor_Fo3(_ANamesTweak_Body_Armor):
     _example_stat = 1
     _is_fnv = bush.game.fsName == 'FalloutNV'
 
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         head_tag, body_tag, gloves_tag, pipboy_tag, backpack_tag, fancy_tag, \
         accessory_tag = self._tweak_body_tags
         gen_flags = record.generalFlags
@@ -316,7 +316,7 @@ class NamesTweak_Body_Armor_Fo3(_ANamesTweak_Body_Armor):
         elif body_flags.pipboy:
             equipment_tag = pipboy_tag
         else:
-            return record.full # Weird record, don't change anything
+            return old_full # Weird record, don't change anything
         prefix_subs = (equipment_tag + armor_addition,)
         prefix_format = self.chosen_format
         if self._may_have_stats and '%02d' in prefix_format:
@@ -327,14 +327,14 @@ class NamesTweak_Body_Armor_Fo3(_ANamesTweak_Body_Armor):
             else:
                 # Damage resistance is scaled up x100 in the records
                 prefix_subs += (record.dr / 100,)
-        return prefix_format % prefix_subs + record.full
+        return prefix_format % prefix_subs + old_full
 
 class NamesTweak_Body_Armor_Tes5(_ANamesTweak_Body_Armor):
     _example_item = _('Iron Armor')
     _example_code = 'AH'
     _example_stat = 25
 
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         armo_type = record.armor_type
         if armo_type == 0: # Light Armor
             armor_addition = 'L'
@@ -343,7 +343,7 @@ class NamesTweak_Body_Armor_Tes5(_ANamesTweak_Body_Armor):
         elif armo_type == 2: # Clothing
             armor_addition = 'C'
         else:
-            return record.full # Record is broken, don't change anything
+            return old_full # Record is broken, don't change anything
         head_tag, body_tag, arms_tag, legs_tag, amulet_tag, ring_tag, \
         shield_tag = self._tweak_body_tags
         body_flags = record.biped_flags
@@ -363,13 +363,13 @@ class NamesTweak_Body_Armor_Tes5(_ANamesTweak_Body_Armor):
         elif body_flags.shield:
             equipment_tag = shield_tag
         else:
-            return record.full # Weird record, don't change anything
+            return old_full # Weird record, don't change anything
         prefix_subs = (equipment_tag + armor_addition,)
         prefix_format = self.chosen_format
         if self._may_have_stats and '%02d' in prefix_format:
             # Armor rating is scaled up x100 in the records
             prefix_subs += (record.armorRating / 100,)
-        return prefix_format % prefix_subs + record.full
+        return prefix_format % prefix_subs + old_full
 
 #------------------------------------------------------------------------------
 class NamesTweak_Body_Clothes(_ANamesTweak_Body_Tes4):
@@ -402,9 +402,9 @@ class NamesTweak_Ingestibles_Tes4(_ANamesTweak_Ingestibles,
     _example_item = _('Poison of Illness')
     _example_code = 'XD'
 
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         # Remove existing label and ending
-        wip_name = _re_old_potion_label.sub('', record.full)
+        wip_name = _re_old_potion_label.sub('', old_full)
         wip_name = _re_old_potion_end.sub('', wip_name)
         if record.flags.alch_is_food:
             return '.' + wip_name
@@ -421,7 +421,7 @@ class NamesTweak_Ingestibles_Fo3(_ANamesTweak_Ingestibles):
     _example_code = u'F'
     _valid_ingestibles = set(range(10, 14))
 
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         alch_etyp = record.equipment_type
         if alch_etyp in self._valid_ingestibles:
             etyp_label = u'CSFA'[alch_etyp - 10]
@@ -432,7 +432,7 @@ class NamesTweak_Ingestibles_Fo3(_ANamesTweak_Ingestibles):
         if etyp_label == 'F' and not record.flags.alch_is_food:
             etyp_label = 'O'
         # Remove existing label and ending
-        wip_name = _re_old_potion_label.sub('', record.full)
+        wip_name = _re_old_potion_label.sub('', old_full)
         wip_name = _re_old_potion_end.sub('', wip_name)
         return self.chosen_format % etyp_label + wip_name
 
@@ -457,10 +457,10 @@ class NamesTweak_NotesScrolls_Tes4(_ANamesTweak_Scrolls,
     _look_up_ench = None
     _index_sigs = [b'ENCH']
 
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         magic_format = self.chosen_format
         order_format = (u'~.', u'.~')[magic_format[0] == u'~']
-        wip_name = record.full
+        wip_name = old_full
         rec_ench = record.enchantment
         is_enchanted = bool(rec_ench)
         if is_enchanted and u'%s' in magic_format:
@@ -499,10 +499,10 @@ class NamesTweak_Scrolls(_ANamesTweak_Scrolls, _AEffectsTweak_Tes5):
     _choice_formats = ['%s ', '%s. ', '%s - ', '(%s) ', '----', '%s ', '%s. ',
                        '%s - ', '(%s) ']
 
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         school_tag = record.get_spell_school(self._look_up_mgef)
         # Remove existing label
-        wip_name = _re_old_magic_label.sub('', record.full)
+        wip_name = _re_old_magic_label.sub('', old_full)
         return self.chosen_format % school_tag + wip_name
 
 #------------------------------------------------------------------------------
@@ -525,11 +525,11 @@ class _ANamesTweak_Spells(_ANamesTweak):
     def wants_record(self, record):
         return record.spell_type == 0 and super().wants_record(record)
 
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         school_tag = record.get_spell_school(self._look_up_mgef)
         level_tag = record.get_spell_level()
         # Remove existing label
-        wip_name = _re_old_magic_label.sub(u'', record.full)
+        wip_name = _re_old_magic_label.sub(u'', old_full)
         if u'%s' in self.chosen_format: # show spell school
             if u'%02d' in self.chosen_format: # also show level
                 wip_name = self.chosen_format % (school_tag,
@@ -584,10 +584,10 @@ class _ANamesTweak_Weapons(_ANamesTweak):
         # Do not use _ignored_chars, AMMO in FO3/FNV can start with dots
         ##: What about WEAP? Pre-tweak-pooling didn't do it - kept it that way,
         # but I'm not sure *why* pre-TP didn't do it
-        old_full = record.full
-        return old_full and old_full != self._exec_rename(record)
+        old_full = str(record.full or '')
+        return old_full and old_full != self._exec_rename(record, old_full)
 
-    def _exec_rename(self, record):
+    def _exec_rename(self, record, old_full):
         if record._rec_sig == b'WEAP':
             weapon_index = getattr(record, self._w_type_attr)
             if weapon_index not in self._valid_weapons:
@@ -598,7 +598,7 @@ class _ANamesTweak_Weapons(_ANamesTweak):
             format_subs = ('A',)
         if '%02d' in self.chosen_format:
             format_subs += (record.damage,)
-        return self.chosen_format % format_subs + record.full
+        return self.chosen_format % format_subs + old_full
 
 class NamesTweak_Weapons_Tes4(_ANamesTweak_Weapons):
     _valid_weapons = set(range(0, 6))
@@ -641,8 +641,7 @@ class NamesTweak_AmmoWeight(_ANamesTweak):
     _example_code = u'0.01'
     _prepends_name = True
 
-    def _exec_rename(self, record):
-        old_full = record.full
+    def _exec_rename(self, record, old_full):
         fmt_weight = self.chosen_format % (
                 u'%.2f' % self._get_record_weight(record))
         # Strip out any old weight labels if they're present
@@ -673,7 +672,7 @@ class NamesTweak_AmmoWeight_Fo3(IndexingTweak, NamesTweak_AmmoWeight_Fnv):
         # Gather weight from FWE FormID Lists
         self._look_up_weight = luw = defaultdict(lambda: 0.0)
         for flst_rec in self._indexed_records[b'FLST'].values():
-            ma_flst = _re_flst_ammo_weight.match(flst_rec.eid or '')
+            ma_flst = _re_flst_ammo_weight.match(str(flst_rec.eid or ''))
             if ma_flst:
                 flst_weight = float(f'{ma_flst.group(1)}.{ma_flst.group(2)}')
                 for ammo_fid in flst_rec.formIDInList:
@@ -773,7 +772,8 @@ class _ATextReplacer(MultiTweakItem):
             # GMST needs this check which can't be handled by RecPath yet,
             # thankfully it's identical for all games
             return (record.eid and # skip missing and empty EDID
-                    record.eid[0] == 's' and can_change(record.value or ''))
+                    str(record.eid)[0] == 's' and can_change(
+                        str(record.value or '')))
         else:
             for rp in self._match_replace_rpaths[record_sig]: # type: RecPath
                 for val in rp.rp_eval(record):

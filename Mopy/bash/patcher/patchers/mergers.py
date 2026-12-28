@@ -830,12 +830,12 @@ class AListsMerger(ListPatcher):
                     if not stored_list.items:
                         empty_lists.append(sub_super)
                     removed_empty_sublists.add(
-                        stored_lists[empty_list].eid or f'{empty_list}')
+                        str(stored_lists[empty_list].eid or empty_list))
                     # We don't need to write out records where another mod has
                     # already removed the empty sublist - that would just make
                     # an ITPO
                     if old_entries != stored_list.entries:
-                        cleaned_lists.add(stored_list.eid or f'{sub_super}')
+                        cleaned_lists.add(str(stored_list.eid or sub_super))
                         keep(sub_super, stored_list)
             log.setHeader('=== ' + _('Empty %(ll_label)s Sublists') % {
                 'll_label': sig_label[list_type_sig]})

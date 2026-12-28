@@ -297,7 +297,8 @@ class AMreHeader(MelRecord):
         return to_unix_newlines(str(self.description_pstr or ''))
     @description.setter
     def description(self, new_desc):
-        self.description_pstr = _DescrStr.from_unicode(new_desc)
+        self.description_pstr = _DescrStr.from_unicode(
+            to_win_newlines(new_desc)) # we may dump the bytes as they are
 
     @property
     def author(self):

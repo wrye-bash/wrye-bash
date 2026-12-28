@@ -433,7 +433,8 @@ class Save_EditCreatedData(balt.ListEditorData):
                 record = record.getTypeCopy()
                 if not (record_full := record.full): continue
                 saveFile.created[rfid] = record
-                name_nameRecords.setdefault(record_full, []).append(record)
+                name_nameRecords.setdefault(str(record_full), []).append(
+                    record)
         super().__init__(parent)
 
     def getItemList(self):

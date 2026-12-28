@@ -385,6 +385,9 @@ class PluginStr(bytes):
     def _lower(self): # FName uses this to compare with us
         return self._decoded.lower()
 
+    def lower(self): # bytes.lower() is only about ascii
+        return self._decoded.lower()
+
     def reencode(self, target_encoding, maxSize=None, minSize=0):
         """Decode then reencode the bytes if our preferred_encoding does not
         match target_encoding. Note that if it *does* match, no decoding
@@ -2002,13 +2005,13 @@ class _RP_LeafSubpath(_ARP_Subpath):
 
     def rp_eval(self, record):
         rec_val = getattr(record, self._subpath_attr)
-        return [rec_val] if rec_val is not None else []
+        return [str(rec_val)] if rec_val is not None else []
 
     def rp_map(self, record, func, *args) -> None:
         s_attr = self._subpath_attr
         rec_val = getattr(record, s_attr)
         if rec_val is not None:
-            setattr(record, s_attr, func(*args, rec_val))
+            setattr(record, s_attr, func(*args, str(rec_val)))
 
     def __repr__(self):
         return self._subpath_attr

@@ -226,9 +226,11 @@ class AsIntendedImpsPatcher(_ACreatureTweak):
 
     def wants_record(self, record):
         old_mod_path = self._get_skeleton_path(record)
-        if not old_mod_path or not self._imp_mod_path.search(old_mod_path):
+        if not old_mod_path or not self._imp_mod_path.search(
+                str(old_mod_path)):
             return False
-        if not any(self._imp_part.search(bp) for bp in record.bodyParts):
+        if not any(self._imp_part.search(str(bp)) for bp in
+                   record.bodyParts):
             return False
         if record.base_scale < 0.4:
             if u'big' in self.choiceValues[self.chosen]: return False
@@ -254,9 +256,11 @@ class AsIntendedBoarsPatcher(_ACreatureTweak):
 
     def wants_record(self, record):
         old_mod_path = self._get_skeleton_path(record)
-        if not old_mod_path or not self._boar_mod_path.search(old_mod_path):
+        if not old_mod_path or not self._boar_mod_path.search(
+                str(old_mod_path)):
             return False
-        if not any(self._boar_part.search(bp) for bp in record.bodyParts):
+        if not any(self._boar_part.search(str(bp)) for bp in
+                   record.bodyParts):
             return False
         return self._boar_spell not in record.spells
 

@@ -1656,7 +1656,7 @@ class Mod_Face_Import(OneItemLink):
             return
         self.reread_sel(ghosts=True)
         ##: Saves an image of the save file's screenshot for some reason?
-        imagePath = bosh.modInfos.store_dir.join(u'Docs', u'Images', npc.eid + u'.jpg')
+        imagePath = bosh.modInfos.store_dir.join(u'Docs', u'Images', f'{npc.eid}.jpg')
         if not imagePath.exists():
             srcInfo.header.read_save_header(load_image=True)
             image = BmpFromStream(*srcInfo.header.image_parameters)

@@ -388,7 +388,7 @@ class PCFaces(object):
             # The faces we were adding to plugins since 312 have no ACBS
             face.gender = bool(npc.npc_flags and npc.npc_flags.npc_female)
             face.pcName = npc.full or '' # may have no name
-            faces[face.eid] = face
+            faces[str(face.eid)] = face
         return faces
 
     @staticmethod

@@ -227,7 +227,7 @@ class AssortedTweak_DarnBooks(MultiTweakItem):
         """Darnifies the text of the specified record and returns it as a
         string."""
         self.inBold = False
-        rec_text = record.book_text
+        rec_text = str(record.book_text)
         if self._re_head_2.match(rec_text):
             rec_text = self._re_head_2.sub(
                 r'\1<font face=1 color=220000>\2<font face=3 '
@@ -903,10 +903,10 @@ class AssortedTweak_SaveSortingFix(MultiTweakItem):
     default_enabled = True
 
     def wants_record(self, record): # check the (decoded) EDID
-        return '_' in (record.eid or '') # reported None for some records
+        return '_' in str(record.eid or '') # reported None for some records
 
     def tweak_record(self, record):
-        record.eid = record.eid.replace('_', '')
+        record.eid = str(record.eid).replace('_', '')
 
 #------------------------------------------------------------------------------
 class AssortedTweak_RemoveLoadScreenModels(MultiTweakItem):
