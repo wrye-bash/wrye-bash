@@ -129,11 +129,6 @@ def _walk_data_dirs(apath, siz_apath_mtime, new_sizeCrcDate, root_len,
     # else let calling scope decide if we need to be removed
     return has_files
 
-class _DirFiles(dict):
-    __slots__ = ()
-    def __missing__(self, key):
-        return self.setdefault(key, {'dirs': _DirFiles(), 'files': False})
-
 class Installer(ListInfo):
     """Object representing an installer archive, its user configuration, and
     its installation state."""
@@ -991,65 +986,27 @@ class Installer(ListInfo):
         return dest_src
 
     def _find_root_index(self, _os_sep=os_sep, skips_start=_silentSkipsStart):
-        # basically just care for skips and complex/simple packages
+        """Find the root path of the package."""
         # Sort file names as (dir_path, filename) pairs
-        self.fileSizeCrcs.sort(key=lambda x: os.path.split(x[0].lower()))
-        #--Find correct starting point to treat as BAIN package
-        self.extras_dict.pop(u'root_path', None)
-        self.fileRootIdex = 0
-        dataDirsPlus = Installer.dataDirsPlus
-        layout = _DirFiles()
-        for full, _cached_size, crc in self.fileSizeCrcs:
-            fileLower = full.lower()
-            if fileLower.startswith(skips_start): continue
-            frags = full.split(_os_sep)
-            if len(frags) == 1:
-                # Files in the root of the package, start there
+        self.fileSizeCrcs.sort(key=lambda x: x[0].lower().rpartition(_os_sep))
+        #--The root path is the folders that all files are in, up to the first
+        # one we know: a Data sub-folder, fomod (this is a scattered package)
+        # or the Data folder itself, except if it is the outermost one
+        root_path = '' # keeps case
+        for full, _size, _crc in self.fileSizeCrcs:
+            if full.lower().startswith(skips_start): continue
+            root_path = root_path or full[:full.rfind(_os_sep) + 1]
+            while not full.startswith(root_path): # drop its last folder
+                root_path = root_path[:root_path.rfind(_os_sep, 0, -1) + 1]
+            if not root_path: break # at once for top files - they sort first
+        root_dirs = root_path.split(_os_sep)
+        for dex, root_dir in enumerate(map(str.lower, root_dirs)):
+            if root_dir in self.dataDirsPlus or root_dir == 'fomod' or (
+                    dex and root_dir == bush.game.mods_dir_path[-1].lower()):
+                root_path = _os_sep.join((*root_dirs[:dex], ''))
                 break
-            else:
-                dirName = frags[0]
-                if dirName.lower() == 'fomod':
-                    # Special case: fomod dir is the root -> scattered
-                    break
-                if dirName not in layout and layout:
-                    # A second directory in the archive root, start in the root
-                    break
-                root = layout[dirName]
-                for frag in frags[1:-1]:
-                    root = root['dirs'][frag]
-                # the last frag is a file, so its parent dir has files
-                root[u'files'] = True
-        else:
-            if not layout: return
-            rootStr = next(iter(layout))
-            if rootStr.lower() in dataDirsPlus: return
-            root = layout[rootStr]
-            rootStr = u''.join((rootStr, _os_sep))
-            data_dir_heuristic = bush.game.mods_dir_path[-1].lower()
-            while True:
-                if root[u'files']:
-                    # There are files in this folder, call it the starting point
-                    break
-                rootDirs = root[u'dirs']
-                if len(rootDirs) == 1:
-                    # Only one subfolder, see if it's either the data folder,
-                    # an accepted Data sub-folder, or an fomod folder (in which
-                    # case this is a scattered package)
-                    rootDirKey = list(rootDirs)[0]
-                    rootDirKeyL = rootDirKey.lower()
-                    if (rootDirKeyL in dataDirsPlus or
-                            rootDirKeyL == data_dir_heuristic or
-                            rootDirKeyL == 'fomod'):
-                        # Found suitable starting point
-                        break
-                    # Keep looking deeper
-                    root = rootDirs[rootDirKey]
-                    rootStr = u''.join((rootStr, rootDirKey, _os_sep))
-                else:
-                    # Multiple folders, stop here even if it's no good
-                    break
-            self.extras_dict[u'root_path'] = rootStr # keeps case
-            self.fileRootIdex = len(rootStr)
+        self.extras_dict['root_path'] = root_path
+        self.fileRootIdex = len(root_path)
 
     def _remap_files(self, dest, fileLower, rootLower, fileExt, file_relative,
             data_sizeCrc, archiveRoot, language_lower, redirect_scripts):
