@@ -649,8 +649,8 @@ class GetAttrer(metaclass=SlottedType):
             target = copy(target) # don't share mutable defaults
         elif missing_attr in self.__class__.melSet.listers:
             target = []
-        elif missing_attr in self.__class__.melSet.mel_providers_dict:
-            target = self.__class__.melSet.mel_providers_dict[missing_attr]()
+        elif missing_attr in (mpd := self.__class__.melSet.mel_providers_dict):
+            target = mpd[missing_attr].mel_object_type()
         else: # todo add support for slots only specified attrs? The
             # extra_attr of MelExtra (regn_data_unknown) blows if unset
             raise AttributeError(missing_attr)

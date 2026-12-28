@@ -534,14 +534,15 @@ class MelRecord(MreRecord, GetAttrer):
             cls._allowed_duplicate_attrs)
 
     @classmethod
-    def get_mel_object_for_group(cls, att):
-        """Create a MelObject instance and set default values. Only useful
-        for MelGroup and MelGroups. Create records usecase - no new uses!"""
-        mel_obj = cls.melSet.mel_providers_dict[att]()
-        for el in mel_obj.melSet.elements:
-            if hasattr(el, 'defaults'):  # a MelStruct
-                el.set_mel_struct_defaults(mel_obj)
-        return mel_obj
+    def get_mel_object_for_group(cls, att, *, __provider=bolt.attrgetter_cache[
+            'mel_providers_dict']):
+        """Create a MelObject for the MelGroup[s] corresponding to att, and set
+        the defaults of its MelStructs. Create records usecase - don't use!"""
+        mel_set = cls.melSet
+        *parent_atts, att = att.split('.') # dotted path (for nested groups)
+        for parent_att in parent_atts: # those registered in their own melSet
+            mel_set = __provider(mel_set)[parent_att].mel_object_type.melSet
+        return __provider(mel_set)[att].default_mel_object()
 
     def loadData(self, ins, endPos, *, file_offset=0):
         """Loads data from input stream."""

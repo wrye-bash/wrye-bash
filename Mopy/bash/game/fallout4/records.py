@@ -1544,7 +1544,7 @@ class MelFurnMarkerParams(MelArray):
         entry_size = 24 if record.header.form_version >= 125 else 20
         load_entry = self._real_loader.load_mel
         for x in range(size_ // entry_size):
-            arr_entry = self._mel_object_type()
+            arr_entry = self.mel_object_type()
             append_entry(arr_entry)
             load_entry(arr_entry, ins, sub_type, entry_size, *debug_strs)
 

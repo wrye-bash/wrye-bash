@@ -1938,17 +1938,6 @@ class MreQust(_ObIcon):
     def can_set_icon(self):
         return self.stages and super().can_set_icon()
 
-    @classmethod
-    def get_mel_object_for_group(cls, att):
-        mel_obj = super().get_mel_object_for_group(att)
-        if att == 'conditions':
-            # Gentile or Jew, remember this, and *forget about* using
-            # get_mel_object_for_group
-            mel_struct = cls.melSet.elements[5].elements[0].element_mapping[
-                b'CTDA']._ctda_mel
-            mel_struct.set_mel_struct_defaults(mel_obj)
-        return mel_obj
-
 #------------------------------------------------------------------------------
 class MreRace(AMreRace):
     """Race."""

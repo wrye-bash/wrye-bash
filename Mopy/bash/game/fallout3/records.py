@@ -3335,7 +3335,7 @@ class MelWthrColorsFnv(MelArray):
             entry_size = struct_calcsize(u'3Bs3Bs3Bs3Bs')
             load_entry = self._element_old.load_mel
             for x in range(size_ // entry_size):
-                arr_entry = self._mel_object_type()
+                arr_entry = self.mel_object_type()
                 append_entry(arr_entry)
                 load_entry(arr_entry, ins, sub_type, entry_size, *debug_strs)
         else:

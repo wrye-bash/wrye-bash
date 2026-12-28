@@ -100,8 +100,8 @@ class _MelCs2kCs2d(MelGroups):
     def getSlotsUsed(self):
         return '_had_cs2k', *super().getSlotsUsed()
 
-    def getDefaulters(self, mel_set_instance, mel_key=''):
-        super().getDefaulters(mel_set_instance, mel_key)
+    def getDefaulters(self, mel_set_instance):
+        super().getDefaulters(mel_set_instance)
         mel_set_instance.defaulters['_had_cs2k'] = False
 
     def load_mel(self, record, ins, sub_type, size_, *debug_strs):
@@ -397,6 +397,13 @@ class MelConditionsTes4(MelGroups):
                 suffix_elements=['unused3'], old_suffix_fmts={''})),
             }, decider=_CtdaDecider()),
         )
+
+    def default_mel_object(self):
+        mel_obj = super().default_mel_object()
+        # our struct sits in the union, set its defaults too
+        self.elements[0].element_mapping[
+            b'CTDA']._ctda_mel.set_mel_struct_defaults(mel_obj)
+        return mel_obj
 
 # API - FO3 and FNV -----------------------------------------------------------
 class MelConditionsFo3(MelGroups):

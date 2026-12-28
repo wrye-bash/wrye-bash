@@ -336,7 +336,7 @@ class MelArray(MelBase):
             s for s in element.getSlotsUsed() if not s.startswith('_'))
         class _MelObject(MelObject):
             __slots__ = self.array_element_attrs
-        self._mel_object_type = _MelObject
+        self.mel_object_type = _MelObject
         # Validate that the prelude is valid if it's present (i.e. it must have
         # only one signature and it must match the element's signature)
         if prelude:
@@ -373,7 +373,6 @@ class MelArray(MelBase):
         mel_set_instance.listers.add(self.attr)
         if self._prelude:
             self._prelude.getDefaulters(mel_set_instance)
-        mel_set_instance.mel_providers_dict[self.attr] = self._mel_object_type
 
     def mapFids(self, record, function, save_fids=False):
         if self._prelude_has_fids:
@@ -400,7 +399,7 @@ class MelArray(MelBase):
         entry_size = self._element_size
         load_entry = self._element.load_mel
         for x in range(size_ // entry_size):
-            arr_entry = self._mel_object_type()
+            arr_entry = self.mel_object_type()
             append_entry(arr_entry)
             load_entry(arr_entry, ins, sub_type, entry_size, *debug_strs)
 

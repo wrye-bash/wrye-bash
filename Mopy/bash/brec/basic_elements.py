@@ -435,19 +435,21 @@ class MelGroup(MelSequential):
         from .record_structs import MelSet
         class _MelObject(self.__class__._mel_object_base_type):
             melSet = MelSet(*elements)
-        self._mel_object_type = _MelObject
+        self.mel_object_type = _MelObject
 
-    def getDefaulters(self, mel_set_instance, mel_key=''):
-        """In addition to parent method, populate the mel_providers_dict
-        :param mel_key: the key to the (possibly nested) mel_object factory
-            (may contain dots)."""
-        mel_object_type = self._mel_object_type
-        if not mel_key:
-            mel_set_instance.mel_providers_dict[self.attr] = mel_object_type
-            self.getDefaulters(mel_set_instance, self.attr)
-        else: # we are a MelGroups nested inside a MelGroup inform parent Group
-            for k, v in mel_object_type.melSet.mel_providers_dict.items():
-                mel_set_instance.mel_providers_dict[f'{mel_key}.{k}'] = v
+    def getDefaulters(self, mel_set_instance):
+        """We provide the MelObjects of our attribute - our elements have
+        registered in the melSet of those."""
+        mel_set_instance.mel_providers_dict[self.attr] = self
+
+    def default_mel_object(self):
+        """Create one of our MelObjects and set the defaults of its
+        MelStructs. Create records usecase, see get_mel_object_for_group."""
+        mel_obj = self.mel_object_type()
+        for element in self.elements:
+            if isinstance(element, MelStruct):
+                element.set_mel_struct_defaults(mel_obj)
+        return mel_obj
 
     def getLoaders(self,loaders):
         super(MelGroup, self).getLoaders(self.loaders)
@@ -482,11 +484,9 @@ class MelGroups(MelGroup):
         super().__init__(attr, *elements)
         self._init_sigs = self.elements[0].signatures
 
-    def getDefaulters(self, mel_set_instance, mel_key=''):
+    def getDefaulters(self, mel_set_instance):
         mel_set_instance.listers.add(self.attr)
-        att = f'{mel_key}.{self.attr}' if mel_key else self.attr
-        super().getDefaulters(mel_set_instance, att)
-        mel_set_instance.mel_providers_dict[att] = self._mel_object_type
+        super().getDefaulters(mel_set_instance)
 
     def load_mel(self, record, ins, sub_type, size_, *debug_strs):
         if sub_type in self._init_sigs:
@@ -500,7 +500,7 @@ class MelGroups(MelGroup):
     def _new_object(self, record):
         """Creates a new MelObject and appends it to this MelGroups' attribute.
         """
-        target = self._mel_object_type()
+        target = self.mel_object_type()
         getattr(record, self.attr).append(target)
         return target
 
@@ -563,8 +563,8 @@ class MelUnorderedGroups(MelGroups):
     def getSlotsUsed(self):
         return '_found_sigs', *super().getSlotsUsed()
 
-    def getDefaulters(self, mel_set_instance, mel_key=''):
-        super().getDefaulters(mel_set_instance, mel_key)
+    def getDefaulters(self, mel_set_instance):
+        super().getDefaulters(mel_set_instance)
         mel_set_instance.defaulters['_found_sigs'] = None
 
     def load_mel(self, record, ins, sub_type, size_, *debug_strs):
