@@ -2230,7 +2230,7 @@ def _lo_cache(lord_func):
 
 def _lo_op(lop_func):
     """Decorator centralizing saving active state/load order changes. Don't
-    raise exceptions in lop_func, will be swallowed in the finally block."""
+    raise exceptions in lop_func, they are only logged."""
     @wraps(lop_func)
     def _lo_wip_wrapper(self: ModInfos, *args, ldiff=None,
                         save_wip_lo=False, save_act=False, **kwargs):
@@ -2243,12 +2243,13 @@ def _lo_op(lop_func):
         lo_msg = None
         try:
             lo_msg = lop_func(self, *args, **kwargs)
-        finally:
-            if save_wip_lo or save_act:
-                out_diff = self._wip_lo_save(save_wip_lo, save_act,
-                    ldiff=LordDiff() if ldiff is None else ldiff
-                ) if out_diff else RefrData() # out_diff is empty
-            return out_diff if lo_msg is None else (lo_msg, out_diff)
+        except Exception: # still save what lop_func did up to here
+            deprint(f'{lop_func.__name__} failed', traceback=True)
+        if save_wip_lo or save_act:
+            out_diff = self._wip_lo_save(save_wip_lo, save_act,
+                ldiff=LordDiff() if ldiff is None else ldiff
+            ) if out_diff else RefrData() # out_diff is empty
+        return out_diff if lo_msg is None else (lo_msg, out_diff)
     return _lo_wip_wrapper
 
 #------------------------------------------------------------------------------
