@@ -30,6 +30,7 @@ import locale
 import os
 import platform
 import sys
+import time
 import traceback
 from argparse import Namespace
 from collections import defaultdict
@@ -482,6 +483,15 @@ def main(opts: Namespace, help_urls):
         if other_instance: # its message can be translated now
             bolt.deprint('Only one instance of Wrye Bash can run. Exiting.')
             _show_boot_popup(_('Only one instance of Wrye Bash can run.'))
+        if os.name == 'nt': # what Python needs but older Wine versions lack
+            import _winapi
+            from ctypes import windll
+            if not hasattr(windll.kernel32, 'CopyFile2'): # Wine < 9.3
+                del _winapi.CopyFile2 # else shutil.copy2 aborts us
+            try: time.strftime('%OB') # as importing calendar does since 3.15
+            except ValueError: # Wine < 11.19 (CPython gh-155245)
+                time.strftime = lambda fmt, *args, __strf=time.strftime: \
+                    __strf(fmt.replace('%O', '%'), *args)
         dump_environment() # into the BashBugDump for any error below
         try: # after setup_locale, as its comments are translated
             gen_ini.write_default_bash_ini()
