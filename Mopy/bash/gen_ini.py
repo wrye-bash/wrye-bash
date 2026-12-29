@@ -328,10 +328,10 @@ def write_default_bash_ini():
     """Write bash_default.ini if missing or changed."""
     default_bash_ini, default_ini_crc = _generate_default_bash_ini()
     if path.exists('bash_default.ini'):
-        with open('bash_default.ini', 'r') as f:
+        with open('bash_default.ini', encoding='utf-8', errors='ignore') as f:
             curr_default_ini_crc = crc32(f.read().encode())
     else:
         curr_default_ini_crc = 0
     if curr_default_ini_crc != default_ini_crc:
-        with open('bash_default.ini', 'w') as f:
+        with open('bash_default.ini', 'w', encoding='utf-8') as f:
             f.write(default_bash_ini)
