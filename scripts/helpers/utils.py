@@ -189,7 +189,7 @@ def run_subprocess(command, logger, **kwargs):
         command,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        universal_newlines=True,
+        encoding='locale', errors='replace', # not UTF-8 on Windows
         **kwargs
     )
     cmd_line = ' '.join(map(str, command))

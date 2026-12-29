@@ -30,7 +30,6 @@ import locale
 import os
 import sys
 import time
-import warnings
 # Minimal local imports - needs to be imported early in bash
 from . import bolt
 
@@ -62,15 +61,8 @@ def setup_locale(target_lang):
 
     :return: The name of the locale we ended up with."""
     if not target_lang: # Fall back on the default language
-        try:
-            with warnings.catch_warnings():
-                # Work around https://github.com/python/cpython/issues/82986
-                warnings.simplefilter('ignore', category=DeprecationWarning)
-                target_lang, enc = locale.getdefaultlocale()
-        except AttributeError:
-            bolt.deprint('getdefaultlocale no longer exists, this will '
-                         'probably break on Windows now')
-            target_lang, enc = locale.getlocale()
+        # Work around https://github.com/python/cpython/issues/82986
+        target_lang, enc = locale.getdefaultlocale()
         bolt.deprint(f'falling back to ({target_lang}, {enc}) from default '
                      f'locale')
     target_name = target_lang and target_lang.replace('-', '_')

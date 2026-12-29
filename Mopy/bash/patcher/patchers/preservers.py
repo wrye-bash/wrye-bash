@@ -131,7 +131,7 @@ class APreserver(ImportPatcher):
             rec_attrs = _merge_attrs(rec_attrs)
             fid_attrs = _merge_attrs(fid_attrs)
         # Faster than a dict since we save the items() call in the (very hot)
-        # loop below ##: Measure again now that we're on 3.11
+        # loop below
         ra_getters = [(a, __attrgetters[a]) for a in rec_attrs]
         fa_getters = [__attrgetters[a] for a in fid_attrs]
         # If we have FormID attributes, check those before importing - since

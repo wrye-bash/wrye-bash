@@ -360,12 +360,9 @@ class ModHeaderReader(object):
         # ugly code ahead
         progress = progress or bolt.Progress()
         # Store a bunch of repeatedly used constants/methods/etc. because
-        # accessing via dot is slow
+        # accessing via dot is slow - 10% in total, still on py3.15
         wanted_encoding = paths.pluginEncoding
         avoided_encodings = (u'utf8', u'utf-8')
-        # PY3.13: Check if removing all the dot 'inlines' in here is faster
-        # now - on py3.12 it is *slower*, even though it really should be
-        # faster!
         plugin_fn = mod_info.fn_key
         sh_unpack = Subrecord.sub_header_unpack
         sh_size = Subrecord.sub_header_size

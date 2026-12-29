@@ -57,7 +57,7 @@ To run Wrye Bash from the latest `dev` code (download from [here][7])
 you need:
 
 * A game to manage from the supported games.
-* [Python 3.14 64-bit][16] (latest 3.14 is recommended)
+* [Python 3.15 64-bit][16] (latest 3.15 is recommended)
 
 **NB**: the 64-bit version is **required**. 32-bit operating systems are no
 longer supported.
