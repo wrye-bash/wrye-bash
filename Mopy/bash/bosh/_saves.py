@@ -285,7 +285,7 @@ class SaveFile(object):
             progress(0, _('Reading Header.'))
             self.header = OblivionSaveHeader(self.fileInfo.abs_path,
                                              load_image=True, ins=ins)
-            self._masters = self.header.masters
+            self._masters = self.header.masters_paths
             #--Pre-Records copy buffer
             def insCopy(buff, siz, backSize=0):
                 if backSize: ins.seek(-backSize,1)
@@ -409,6 +409,7 @@ class SaveFile(object):
         """Adds master to masters list."""
         if master not in self._masters:
             self._masters.append(master)
+            self.header.masters = [*self.header.masters, master]
 
     def getFid(self, iref, iref_default=None):
         """Returns fid corresponding to iref."""

@@ -42,7 +42,7 @@ from .record_structs import MelRecord, MelSet
 from .utils_constants import FID, FormId, gen_coed_key
 from .. import bass, bolt, bush, paths
 from ..bolt import Flags, ChardetStr, StripNewlines, flag, to_unix_newlines
-from ..paths import FName, Path, decoder, to_win_newlines
+from ..paths import FName, decoder, encoder, to_win_newlines
 
 #------------------------------------------------------------------------------
 # Mixins ----------------------------------------------------------------------
@@ -98,6 +98,11 @@ class MasterStr(ChardetStr):
 
     def _decode(self):
         self._decoded_str = str(decode_master(self[:])) # drop our type
+
+    @classmethod
+    def from_unicode(cls, uni_str):
+        return cls(encoder(uni_str, # cp1252 as in plugins.txt
+                           firstEncoding=paths.pluginEncoding or 'cp1252'))
 
 class _AMelAppend(MelBase):
     """Mixin for elements that append what they load to a list attribute."""
@@ -335,9 +340,10 @@ class AMreHeader(MelRecord):
     def masters(self, new_masters):
         # TODO below must be per plugin or use bolt.PluginEncoding or... -> note we dump in cp1252
         old_masters = self.plugin_masters
-        self.plugin_masters = [
-            MasterStr.from_unicode(x.s if isinstance(x, Path) else x)
-            for x in new_masters]
+        # keep the bytes of the masters we don't rename
+        old_strs = {str(m): m for m in old_masters}
+        self.plugin_masters = [MasterStr.from_unicode(
+            old_strs.get(str(x), str(x))) for x in new_masters]
         # TODO(inf) For Morrowind, this will have to query the files for
         #  their size and then store that - till then keep the ones we have
         if hasattr(self, 'master_sizes') and len(old_masters) != len(
@@ -350,8 +356,9 @@ class AMreHeader(MelRecord):
     def num_masters(self): return len(self.plugin_masters)
 
     @property
-    def masters_paths(self): # TODO: drop!
-        return [FName('%s' % x) for x in self.masters]
+    def masters_paths(self) -> list[FName]:
+        """The masters as FNames - use this whenever we need the strings."""
+        return [FName(str(x)) for x in self.masters]
 
 #------------------------------------------------------------------------------
 class AMreImad(MelRecord):

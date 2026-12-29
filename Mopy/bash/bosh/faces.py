@@ -404,7 +404,7 @@ class PCFaces(object):
             tes4.author = b'[wb]'
         if not tes4.description:
             tes4.description = _(u'Face dump from save game.')
-        if bush.game.master_file not in tes4.masters:
+        if bush.game.master_file not in tes4.masters_paths:
             tes4.masters.append(bush.game.master_file)
         masterMap = MasterMap(face.face_masters, modFile.augmented_masters())
         #--Eid

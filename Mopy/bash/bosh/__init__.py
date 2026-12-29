@@ -494,7 +494,8 @@ class _WithMastersInfo(FileInfo):
         'masters'. This is cached in the mastersNames attribute, as decoding
         and G-pathing are expensive.
 
-        :return: A list of the masters of this file, as paths."""
+        :return: A list of the masters of this file, as byte strings -
+            _reset_masters needs to know their encoding."""
         raise NotImplementedError
 
     def has_circular_masters(self, *, fake_masters: list[FName] | None = None):

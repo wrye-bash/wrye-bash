@@ -37,7 +37,6 @@ from ...bosh.cosaves import PluggyCosave, _CosaveStr, _get_xse_chunk, \
     get_cosave_types, xSECosave
 from ...paths import FName, GPath
 from ...wbtemp import TempFile
-from ...bosh.save_headers import _SaveMasterStr
 
 # Helper functions ------------------------------------------------------------
 _xse_cosave_exts = (u'.obse', u'.fose', u'.nvse', u'.skse', u'.f4se')
@@ -124,8 +123,7 @@ class ATestACosave(object):
             assert isinstance(test_log.out.getvalue(), str)
             # Remapping should make the new filename appear in the log
             curr_cosave.remap_plugins({
-                curr_cosave.get_master_list()[0]: _SaveMasterStr(
-                    _impossible_master)})
+                curr_cosave.get_master_list()[0]: _impossible_master})
             curr_cosave.dump_to_log(test_log, sv_masters)
             assert _impossible_master in test_log.out.getvalue()
         self._do_map_cosaves(_check_dump_to_log)

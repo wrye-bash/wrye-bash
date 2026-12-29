@@ -78,7 +78,7 @@ def _save_file(pc_name: bytes, npc_class=0x237a8):
     save_file = SaveFile(SimpleNamespace(fn_key=FName('Save1.ess')))
     save_file.header = header = object.__new__(OblivionSaveHeader)
     header.pc_name_pstr = _PcNameStr(pc_name)
-    save_file._masters = [bush.game.master_file]
+    header.masters = save_file._masters = [bush.game.master_file]
     save_file.fids = [0, 0x907, 0x90475, 0x27306, npc_class]
     save_file.irefs = {f: i for i, f in enumerate(save_file.fids)}
     save_file.fid_recNum = {0x7: SreNPC().getTuple(125),

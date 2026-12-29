@@ -405,8 +405,8 @@ class PluginStr(bytes):
 
     @classmethod
     def from_unicode(cls, uni_str):
-        return cls(encoder(uni_str,
-            firstEncoding=cls._preferred_encoding or paths.pluginEncoding))
+        return cls(encoder(uni_str, firstEncoding=cls._preferred_encoding or
+            paths.pluginEncoding or 'cp1252')) # cp1252 as in plugins.txt
 
     #--Hash/Compare
     def __hash__(self):

@@ -500,7 +500,8 @@ class MasterList(_ModsUIList):
         can_have_sizes = isinstance(fileInfo, bosh.ModInfo) and \
             bush.game.Esp.check_master_sizes
         pf_mas_set = {pf: set(v) for pf, v in
-                      getattr(fileInfo.header, 'scale_masters', {}).items()}
+                      getattr(fileInfo.header, 'scale_masters_paths',
+                              {}).items()}
         all_master_sizes = (fileInfo.header.master_sizes if can_have_sizes
                             else repeat(0))
         for mi, (ma_name, ma_size) in enumerate(
@@ -1993,11 +1994,13 @@ class _SaveMasterList(MasterList):
     def _update_real_indices(self, new_file_info):
         (rdex := self._save_lo_real_index).clear() # it's a defaultdict!
         try: # Check if we have to worry about scale masters
-            rdex.update({m: (i, f'{i:02X}') for i, m in
-                         enumerate(new_file_info.header.masters_regular)})
+            header = new_file_info.header
+            # the regular masters come first in masters_paths
+            regular = header.masters_paths[:len(header.masters_regular)]
+            rdex.update({m: (i, f'{i:02X}') for i, m in enumerate(regular)})
             num_regular = len(rdex)
             # For ESL masters, we have to add an offset to the real index
-            for pf, li in new_file_info.header.scale_masters.items():
+            for pf, li in header.scale_masters_paths.items():
                 for i, m in enumerate(li, num_regular):
                     rdex[m] = i, pf.index_str(i, num_regular)
                 num_regular += len(li)

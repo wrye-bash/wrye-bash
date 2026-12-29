@@ -86,6 +86,18 @@ class TestPluginHeader:
         assert plugin_header.masters == new_masters
         assert plugin_header.master_sizes == new_sizes
 
+    def test_keep_master_bytes(self, monkeypatch, plugin_header):
+        """Editing the header must not encode the masters we don't rename."""
+        monkeypatch.setattr(paths, 'pluginEncoding', 'cp1251')
+        mel_mast, *_mel_size = MreTes4.MelMasterNames().elements
+        for raw in (raw_masters := (b'\xcc\xee\xe4.esp\x00', b'A.esp\x00')):
+            with ModReader('test.esp', io.BytesIO(raw)) as ins:
+                mel_mast.load_mel(plugin_header, ins, b'MAST', len(raw))
+        plugin_header.masters = [plugin_header.masters_paths[0], 'B.esp']
+        plugin_header.dumpData(out := io.BytesIO())
+        assert raw_masters[0] in out.getvalue()
+        assert b'B.esp\x00' in out.getvalue()
+
 def test_morrowind_record_header(monkeypatch):
     """Those have no form ids, the last field is the flags."""
     header_format = '=4sIII'

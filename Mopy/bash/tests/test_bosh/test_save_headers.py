@@ -28,9 +28,8 @@ from types import SimpleNamespace
 import pytest
 
 from ... import bosh, paths, plugin_types
-from ...bolt import DecodedStr
 from ...bosh.save_headers import MorrowindSaveHeader, OblivionSaveHeader, \
-    StarfieldSaveHeader, _PcNameStr
+    StarfieldSaveHeader, _PcNameStr, _write_s16_list
 from ...exception import SaveHeaderError
 from ...game import _SFPluginFlag
 from ...paths import FName
@@ -132,6 +131,20 @@ def test_sf_v140_creation_flag():
     header = _check_masters(140, regular, light, medium)
     assert header.pcName == 'Barrett'
 
+def test_remap_masters():
+    """The masters are looked up as FNames, and those we don't rename keep
+    their bytes - whatever encoding we used to decode them."""
+    regular = [b'Starfield.esm', b'\x81A.esm']
+    header = _read_header(_bcps(_sf_save(140, [(m, None) for m in regular],
+        [(b'Light.esm', None)], [(b'Medium.esm', None)])))
+    star, other, _light, medium = header.masters_paths
+    header.remap_masters({FName('LIGHT.esm'): FName('Light 2.esm')})
+    assert header.masters_paths == [star, other, 'Light 2.esm', medium]
+    assert header.scale_masters_paths[_SFPluginFlag.ESL] == ['Light 2.esm']
+    _write_s16_list(out := io.BytesIO(), header.masters)
+    assert out.getvalue() == b''.join(map(_str16, (*regular, b'Light 2.esm',
+                                                   b'Medium.esm')))
+
 def test_player_name_encoding():
     """The newer games may use utf-8, don't take it for another encoding."""
     assert _PcNameStr('Довакин'.encode('utf-8')) == 'Довакин'
@@ -229,5 +242,5 @@ def test_rename_player(monkeypatch, encoding, new_name):
         header = OblivionSaveHeader(SimpleNamespace(abs_path='Save1.ess'),
             load_image=True, ins=io.BytesIO(_save(old_bytes)))
         _check_dump(old_bytes)
-        header.pcName = DecodedStr.from_unicode(new_name)
+        header.pcName = new_name
         _check_dump(new_name.encode(encoding or 'cp1252'))

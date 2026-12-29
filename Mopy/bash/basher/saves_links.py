@@ -810,7 +810,8 @@ class _Save_StatCosave(AppendableLink, OneItemLink):
     def Execute(self):
         with BusyCursor():
             log = bolt.LogFile()
-            self._cosave.dump_to_log(log, self._selected_info.header.masters)
+            self._cosave.dump_to_log(log,
+                                     self._selected_info.header.masters_paths)
             logtxt = log.out.getvalue()
         self._showLog(logtxt, title=self._cosave.abs_path.tail)
 

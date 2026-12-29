@@ -40,6 +40,7 @@ from ..bolt import AFile, DelFile, PluginStr, deprint, \
     pack_short, struct_error, struct_pack, struct_unpack, unpack_4s, \
     unpack_byte, unpack_double, unpack_float, unpack_int, unpack_int_signed, \
     unpack_short, unpack_spaced_string, unpack_str16, unpack_str32
+from ..brec import MasterStr
 from ..exception import BoltError, CosaveError, InvalidCosaveError, \
     UnsupportedCosaveError, FileError
 from ..paths import GPath, Path
@@ -49,10 +50,15 @@ from ..paths import GPath, Path
 #  the *_length methods entirely - nice bit of refactoring
 
 # Cosave strings encoding/decoding --------------------------------------------
-_cosave_encoding = u'cp1252' # TODO Do Pluggy files use this encoding as well?
 class _CosaveStr(PluginStr):
-    _preferred_encoding = _cosave_encoding
-    _avoid_encodings = set()
+    def __new__(cls, byte_str=b''): # not null terminated - keep all the bytes
+        return bytes.__new__(cls, byte_str)
+
+class _CosaveMaster(MasterStr):
+    """The name of a plugin - decode those as the save header does."""
+    def __new__(cls, byte_str=b''):
+        return bytes.__new__(cls, byte_str)
+
 # Convenient methods for reading and writing that use the class from above
 def _unpack_cosave_str16(ins): return _CosaveStr(unpack_str16(ins))
 def _pack_cosave_str16(out, co_str: _CosaveStr):
@@ -262,7 +268,7 @@ class _xSEChunk(_AChunk):
         return len(self.chunk_data)
 
     def __repr__(self):
-        return (f'{self._chunk_sig} chunk: v{self.chunk_version}, '
+        return (f'{_CosaveStr(self._chunk_sig)} chunk: v{self.chunk_version}, '
                 f'{self.data_len} bytes')
 
 class _xSEModListChunk(_xSEChunk, _Dumpable, _Remappable):
@@ -281,7 +287,7 @@ class _xSEModListChunk(_xSEChunk, _Dumpable, _Remappable):
         :param ins: The input stream to read from.
         :param mod_count: The number of mod names to read."""
         for x in range(mod_count):
-            self.mod_names.append(_unpack_cosave_str16(ins))
+            self.mod_names.append(_CosaveMaster(unpack_str16(ins)))
 
     def write_mod_names(self, out):
         """Writes the saved list of mod names to the specified output stream.
@@ -501,12 +507,13 @@ class _xSEChunkDATA(_xSEModListChunk):
             # digits, e.g. '153'.
             num_plugins = int(_unpack_cosave_space_str(ins))
             for x in range(num_plugins):
-                self.mod_names.append(_unpack_cosave_space_str(ins))
+                self.mod_names.append(
+                    _CosaveMaster(unpack_spaced_string(ins)))
         else:
             for x in range(256):
                 # This chunk always has 256 mods listed, any excess ones
                 # just get the string 'nomod' stored.
-                plugin_str = _unpack_cosave_space_str(ins)
+                plugin_str = _CosaveMaster(unpack_spaced_string(ins))
                 if plugin_str != 'nomod': # PluginStr compare in lowercase
                     self.mod_names.append(plugin_str)
         # Treat the remainder as a binary blob, no mod names in there
@@ -647,7 +654,7 @@ class _xSEChunkPLGN(_xSEChunk, _Dumpable, _Remappable):
             if self.mod_index == 0xFE:
                 # This is a light mod (i.e. it has the ESL flag set)
                 self.light_index = unpack_short(ins)
-            self.mod_name = _unpack_cosave_str16(ins)
+            self.mod_name = _CosaveMaster(unpack_str16(ins))
 
         def write_entry(self, out):
             pack_byte(out, self.mod_index)
@@ -870,7 +877,7 @@ class _PluggyPluginBlock(_PluggyBlock, _Remappable):
         def __init__(self, ins):
             self.pluggy_id = unpack_byte(ins)
             self.game_id = unpack_byte(ins)
-            self.plugin_name = _unpack_cosave_str32(ins)
+            self.plugin_name = _CosaveMaster(unpack_str32(ins))
 
         def write_entry(self, out):
             pack_byte(out, self.pluggy_id)
@@ -1076,7 +1083,7 @@ class _PluggyNameBlock(_PluggyBlock):
         def dump_to_log(self, log, save_masters_):
             log('    - ' + _('Reference ID: %(reference_id)s') % {
                 'reference_id': f'0x{self.reference_id:08X}'})
-            printable_name = ''.join([c for c in self.name_data
+            printable_name = ''.join([c for c in str(self.name_data)
                                       if c in string.printable])
             log('      ' + _('Name: %(printable_name)s') % {
                 'printable_name': printable_name})
@@ -1481,6 +1488,9 @@ class ACosave(_Dumpable, _Remappable, DelFile, AFile):
 
     @_read_cos() # We need the entire cosave to remap
     def remap_plugins(self, fnmod_rename): # final!
+        # called with FNames, while the chunks keep and dump encoded names
+        fnmod_rename = {k: _CosaveMaster.from_unicode(v) for k, v in
+                        fnmod_rename.items()}
         for cosave_chunk in self._remappable_chunks:
             cosave_chunk.remap_plugins(fnmod_rename)
 
@@ -1516,7 +1526,7 @@ class ACosave(_Dumpable, _Remappable, DelFile, AFile):
         raise NotImplementedError
 
     @_read_cos(light=True) # We only need the first chunk to read the masters
-    def get_master_list(self) -> list[str]:
+    def get_master_list(self) -> list[_CosaveStr]:
         """Retrieves a list of masters from this cosave. This will read an
         appropriate chunk and return a list of the masters from that chunk.
 

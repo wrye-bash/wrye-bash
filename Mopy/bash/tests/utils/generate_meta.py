@@ -34,8 +34,7 @@ import sys
 
 from .. import resource_to_unique_display_name, set_game
 from ... import bush
-from ...bosh.cosaves import _xSEHeader, get_cosave_types, xSECosave, \
-    _cosave_encoding
+from ...bosh.cosaves import _xSEHeader, get_cosave_types, xSECosave
 
 def generate_meta_bsa(target_file):
     print(u"Skipping '%s': bsa .meta generation not implemented yet" %
@@ -58,7 +57,7 @@ def generate_meta_cosave_xse(target_file):
         cosv_header = test_cosave.cosave_header # type: _xSEHeader
         out.write(u'[cosave_header]\n')
         out.write(f'savefile_tag = '
-            f'"{cosv_header.savefile_tag.decode(_cosave_encoding)}"\n')
+            f'"{cosv_header.savefile_tag}"\n')
         out.write(f'format_version = {cosv_header.format_version:d}\n')
         out.write(u'se_version = %u\n' % cosv_header.se_version)
         out.write(f'se_minor_version = {cosv_header.se_minor_version:d}\n')

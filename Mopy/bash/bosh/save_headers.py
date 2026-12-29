@@ -76,6 +76,14 @@ def _pack_str8_1(out, val): # TODO: val = val.reencode(...)
     pack_bzstr8(out, val)
     return len(val) + 2
 
+def _to_paths(masters: list[_SaveMasterStr]) -> list[FName]:
+    return [FName(str(m)) for m in masters]
+def _remap(masters: list[_SaveMasterStr], master_map: dict[FName, FName]):
+    # keep the bytes of the masters we don't rename - also if we swap two
+    known = dict(zip(old_names := _to_paths(masters), masters))
+    new_names = [master_map.get(x, x) for x in old_names]
+    return [_SaveMasterStr.from_unicode(known.get(x, x)) for x in new_names]
+
 def _calc_game_ticks(days: int, hours: int, minutes: int) -> int:
     return (days * 24 * 60 * 60 + hours * 60 * 60 + minutes * 60) * 1000
 
@@ -283,14 +291,19 @@ class SaveFileHeader(object):
     @property
     def masters(self) -> list[_SaveMasterStr]:
         """Return the save masters byte strings in the order they are packed
-        in the save. Those can be used to dump on an output stream,
-        displayed or replace existing masters in cosaves."""
+        in the save. Those can be used to dump on an output stream - see
+        masters_paths otherwise."""
         return self._save_masters
 
     @masters.setter
     def masters(self, new_masters):
         self._save_masters = [_SaveMasterStr.from_unicode(
             x.s if isinstance(x, Path) else x) for x in new_masters]
+
+    @property
+    def masters_paths(self) -> list[FName]:
+        """The masters as FNames - use this whenever we need the strings."""
+        return _to_paths(self.masters)
 
     @property
     def pcName(self):
@@ -322,7 +335,7 @@ class SaveFileHeader(object):
     def remap_masters(self, master_map):
         """Remaps all masters in this save header according to the specified
         master map (dict mapping old -> new FNames)."""
-        self.masters = [master_map.get(str(x), x) for x in self.masters]
+        self._save_masters = _remap(self._save_masters, master_map)
 
     def calc_time(self): pass
 
@@ -457,6 +470,10 @@ class _AEslSaveHeader(SaveFileHeader):
     def masters(self):
         return *self.masters_regular, *chain(*self.scale_masters.values())
 
+    @property
+    def scale_masters_paths(self) -> dict[PluginFlag, list[FName]]:
+        return {pf: _to_paths(li) for pf, li in self.scale_masters.items()}
+
     def _load_masters(self, ins):
         # Skip super, that would try to load and assign self.masters
         self._load_from_unpackers(ins, self.__class__._unpackers_post_ss)
@@ -486,10 +503,9 @@ class _AEslSaveHeader(SaveFileHeader):
         return _SaveMasterStr(unpack_str16(ins))
 
     def remap_masters(self, master_map):
-        self.masters_regular = [master_map.get(str(x), x)
-                                for x in self.masters_regular]
-        self.scale_masters = {pf: [master_map.get(str(x), x) for x in li] for
-                              pf, li in self.scale_masters.items()}
+        self.masters_regular = _remap(self.masters_regular, master_map)
+        self.scale_masters = {pf: _remap(li, master_map) for pf, li in
+                              self.scale_masters.items()}
 
     def _dump_masters(self, ins, out):
         # Skip the old masters
@@ -796,7 +812,7 @@ class StarfieldSaveHeader(_ABcpsSaveHeader, _AEslSaveHeader):
         mas = unpack_str16(ins)
         self._master_info_block_size[mas] = 0
         if self._formVersion < 122:
-            return mas
+            return _SaveMasterStr(mas)
         if self._formVersion >= 140:
             has_extra_data = unpack_byte(ins)
             self._master_info_block_size[mas] += 1
