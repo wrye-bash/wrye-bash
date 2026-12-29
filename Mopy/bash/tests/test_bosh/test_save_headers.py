@@ -30,7 +30,7 @@ import pytest
 from ... import bosh, paths, plugin_types
 from ...bolt import DecodedStr
 from ...bosh.save_headers import MorrowindSaveHeader, OblivionSaveHeader, \
-    StarfieldSaveHeader
+    StarfieldSaveHeader, _PcNameStr
 from ...exception import SaveHeaderError
 from ...game import _SFPluginFlag
 from ...paths import FName
@@ -131,6 +131,10 @@ def test_sf_v140_creation_flag():
     medium = [(b'Medium.esm', _creation)]
     header = _check_masters(140, regular, light, medium)
     assert header.pcName == 'Barrett'
+
+def test_player_name_encoding():
+    """The newer games may use utf-8, don't take it for another encoding."""
+    assert _PcNameStr('Довакин'.encode('utf-8')) == 'Довакин'
 
 # BCPS chunks -----------------------------------------------------------------
 _regular = [(b'Starfield.esm', None),

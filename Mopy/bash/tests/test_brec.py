@@ -24,7 +24,9 @@
 import io
 from types import SimpleNamespace
 
-from .. import bass
+import pytest
+
+from .. import bass, paths
 from ..bolt import struct_pack, structs_cache
 from ..brec import ZERO_FID, FormId, MelRecord, MobObjects, ModReader, \
     MreRecord, RecHeader, RecordHeader, ShortFidWriteContext, unpack_header
@@ -48,11 +50,41 @@ def test_edit_plugin_header(monkeypatch, tmp_path):
                                                     len(sub_data))
     assert [*header.masters[:2], header.masters[4]] == [
         'Mod Straße.esp', 'A.esp', 'Дом.esp']
-    header.author, header.masters[1] = 'Al', 'B.esp'
+    header.author = 'Al'
+    header.masters = [header.masters[0], 'B.esp', *header.masters[2:]]
     header.dumpData(out := io.BytesIO())
     edits = {b'Bob\0': b'Al\0', b'A.esp\0': b'B.esp\0'}
     for _sub_sig, sub_data in subrecords:
         assert edits.get(sub_data, sub_data) in out.getvalue()
+class TestPluginHeader:
+    @pytest.fixture
+    def plugin_header(self):
+        return MreTes4(RecHeader(arg2=ZERO_FID, _entering_context=True))
+
+    @pytest.mark.parametrize('encoding', ['cp1252', None])
+    def test_set_description(self, monkeypatch, plugin_header, encoding):
+        """Always dump Windows newlines, whatever the encoding."""
+        monkeypatch.setattr(paths, 'pluginEncoding', encoding)
+        plugin_header.author = 'a'
+        plugin_header.description = 'a\nb \xf1'
+        assert plugin_header.author == 'a'
+        assert plugin_header.description == 'a\nb \xf1'
+        plugin_header.dumpData(out := io.BytesIO())
+        assert b'a\r\nb \xf1\x00' in out.getvalue()
+
+    @pytest.mark.parametrize('new_masters, new_sizes', [
+        (['A.esm', 'B.esp'], [1, 2]), # set when editing the header in the GUI
+        (['A.esm', 'C.esp'], [1, 2]), # rename
+        (['C.esm', 'a.ESM', 'B.esp'], [0, 1, 2]), # add
+        (['B.esp'], [2]), # remove
+    ])
+    def test_keep_master_sizes(self, plugin_header, new_masters, new_sizes):
+        plugin_header.masters = ['A.esm', 'B.esp']
+        assert plugin_header.master_sizes == [0, 0]
+        plugin_header.master_sizes = [1, 2]
+        plugin_header.masters = new_masters
+        assert plugin_header.masters == new_masters
+        assert plugin_header.master_sizes == new_sizes
 
 def test_morrowind_record_header(monkeypatch):
     """Those have no form ids, the last field is the flags."""

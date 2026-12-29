@@ -2092,8 +2092,9 @@ class SaveDetails(_ModsSavesDetails):
             'player_level': self.playerLevel, 'save_day': int(self.gameDays),
             'play_time': f'{self.playMinutes // 60}:'
                          f'{self.playMinutes % 60:02d}'}
+        cell = sinf.header.pcLocation if (sinf := self.file_info) else ''
         self.playerInfo.label_text = (f'{self.playerNameStr}\n{localized_info}'
-                                      f'\n{self.saveInfo.header.pcLocation}')
+                                      f'\n{cell}')
 
     def _update_masters_warning(self):
         """Show or hide the 'inaccurate masters' warning."""

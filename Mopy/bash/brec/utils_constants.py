@@ -311,7 +311,9 @@ class FixedString(PluginStr):
     #  API in MelStruct? As it is I can't use MelString for those -> no mel_sig
     """An action for MelStructs that will decode and encode a fixed-length
     string. Note that you do not need to specify defaults when using this."""
-    def __new__(cls, target_str=b'', str_length=1):
+    def __new__(cls, target_str: str | bytes = b'', str_length=1):
+        if isinstance(target_str, str): # set by the parsers for instance
+            target_str = PluginStr.from_unicode(target_str)
         new_str = super(FixedString, cls).__new__(cls, target_str)
         new_str._str_length = str_length
         return new_str
@@ -320,12 +322,6 @@ class FixedString(PluginStr):
     def __call__(self, new_str):
         # 0 is the default, so replace it with whatever we currently have
         return self.__class__(new_str or self, str_length=self._str_length)
-
-    def __deepcopy__(self, memodict={}):
-        return self # immutable
-
-    def __copy__(self):
-        return self # immutable
 
     def dump(self):
         # FIXME: .reencode(self.preferred_encoding ?? see also AutoFixedString

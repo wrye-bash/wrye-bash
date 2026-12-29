@@ -33,8 +33,8 @@ from .advanced_elements import AttrValDecider, MelSimpleArray, MelSorted, \
     MelUnion
 from .basic_elements import AttrsCompare, MelBase, MelFid, MelSimpleGroups, \
     MelFixedString, MelFloat, MelGroup, MelGroups, MelLString, MelNull, \
-    MelSInt32, MelString, MelStruct, MelUInt8Bool, MelUInt32, MelUInt32Flags, \
-    MelULong64, MelUInt32Bool
+    MelSequential, MelSInt32, MelString, MelStruct, MelUInt8Bool, MelUInt32, \
+    MelUInt32Flags, MelULong64, MelUInt32Bool
 from .common_subrecords import MelBounds, MelColor, MelColorInterpolator, \
     MelDebrData, MelDescription, MelEdid, MelImpactDataset, \
     MelValueInterpolator
@@ -99,19 +99,20 @@ class MasterStr(ChardetStr):
     def _decode(self):
         self._decoded_str = str(decode_master(self[:])) # drop our type
 
-class _MelMaster(MelString):
-    """A MelString that appends to a list of attributes"""
+class _AMelAppend(MelBase):
+    """Mixin for elements that append what they load to a list attribute."""
+
+    def getDefaulters(self, mel_set_instance):
+        mel_set_instance.listers.add(self.attr)
+
+    def load_mel(self, record, ins, sub_type, size_, *debug_strs):
+        getattr(record, self.attr).append(
+            self.load_bytes(ins, size_, *debug_strs))
+
+class _MelMaster(_AMelAppend, MelString):
     _wrapper_bytes_type = MasterStr
 
-    def load_mel(self, record, ins, sub_type, size_, *debug_strs):
-        attr_list = record.__getattribute__(self.attr)
-        attr_list.append(self._wrapper_bytes_type(ins.read(size_, *debug_strs)))
-
-class _MelMasterSize(MelULong64):
-
-    def load_mel(self, record, ins, sub_type, size_, *debug_strs):
-        attr_list = record.__getattribute__(self.attr)
-        attr_list.append(ins.unpack(self._unpacker, size_, *debug_strs))
+class _MelMasterSize(_AMelAppend, MelULong64): pass
 
 class _MelChardet(MelString):
     """Falls back to chardet to decode the string and compares case
@@ -245,35 +246,24 @@ class AMreHeader(MelRecord):
         esm_flag: bool = flag(0)
         optimized: bool = flag(4)
 
-    class MelMasterNames(MelGroups):
+    class MelMasterNames(MelSequential):
         """Handles both MAST and DATA, but turns them into two separate lists.
         This is done to make updating the master list much easier. Starfield
         does not feature DATA in the TES4 record anymore. Set has_sizes=False
         if the game in question follows Starfield in this."""
         def __init__(self, has_sizes=True):
             self._has_sizes = has_sizes
-            els = [_MelMaster(b'MAST', 'plugin_masters')]
-            if has_sizes:
-                els.append(MelULong64(b'DATA', 'master_sizes'))
-            super().__init__('masters_info', *els)
-
-        def getDefaulters(self, mel_set_instance, mel_key=''):
-            mel_set_instance.listers.update(self.getSlotsUsed())
-
-        def load_mel(self, record, ins, sub_type, size_, *debug_strs):
-            self.loaders[sub_type].load_mel(record, ins, sub_type, size_,
-                                            *debug_strs)
+            super().__init__(_MelMaster(b'MAST', 'plugin_masters'),
+                _MelMasterSize(b'DATA', 'master_sizes') if has_sizes else None)
 
         def dumpData(self,record,out):
             record._truncate_master_sizes()
-            if self._has_sizes:
-                for master_name, master_size in zip(record.masters,
-                                                    record.master_sizes):
-                    self.loaders[b'MAST'].packSub(out, master_name)
-                    self.loaders[b'DATA'].packSub(out, master_size)
-            else:
-                for master_name in record.masters:
-                    self.loaders[b'MAST'].packSub(out, master_name)
+            mel_mast, *mel_data = self.elements
+            for i, master_name in enumerate(record.masters):
+                mel_mast.packSub(out, master_name.reencode(None))
+                for mel_size in mel_data: # interleave the DATA, if we have it
+                    mel_size.packSub(out, mel_size.packer(
+                        record.master_sizes[i]))
 
     class MelAuthor(MelString):
         _wrapper_bytes_type = _AuthorStr

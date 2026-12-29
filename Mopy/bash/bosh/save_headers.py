@@ -53,7 +53,8 @@ from ..exception import SaveHeaderError
 from ..paths import FName
 from ..plugin_types import PluginFlag
 
-class _PcNameStr(StripNewlines, ChardetStr): pass
+class _PcNameStr(StripNewlines, ChardetStr):
+    _avoid_encodings = set() # the newer games may use utf-8
 
 # Utilities -------------------------------------------------------------------
 def _unpack_fstr16(ins) -> bytes:
@@ -953,9 +954,9 @@ class MorrowindSaveHeader(SaveFileHeader):
             raise SaveHeaderError(f'Failed to read {self._save_info.abs_path}')
         ##: Figure out where some more of these are (e.g. level)
         self.header_size = save_info.header.header.blob_size
-        self.pc_name_pstr = save_info.header.pc_name_pstr # instance of ChardetStr
+        self.pc_name_pstr = _PcNameStr(save_info.header.pc_name_pstr)
         self.pcLevel = 0
-        self.pcLocation = save_info.header.curr_cell # instance of FixedString
+        self.pcLocation = StripNewlines(save_info.header.curr_cell)
         self.gameDays = self.gameTicks = 0
         self.masters = save_info.masterNames[:]
         self.pc_curr_health = save_info.header.pc_curr_health
