@@ -92,11 +92,6 @@ from ..paths import encoder, fast_cached_property, to_win_newlines, FName, \
 from ..plugin_types import active_keys, ST_MERGED
 from ..update_checker import LatestVersion, UCThread
 
-#  - Make sure that python root directory is in PATH, so can access dll's.
-_env_path = os.environ['PATH']
-if sys.prefix not in _env_path.split(';'):
-    os.environ['PATH'] = f'{_env_path};{sys.prefix}'
-
 # Settings --------------------------------------------------------------------
 settings: bolt.Settings = None
 
