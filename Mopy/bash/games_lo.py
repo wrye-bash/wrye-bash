@@ -213,8 +213,7 @@ class _FixInfo:
             msg.append('reordered:')
             msg.append(_pl(self.lo_reordered[0], 'from: '))
             msg.append(_pl(self.lo_reordered[1], 'to  : '))
-        fixed_lo_msg = '\n'.join(msg)
-        bolt.deprint(f'Fixed Load Order: {fixed_lo_msg}')
+        bolt.deprint(f'Fixed Load Order: {"\n".join(msg)}')
 
     def _warn_active(self):
         if not self.act_header: return
