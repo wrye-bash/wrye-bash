@@ -324,7 +324,6 @@ class FixedString(PluginStr):
         return self.__class__(new_str or self, str_length=self._str_length)
 
     def dump(self):
-        # FIXME: .reencode(self.preferred_encoding ?? see also AutoFixedString
         return super().reencode(paths.pluginEncoding, maxSize=self._str_length,
                                 minSize=self._str_length)
 

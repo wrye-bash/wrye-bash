@@ -47,7 +47,7 @@ from ..bolt import deprint, pack_byte, pack_bzstr8, pack_float, pack_int, \
     pack_short, pack_str8, struct_error, struct_unpack, structs_cache, \
     unpack_byte, unpack_float, unpack_int, unpack_many, unpack_short, \
     unpack_str8, unpack_str16, unpack_str16_delim, unpack_str_byte_delim, \
-    unpack_str_int_delim, unpack_int64, ChardetStr, DecodedStr, StripNewlines
+    unpack_str_int_delim, unpack_int64, ChardetStr, StripNewlines
 from ..brec import MasterStr
 from ..exception import SaveHeaderError
 from ..paths import FName, Path
@@ -311,7 +311,7 @@ class SaveFileHeader(object):
 
     @pcName.setter
     def pcName(self, new_name):
-        self.pc_name_pstr = _PcNameStr(DecodedStr.from_unicode(new_name).raw)
+        self.pc_name_pstr = _PcNameStr.from_unicode(new_name)
 
     def dump_header(self, out):
         raise NotImplementedError

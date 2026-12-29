@@ -80,11 +80,6 @@ class MasterStr(ChardetStr, PathStr):
         if self._preferred_encoding: super()._decode() # we encoded it
         else: self._decoded_str = str(decode_master(self[:])) # drop our type
 
-    @classmethod
-    def from_unicode(cls, uni_str, force_encoding=None):
-        return cls._encode_with(uni_str, force_encoding or
-            paths.pluginEncoding or 'cp1252') # as in plugins.txt
-
 class _AMelAppend(MelBase):
     """Mixin for elements that append what they load to a list attribute."""
 
@@ -246,14 +241,21 @@ class AMreHeader(MelRecord):
                     mel_size.packSub(out, mel_size.packer(
                         record.master_sizes[i]))
 
-    class MelAuthor(MelString):
+    class _MelHeaderStr(MelString):
+        """The author and the description - only cut those if we edit them, or
+        we may lose the bash tags."""
         _wrapper_bytes_type = ChardetStr
+
+        def _encoded(self, pstr):
+            return pstr[:] if isinstance(
+                pstr, ChardetStr) else super()._encoded(pstr)
+
+    class MelAuthor(_MelHeaderStr):
         def __init__(self):
             super().__init__(b'CNAM', 'author_pstr',
                              maxSize=bush.game.Esp.max_author_length)
 
-    class MelDescription(MelString):
-        _wrapper_bytes_type = ChardetStr
+    class MelDescription(_MelHeaderStr):
         def __init__(self):
             super().__init__(b'SNAM', 'description_pstr',
                              maxSize=bush.game.Esp.max_desc_length)
@@ -263,17 +265,17 @@ class AMreHeader(MelRecord):
         return to_unix_newlines(str(self.description_pstr or ''))
     @description.setter
     def description(self, new_desc):
-        self.description_pstr = ChardetStr.from_unicode(
-            to_win_newlines(new_desc))
+        if new_desc == self.description: return # keep the bytes
+        self.description_pstr = to_win_newlines(new_desc)
 
     @property
     def author(self):
         return remove_newlines(str(self.author_pstr or ''))
     @author.setter
     def author(self, new_author):
-        if isinstance(new_author, str): # we also pass b'BASHED PATCH' etc
-            new_author = remove_newlines(new_author)
-        self.author_pstr = ChardetStr.from_unicode(new_author)
+        if new_author == self.author: return # keep the bytes
+        self.author_pstr = remove_newlines(new_author) if isinstance(
+            new_author, str) else ChardetStr(new_author) # b'BASHED PATCH' etc
 
     def loadData(self, ins, endPos, *, file_offset=0):
         """Loads data from input stream - we need to grab the masters as

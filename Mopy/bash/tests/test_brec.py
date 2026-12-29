@@ -158,15 +158,31 @@ class TestPluginHeader:
         """Dump the author and the description as we read them - converting the
         newlines would make a long one lose the bash tags at its end."""
         monkeypatch.setattr(paths, 'pluginEncoding', 'cp1252')
-        raws = b'\xe0\nb\x00', b'\xe0\nb\n{{BASH:Delev}}\x00'
+        raws = b'\xe0\nb\x00', b'\xe0\nb\n' * 200 + b'{{BASH:Delev}}\x00'
         for mel, raw in zip((MreTes4.MelAuthor(), MreTes4.MelDescription()),
                             raws):
             with ModReader('test.esp', io.BytesIO(raw)) as ins:
                 mel.load_mel(plugin_header, ins, mel.mel_sig, len(raw))
         assert plugin_header.author == 'àb'
-        assert plugin_header.description == 'à\nb\n{{BASH:Delev}}'
+        assert plugin_header.description == 'à\nb\n' * 200 + '{{BASH:Delev}}'
         plugin_header.dumpData(out := io.BytesIO())
         assert all(raw in out.getvalue() for raw in raws)
+
+    @pytest.mark.parametrize('encoding, author', [('cp1251', 'Яна'),
+                                                  ('utf-8', 'José')])
+    def test_keep_author(self, monkeypatch, plugin_header, encoding, author):
+        """chardet guesses the encoding of those wrong, so don't dump the text
+        we decoded. Encode the new ones in the encoding of the plugins."""
+        monkeypatch.setattr(paths, 'pluginEncoding', encoding)
+        raw = author.encode(encoding) + b'\x00'
+        with ModReader('test.esp', io.BytesIO(raw)) as ins:
+            MreTes4.MelAuthor().load_mel(plugin_header, ins, b'CNAM', len(raw))
+        plugin_header.author = plugin_header.author # the mod details do this
+        plugin_header.dumpData(out := io.BytesIO())
+        assert raw in out.getvalue()
+        plugin_header.author = new_author = author * 2
+        plugin_header.dumpData(out := io.BytesIO())
+        assert new_author.encode(encoding) in out.getvalue()
 
     @pytest.mark.parametrize('new_masters, new_sizes', [
         (['A.esm', 'B.esp'], [1, 2]), # set when editing the header in the GUI

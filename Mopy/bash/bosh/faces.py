@@ -26,13 +26,12 @@ import re
 
 from . import SaveInfo
 from ._saves import SaveFile, SreNPC
-from .. import bush, paths
-from ..bolt import DecodedStr, Flags, pack_byte, pack_bzstr8, pack_int, \
+from .. import bush
+from ..bolt import Flags, PluginStr, pack_byte, pack_bzstr8, pack_int, \
     struct_pack, struct_unpack, structs_cache
 from ..brec import FormId, int_unpacker, null2, RecordType
 from ..exception import SaveFileError, StateError
 from ..mod_files import LoadFactory, MasterMap, ModFile
-from ..paths import decoder
 
 ##: Last use of from_object_id, can we get rid of it?
 _player_fid = FormId.from_object_id(0, 0x7)
@@ -124,7 +123,7 @@ class PCFaces(object):
             for a in PCFaces.PCFace.set_from_npc:
                 setattr(face, a, getattr(npc, a))
             face.gender = (0,1)[npc.npc_flags.npc_female]
-            face.pcName = str(npc.full or '')
+            face.pcName = npc.full or ''
             #--Changed NPC Record
             PCFaces.save_getChangedNpc(saveFile, rfid, face)
         playerFace = PCFaces.save_getPlayerFace(saveFile)
@@ -164,9 +163,8 @@ class PCFaces(object):
             saveFile.load()
         face = PCFaces.PCFace()
         pc_name = saveFile.header.pc_name_pstr
-        # the header guesses the encoding, but we may add the face to a plugin
-        face.pcName = DecodedStr(decoder(pc_name, paths.pluginEncoding,
-            avoidEncodings=('utf8', 'utf-8')), pc_name)
+        # the header guesses the encoding, here it is the one of the plugins
+        face.pcName = PluginStr(pc_name[:])
         face.face_masters = saveFile._masters
         #--Player ACHR
         record = saveFile.fid_recNum.get(0x14)
@@ -388,7 +386,7 @@ class PCFaces(object):
                 setattr(face, att, npc_val)
             # The faces we were adding to plugins since 312 have no ACBS
             face.gender = bool(npc.npc_flags and npc.npc_flags.npc_female)
-            face.pcName = str(npc.full or '')
+            face.pcName = npc.full or ''
             faces[str(face.eid)] = face
         return faces
 
@@ -411,7 +409,8 @@ class PCFaces(object):
         npcEids = {r.eid for r in modFile.tops[b'NPC_'].iter_records(
             skip_flagged=False)}
         eidForm = u''.join(('sg', bush.game.raceShortNames.get(face.race, 'Unk'),
-            (face.gender and 'a' or 'u'), re.sub(r'\W', '', face.pcName), '%02d'))
+            (face.gender and 'a' or 'u'),
+            re.sub(r'\W', '', str(face.pcName)), '%02d'))
         count,eid = 0, eidForm % 0
         while eid in npcEids:
             count += 1

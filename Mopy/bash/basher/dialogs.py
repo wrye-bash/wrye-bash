@@ -125,7 +125,7 @@ class ImportFaceDialog(DialogWindow):
         """Responds to listbox selection."""
         item = self.list_items[lb_selection_dex]
         face = self.fdata[item]
-        self.nameText.label_text = face.pcName
+        self.nameText.label_text = str(face.pcName)
         self.raceText.label_text = face.getRaceName()
         self.genderText.label_text = face.getGenderName()
         self.statsText.label_text = _('Health') + f' {face.health}'

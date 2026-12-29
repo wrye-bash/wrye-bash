@@ -323,23 +323,6 @@ class CIstr(str):
     def __repr__(self):
         return f'{type(self).__name__}({super(CIstr, self).__repr__()})'
 
-class DecodedStr(str):
-    """A str that remembers the bytes it was decoded from. Write those back if
-    it was not edited - encoding it may give others, we guess the encoding."""
-    __slots__ = ('raw',)
-
-    def __new__(cls, uni_str: str, raw: bytes):
-        new_str = super().__new__(cls, uni_str)
-        new_str.raw = raw
-        return new_str
-
-    @classmethod
-    def from_unicode(cls, uni_str: str):
-        """Encode uni_str, unless it has its bytes already."""
-        if isinstance(uni_str, cls): return uni_str
-        return cls(uni_str, encoder(uni_str, # cp1252 as in plugins.txt
-            firstEncoding=paths.pluginEncoding or 'cp1252'))
-
 class PluginStr(bytes):
     """Plugin string - decode/rstrip when needed in comparisons. Base class
     will use paths.pluginEncoding for decoding. The case matters, but for the
@@ -418,14 +401,9 @@ class PluginStr(bytes):
 
     @classmethod
     def from_unicode(cls, uni_str, force_encoding=None):
-        return cls._encode_with(uni_str, force_encoding or
-            cls._preferred_encoding or paths.pluginEncoding or
-            'cp1252') # as in plugins.txt
-
-    @classmethod
-    def _encode_with(cls, uni_str, encoding):
-        byte_str, encoding = encoder(uni_str, firstEncoding=encoding,
-                                     returnEncoding=True)
+        byte_str, encoding = encoder(uni_str, returnEncoding=True,
+            firstEncoding=force_encoding or cls._preferred_encoding or
+                paths.pluginEncoding or 'cp1252') # as in plugins.txt
         new_str = cls(byte_str)
         if encoding: # None if we were passed bytes
             new_str._preferred_encoding = encoding # don't guess it later
@@ -481,15 +459,15 @@ class PluginStr(bytes):
         return format(self._decoded, format_spec)
 
 class ChardetStr(PluginStr):
-    """Use if you want automatic encoding detection - slow!"""
+    """Use if you want automatic encoding detection - slow! As this is just a
+    guess always dump the bytes we read, else we may edit the text."""
 
     @property
     def preferred_encoding(self):
         return self._preferred_encoding # None == automatic detection
 
-    @classmethod
-    def from_unicode(cls, uni_str, force_encoding=None):  # automatic detection
-        return cls._encode_with(uni_str, force_encoding)
+    def reencode(self, target_encoding, maxSize=None, minSize=0):
+        return super().reencode(None, maxSize, minSize)
 
 class PathStr(PluginStr):
     """The path or the name of a file - ignore its case, as FName does."""
