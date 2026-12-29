@@ -506,10 +506,9 @@ def file_operation(operation: FileOperationType,
 def is_case_sensitive(test_path):
     """Check if the specified path is case-sensitive. This creates a folder
     in test_path, so it raises if we can't write there."""
-    # Not a TempDir: on Windows, before Python 3.13.13/3.14.4 mkdtemp retries
-    # a PermissionError os.TMP_MAX (INT_MAX) times - hangs (CPython gh-66305).
-    # Keep the names short, as the probe paths must fit in MAX_PATH: these
-    # leave Data as many characters as TempDir did
+    # Not a TempDir, which raises if it can't be deleted. Keep the names short,
+    # as the probe paths must fit in MAX_PATH: these leave Data as many
+    # characters as TempDir did
     ci_test_path = PPath(test_path, f'.wbci{uuid.uuid4().hex[:5]}')
     ci_test_path.mkdir()
     try:

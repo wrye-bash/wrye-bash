@@ -130,6 +130,15 @@ def _get_global_dir() -> PPath:
         set_file_hidden(configured_dir)
     return configured_dir
 
+def _new_temp_path(temp_prefix, temp_suffix, base_dir) -> str:
+    """Return a path for a new temporary file or directory. Not mkstemp's or
+    mkdtemp's, which are private - on Windows too, for directories, since
+    Python 3.12.4 - and so is what we then move out of them. On Windows, before
+    3.13.13/3.14.4, they also retry a PermissionError INT_MAX times - they
+    hang (CPython gh-66305)."""
+    return os.path.join(base_dir or _get_global_dir(), f'{temp_prefix}'
+        f'{"_" if temp_prefix else ""}{uuid.uuid4().hex[:8]}{temp_suffix}')
+
 # API - Temporary Directories -------------------------------------------------
 def new_temp_dir(*, temp_prefix='', temp_suffix='', base_dir='',
                  bolt_path=False) -> str | os.PathLike:
@@ -138,8 +147,7 @@ def new_temp_dir(*, temp_prefix='', temp_suffix='', base_dir='',
 
     Use only when absolutely needed, TempDir is almost always a better
     choice."""
-    ntd = tempfile.mkdtemp(dir=base_dir or _get_global_dir(),
-        prefix=f'{temp_prefix}_' if temp_prefix else '', suffix=temp_suffix)
+    os.mkdir(ntd := _new_temp_path(temp_prefix, temp_suffix, base_dir))
     _our_temp_dirs.add(PPath(ntd))
     return GPath_no_norm(ntd) if bolt_path else ntd
 
@@ -195,11 +203,7 @@ def new_temp_file(*, temp_prefix='', temp_suffix='.dat', base_dir='',
 
     Use only when absolutely needed, TempFile is almost always a better
     choice."""
-    # Not mkstemp: on Windows, before Python 3.13.13/3.14.4 it retries a
-    # PermissionError INT_MAX times - hangs (CPython gh-66305) - and on POSIX
-    # only our user can read its files, which may replace others
-    ntf = os.path.join(base_dir or _get_global_dir(), f'{temp_prefix}'
-        f'{"_" if temp_prefix else ""}{uuid.uuid4().hex[:8]}{temp_suffix}')
+    ntf = _new_temp_path(temp_prefix, temp_suffix, base_dir)
     open(ntf, 'x').close()
     _our_temp_files.add(PPath(ntf))
     return GPath_no_norm(ntf) if bolt_path else ntf
