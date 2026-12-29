@@ -877,6 +877,34 @@ def in_mo2_vfs() -> bool:
     return any(ctypes.windll.kernel32.GetModuleHandleW( # dll handle
         dll) for dll in ('hook.dll', 'usvfs_x64.dll'))
 
+def fix_stat_in_mo2_vfs():
+    """Make GetFileInformationByName fail with ERROR_NOT_SUPPORTED, in our
+    process only. Since 3.12 os.stat and os.path.exists/isfile/isdir ask it
+    first on Windows 11 24H2+, but the USVFS of MO2 2.5.2 does not hook it, so
+    files that are only in the VFS are missing for them. When it fails they
+    open the file, which USVFS hooks - see:
+    https://github.com/ModOrganizer2/modorganizer/issues/2174"""
+    if not in_mo2_vfs(): return
+    try: # load it from where Python does
+        by_name = ctypes.WinDLL(
+            'api-ms-win-core-file-l2-1-4').GetFileInformationByName
+    except (OSError, AttributeError): return # Windows is too old to have it
+    # Python has cached the pointer to it by now, so overwrite its start (x64)
+    stub = (b'\x65\xc7\x04\x25\x68\x00\x00\x00' # mov dword ptr gs:[0x68],
+            b'\x32\x00\x00\x00' # 50 - TEB.LastErrorValue, as SetLastError(50)
+            b'\x31\xc0\xc3') # xor eax, eax; ret - return FALSE
+    start = ctypes.cast(by_name, ctypes.c_void_p)
+    region = start, ctypes.c_size_t(len(stub))
+    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    # PAGE_EXECUTE_READWRITE, as VirtualProtect itself may be on this page
+    if not k32.VirtualProtect(*region, 0x40, byref(old_prot := c_ulong())):
+        return _deprint(f'Failed to work around the MO2 VFS bug: '
+                        f'{ctypes.WinError(ctypes.get_last_error())}')
+    ctypes.memmove(start, stub, len(stub))
+    k32.VirtualProtect(*region, old_prot, byref(old_prot))
+    k32.FlushInstructionCache(ctypes.c_void_p(-1), *region) # our process
+    _deprint('Disabled GetFileInformationByName to work around an MO2 bug')
+
 @functools.cache
 def on_wine() -> bool:
     """Test if Wrye Bash is running on Wine - Proton included. wine-staging

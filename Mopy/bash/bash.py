@@ -487,6 +487,8 @@ def main(opts: Namespace, help_urls):
         # Check our dependencies before anything imports them - env imports
         # pywin32 when initializing the Mopy dirs, game detection needs vdf
         _import_deps()
+        from . import env
+        env.fix_stat_in_mo2_vfs() # before we look for any game files
         # Set the Mopy-based directories - initialization imports env, so do
         # this in the try to get a usable error message (and a BashBugDump) if
         # the import fails
