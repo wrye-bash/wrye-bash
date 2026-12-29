@@ -27,7 +27,7 @@ from __future__ import annotations
 import threading
 import time
 from collections import defaultdict
-from functools import partial, wraps
+from functools import cached_property, partial, wraps
 from typing import final
 
 import wx
@@ -36,7 +36,7 @@ import wx.adv
 from . import bass, wrye_text  # bass for dirs - track
 from . import bolt
 from .bolt import RefrIn, deprint, RefrData
-from .paths import fast_cached_property, FName, GPath, Path
+from .paths import FName, GPath, Path
 from .exception import CancelError, SkipError, StateError
 from .gui import BusyCursor, Button, CancelButton, CENTER, CheckListBox, \
     Color, DialogWindow, DirOpen, EventResult, FileOpen, FileSave, \
@@ -534,7 +534,7 @@ class UIList(PanelWin):
         #--Items
         self.populate_items()
 
-    @fast_cached_property
+    @cached_property
     def icons(self):
         return ColorChecks(get_color_checks())
 

@@ -229,8 +229,6 @@ def gen_enum_parser(enum_type: type[Enum]):
     inside a file and you want to parse that information into enum entries."""
     return {e.value: e for e in enum_type.__members__.values()}
 
-_not_cached = object()
-
 class classproperty:
     """Defines a property on the class rather than an instance. Does not
     support writing to the property though."""

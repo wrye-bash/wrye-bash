@@ -27,6 +27,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable
 from copy import deepcopy
+from functools import cached_property
 from io import BytesIO
 from itertools import chain
 from typing import BinaryIO
@@ -45,8 +46,7 @@ from ..bolt import Flags, attrgetter_cache, pack_byte, pack_float, pack_int, \
     pack_int_signed, pack_short, struct_pack, struct_unpack, unpack_str16, \
     unpack_byte, unpack_float, unpack_int, unpack_short, unpack_int_signed
 from ..exception import ArgumentError, ModError
-from ..paths import decoder, encode_complex_string, encoder, \
-    fast_cached_property
+from ..paths import decoder, encode_complex_string, encoder
 
 # Shared helpers --------------------------------------------------------------
 ##: These should probably go somewhere else
@@ -1545,7 +1545,7 @@ class _AVmadComponent(object):
             else:
                 _dump_str16(out, attr_val)
 
-    @fast_cached_property
+    @cached_property
     def _component_class(self):
         # TODO(inf) This seems to work - what we're currently doing in
         #  records code, namely reassigning __slots__, does *nothing*:
@@ -2103,9 +2103,8 @@ class _AValueComponent(_AVmadComponent):
     slots, val_data and val_type. val_data will be loaded when you call
     _load_val and dumped when you call _dump_val, but val_type has to be loaded
     by your subclass."""
-    # Only the MelObject-derived classes have slots, so fast_cached_property is
-    # fine
-    @fast_cached_property
+    # Only the MelObject-derived classes have slots, so cached_property is fine
+    @cached_property
     def _struct_loader(self):
         """Structs can be infinitely recursive, so we have to lazily construct
         child loaders as we go."""

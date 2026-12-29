@@ -57,7 +57,7 @@ import time
 from collections import OrderedDict, defaultdict, namedtuple, Counter
 from collections.abc import Iterable
 from enum import Enum
-from functools import partial
+from functools import cached_property, partial
 from itertools import chain, repeat, starmap, count
 # basher-local imports - maybe work towards dropping (some of) these?
 from .constants import colorInfo, dark_colors, settingDefaults
@@ -87,8 +87,7 @@ from ..gui import CENTER, BusyCursor, Button, CancelButton, CenteredSplash, \
     get_image, get_installer_color_checks, get_image_dir, \
     copy_text_to_clipboard, is_dark_mode
 from ..localize import format_date
-from ..paths import encoder, fast_cached_property, to_win_newlines, FName, \
-    GPath, GPathPurge, Path
+from ..paths import encoder, to_win_newlines, FName, GPath, GPathPurge, Path
 from ..plugin_types import active_keys, ST_MERGED
 from ..update_checker import LatestVersion, UCThread
 
@@ -2201,7 +2200,7 @@ class InstallersList(UIList):
     status_color = {-20: 'grey', -10: 'red', 0: 'white', 10: 'orange',
                     20: 'yellow', 30: 'green'}
 
-    @fast_cached_property
+    @cached_property
     def icons(self):
         return ColorChecks(get_installer_color_checks())
 

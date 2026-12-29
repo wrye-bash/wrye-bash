@@ -26,12 +26,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import suppress
+from functools import cached_property
 from itertools import chain
 
 from .. import bush, paths
 from ..bolt import Flags, attrgetter_cache, cstrip, flag, structs_cache, \
     TrimmedFlags
-from ..paths import decoder, fast_cached_property, encode_complex_string, FName
+from ..paths import decoder, encode_complex_string, FName
 from ..exception import StateError
 
 # no local imports, imported everywhere in brec
@@ -62,7 +63,7 @@ class FormId:
             return cls.__master_formid_type[fid_tuple[0]](fid_tuple[1])
         except KeyError:
             class __FormId(cls):
-                @fast_cached_property
+                @cached_property
                 def long_fid(self):
                     return fid_tuple[0], self.short_fid
                 @property
@@ -94,7 +95,7 @@ class FormId:
                 (augmented_masters, in_overlay_plugin)] = _FormID
         return form_id_type
 
-    @fast_cached_property
+    @cached_property
     def long_fid(self):
         """Don't map by default."""
         return self.short_fid
@@ -260,7 +261,7 @@ class _Tes4Fid(FormId):
     edge cases."""
     def dump(self): return 0
 
-    @fast_cached_property
+    @cached_property
     def long_fid(self):
         return bush.game.master_fid(0).long_fid
 

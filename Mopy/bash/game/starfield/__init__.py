@@ -21,6 +21,7 @@
 #
 # =============================================================================
 import re
+from functools import cached_property
 from itertools import chain
 from os.path import join as _j
 
@@ -29,7 +30,7 @@ from ..patch_game import PatchGame
 from ..store_mixins import SteamMixin, WindowsStoreMixin
 from ... import bolt
 from ...games_lo import AsteriskGame
-from ...paths import fast_cached_property, FName
+from ...paths import FName
 from ...plugin_types import AMasterFlag
 
 # https://github.com/loot/loot/issues/2198#issuecomment-4243115171
@@ -105,7 +106,7 @@ class _AStarfieldGameInfo(PatchGame):
         overlay_threshold = len(augmented_masters) - 1
         from ...brec import FormId
         class _FormID(FormId):
-            @fast_cached_property
+            @cached_property
             def long_fid(self, *, __masters=augmented_masters):
                 try:
                     if self.mod_dex >= overlay_threshold:

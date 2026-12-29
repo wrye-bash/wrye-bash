@@ -28,6 +28,7 @@ import importlib
 import re
 import sys
 from enum import Enum
+from functools import cached_property
 from itertools import product
 from os.path import join as _j
 
@@ -35,7 +36,7 @@ from .. import bolt, initialization ##:(600) decouple from initialization
 from ..plugin_types import MergeabilityCheck, PluginFlag, AMasterFlag, \
     isPBashMergeable, is_vanilla, scale_flags
 from ..bolt import FNDict
-from ..paths import fast_cached_property, FName, Path
+from ..paths import FName, Path
 from ..exception import InvalidPluginFlagsError, ModError
 
 # Constants and Helpers -------------------------------------------------------
@@ -484,7 +485,7 @@ class GameInfo(object):
     def get_fid_class(augmented_masters, in_overlay_plugin):
         from ..brec import FormId
         class _FormID(FormId):
-            @fast_cached_property
+            @cached_property
             def long_fid(self, *, __masters=augmented_masters):
                 try:
                     return __masters[self.mod_dex], self.short_fid & 0xFFFFFF
@@ -961,7 +962,7 @@ class GameInfo(object):
     def plugin_header_class(self):
         return self._plugin_header_rec_type
 
-    @fast_cached_property
+    @cached_property
     def modding_esm_size(self):
         # Hack to avoid a bunch of overrides
         if self.display_name != 'Oblivion':
@@ -975,7 +976,7 @@ class GameInfo(object):
             f'{b}_GBR SI.{e}':      260961973, # GBR Main File Patch
         })
 
-    @fast_cached_property
+    @cached_property
     def size_esm_version(self):
         return {y: x.split('_', 1)[1].rsplit('.', 1)[0] for x, y in
                 self.modding_esm_size.items()}

@@ -22,6 +22,8 @@
 # =============================================================================
 """Menu items for the _main_ menu of the mods tab - their window attribute
 points to ModList singleton."""
+from functools import cached_property
+
 from .dialogs import CreateNewPlugin
 from .frames import PluginChecker
 from .. import bush # for _Mods_ActivePluginsData, Mods_ActivePlugins
@@ -32,7 +34,7 @@ from ..bolt import deprint, dict_sort
 from ..gui import BusyCursor, copy_text_to_clipboard, get_ctrl_down, \
     get_shift_down, showError
 from ..parsers import CsvParser
-from ..paths import decoder, fast_cached_property, FName
+from ..paths import decoder, FName
 
 __all__ = ['Mods_MastersFirst', 'Mods_ActivePlugins', 'Mods_ActiveFirst',
            'Mods_OblivionEsmMenu', 'Mods_CreateBlankBashedPatch',
@@ -138,7 +140,7 @@ class _AMods_ActivePluginsLists(_AMods_ActivePlugins):
     """Base class for Active Plugins links that display/edit the user active
     plugins lists."""
 
-    @fast_cached_property
+    @cached_property
     def _load_lists(self):
         """Get the load lists, since those come from BashLoadOrders.dat we must
         wait for this being initialized in ModInfos.__init__."""

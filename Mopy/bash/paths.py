@@ -35,6 +35,7 @@ import subprocess
 import sys
 import webbrowser
 from contextlib import contextmanager, suppress
+from functools import cached_property
 from typing import Iterator, overload
 from zlib import crc32
 
@@ -215,25 +216,6 @@ def to_win_newlines(s, *, __reUnixNewLine=re.compile(r'(?<!\r)\n', re.U)):
     return __reUnixNewLine.sub('\r\n', s)
 
 # FName - case-insensitive data store keys  -----------------------------------
-# Still 2x faster on 3.12 - PY3.13: retest?
-class fast_cached_property:
-    """Similar to functools.cached_property, but ~2x faster because it lacks
-    that decorator's runtime error checking."""
-    def __init__(self, wrapped_func):
-        self._wrapped_func = wrapped_func
-        self._wrapped_attr = None # set later
-
-    def __set_name__(self, owner_, name):
-        self._wrapped_attr = name
-
-    def __get__(self, instance, owner_=None):
-        try:
-            wrapped_val = instance.__dict__[self._wrapped_attr]
-        except KeyError:
-            wrapped_val = self._wrapped_func(instance)
-            instance.__dict__[self._wrapped_attr] = wrapped_val
-        return wrapped_val
-
 class FName(str):
     """Class modeling the case insensitive key in data stores, usually a
     filename. It only accepts an instance of type str in its constructor.
@@ -269,16 +251,16 @@ class FName(str):
             return __cache.setdefault(unicode_str, super().__new__(
                 cls, unicode_str, *args, **kwargs))
 
-    @fast_cached_property
+    @cached_property
     def _lower(self): return super().lower()
 
     def lower(self): return self._lower
 
-    @fast_cached_property
+    @cached_property
     def fn_ext(self):
         return FName('' if (dot := self.rfind('.')) == -1 else self[dot:])
 
-    @fast_cached_property
+    @cached_property
     def fn_body(self):
         return FName(self[:-len(self.fn_ext)]) if self.fn_ext else self
 
