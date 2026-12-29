@@ -98,8 +98,9 @@ class PluginParser(_TextParser):
     usually maps record sigs to dicts that map long fids to stored info."""
     parser_sigs = [] # record signatures this parser recognises
     # make sure to override if you need _write_rows and id_stored_data
-    # values don't have 'eid' or if you want to sort differently
-    _row_sorter = partial(_key_sort, fid_eid=True)
+    # values don't have 'eid' or if you want to sort differently - a
+    # staticmethod, as since 3.14 partial binds like a function
+    _row_sorter = staticmethod(partial(_key_sort, fid_eid=True))
     _nested_type = dict # the type of the values of id_stored_data
     id_stored_data: defaultdict ##:(700) absorb _nested_type
     __slots__ = ('id_stored_data',)
@@ -686,7 +687,7 @@ class EditorIds(_HandleAliases):
     _key2_getter = itemgetter(1, 2)
     _grup_index = 0
     _attr_dex = {u'eid': 3}
-    _row_sorter = partial(_key_sort, by_value=True)
+    _row_sorter = staticmethod(partial(_key_sort, by_value=True))
     csv_suffix = '_Eids.csv'
 
     def __init__(self, aliases_=None, questionableEidsSet=None,
@@ -1122,7 +1123,7 @@ class ItemPrices(_HandleAliases):
     _key2_getter = itemgetter(0, 1)
     _grup_index = 5
     _attr_dex = {'value': 2, 'eid': 3, 'full': 4}
-    _row_sorter = partial(_key_sort, values_key=['eid', 'value'])
+    _row_sorter = staticmethod(partial(_key_sort, values_key=['eid', 'value']))
     csv_suffix = '_Prices.csv'
 
     _changed_type = Counter
@@ -1143,7 +1144,7 @@ class ItemPrices(_HandleAliases):
 class _UsesEffectsMixin(_HandleAliases):
     """Mixin class to support reading/writing effect data to/from csv files"""
     _key2_getter = itemgetter(0, 1)
-    _row_sorter = partial(_key_sort, values_key=['eid'])
+    _row_sorter = staticmethod(partial(_key_sort, values_key=['eid']))
 
     def __init__(self, aliases_, atts):
         super().__init__(aliases_)

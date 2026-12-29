@@ -1,15 +1,8 @@
 # This file contains only the development/compile-time dependencies.
 # Used by the CI when it wants to install depedencies for scripts without
 # pulling in the tons of extra stuff from requirements.txt.
-# PY3.13: try removing when we update to pyinstaller 6.17.0+
-altgraph<0.17.5
-# This is necessary because the older version of altgraph needs pkg_resources,
-# which setuptools 82 drops (and 81 spams the log with deprecation warnings)
-setuptools<81
 isort==8.0.1
 pygit2==1.19.1
 PyGithub==2.9.0
-# PY3.13: try upgrading again & testing if restoring from backup still crashes
-pyinstaller==6.9.0; sys_platform == 'win32'
-pyinstaller; sys_platform != 'win32' # Hack for Linux distros on py3.14
+pyinstaller==6.22.3
 pytest==9.0.3

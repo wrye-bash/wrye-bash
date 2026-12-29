@@ -342,8 +342,11 @@ def exit_cleanup():
         cmd_line = cli if bass.is_standalone else [sys.executable, *cli]
         try:
             import subprocess
+            # Else PyInstaller (6.10+) lets the new instance use the folder we
+            # are unpacked in, which is deleted once we exit
+            env_vars = {**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'}
             subprocess.Popen(cmd_line, # a list, no need to escape spaces
-                             close_fds=True)
+                             close_fds=True, env=env_vars)
         except Exception as error:
             # Use __stdout__ here, stdout/bugdump might have been closed
             print(error, file=sys.__stdout__)

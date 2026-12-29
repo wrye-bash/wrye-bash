@@ -24,6 +24,7 @@
 
 from __future__ import annotations
 
+import atexit
 import ctypes
 import datetime
 import functools
@@ -75,7 +76,16 @@ try:
     # code check for required dependencies, and we want the nice error messages
     # to be shown instead of an ImportError
     import ifileoperation
+    from comtypes import COMObject
     from ifileoperation import FileOperationFlags, FileOperator
+    @atexit.register
+    def _free_com_objects():
+        """Free what ifileoperation leaves to the end of the exit - ctypes is
+        gone by then, which since Python 3.13 is an access violation."""
+        ifileoperation.com.FOLDER_BIND_CTX.RevokeObjectParam(
+            'File System Bind Data')
+        for com_obj in [*COMObject._instances_]: # the sinks of FileOperators
+            vars(com_obj.impl).pop('com_ptr', None)
 except ImportError: # We'll raise an error in bash.py
     ifileoperation = FileOperator = FileOperationFlags = None
 from .common import FileOperationType, _StrPath

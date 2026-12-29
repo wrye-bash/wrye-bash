@@ -233,7 +233,8 @@ class PatchDialog(DialogWindow):
             # to 3 decimal digits
             delta_seconds = round((timer2 - timer1) / 1_000_000_000, 3)
             timerString = str(timedelta(seconds=delta_seconds)).rstrip('0')
-            logValue = re.sub(u'TIMEPLACEHOLDER', timerString, logValue, 1)
+            logValue = re.sub('TIMEPLACEHOLDER', timerString, logValue,
+                              count=1)
             data_docs_dir = minfos.store_dir.join('Docs')
             readme = data_docs_dir.join(patch_name.fn_body + '.txt')
             docsDir = bass.dirs[u'mopy'].join(u'Docs')
