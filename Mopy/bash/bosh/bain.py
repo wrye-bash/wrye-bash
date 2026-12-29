@@ -1772,8 +1772,7 @@ class InstallerProject(_InstallerPackage):
 
     def fs_copy(self, dest_path, **kwargs):
         # does not preserve mtimes so next do_update will return True?
-        shutil.copytree(self.abs_path.s, dest_path.s, ##: are .s needed?
-                        copy_function=env.copy_or_reflink2)
+        shutil.copytree(self.abs_path.s, dest_path.s) ##: are .s needed?
 
     def _file_changed(self, stat_tuple):
         """Check if the total size and/or max mod time changed, then check

@@ -26,11 +26,10 @@ with an underscore so they don't get exposed to the rest of the codebase."""
 
 from __future__ import annotations
 
-__all__ = ['FileOperationType', 'copy_or_reflink2', 'copy_to',
-           'file_operation', 'get_egs_game_paths',
-           'get_game_version_fallback', 'get_legacy_ws_game_paths',
-           'is_case_sensitive', 'move_to', 'os_name', 'popen_common',
-           'set_cwd', 'startupinfo']
+__all__ = ['FileOperationType', 'copy_to', 'file_operation',
+           'get_egs_game_paths', 'get_game_version_fallback',
+           'get_legacy_ws_game_paths', 'is_case_sensitive', 'move_to',
+           'os_name', 'popen_common', 'set_cwd', 'startupinfo']
 
 import datetime
 import functools
@@ -42,7 +41,6 @@ import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
-from functools import partial
 from pathlib import Path as PPath ##: To be obsoleted when we refactor Path
 from typing import TypeVar, Any
 
@@ -67,10 +65,6 @@ try:
     import vdf
 except ImportError:
     vdf = None # We will raise an error on boot in bash._import_deps
-
-# Copies - linux.py overrides them with reflinking ones if it can -------------
-_copy_or_reflink = shutil.copyfile
-copy_or_reflink2 = shutil.copy2
 
 # Internals ===================================================================
 _StrPath = TypeVar('_StrPath', str, os.PathLike[str], covariant=True)
@@ -254,10 +248,10 @@ def copy_to(src: _Path, dest: _Path | str, set_time=None):
     their mtimes - set_time is for files only."""
     dest = _GPath(dest)
     if src.is_dir():
-        shutil.copytree(src.s, dest.s, copy_function=copy_or_reflink2)
+        shutil.copytree(src.s, dest.s)
         return
     try:
-        _copy_or_reflink(src.s, dest.s)
+        shutil.copyfile(src.s, dest.s)
         dest.mtime = set_time or src.mtime
     except FileNotFoundError:
         if not (dest_par := dest.shead) or os.path.exists(dest_par):
@@ -348,7 +342,7 @@ def _retry(operation: Callable[..., _T], from_path: _Path, to_path: _Path) -> _T
     folder."""
     try:
         return operation(from_path, to_path)
-    except OSError: # reflink may raise OSError instead of FileNotFoundError
+    except FileNotFoundError:
         to_path.head.makedirs()
         return operation(from_path, to_path)
 
@@ -391,9 +385,7 @@ def __copy_or_move(sources_dests: dict[_Path, _Path | Iterable[_Path]],
                         # a directory, this is always the case
                         shutil.move(src_path, to_path)
                     else:
-                        copy_op = partial(shutil.copytree,
-                            copy_function=copy_or_reflink2)
-                        _retry(copy_op, src_path, to_path)
+                        _retry(shutil.copytree, src_path, to_path)
                     operation_results[from_path_s] = to_path_s
             elif src_path.is_file():
                 # Copying a file: check for collisions if the user wants
@@ -406,7 +398,7 @@ def __copy_or_move(sources_dests: dict[_Path, _Path | Iterable[_Path]],
                         if not ask_confirm(parent, msg, _('Overwrite file?')):
                             continue
                 # Perform the copy/move
-                _retry(shutil.move if should_move else copy_or_reflink2,
+                _retry(shutil.move if should_move else shutil.copy2,
                        src_path, to_path)
                 operation_results[from_path_s] = to_path_s
             else:

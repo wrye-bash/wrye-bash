@@ -18,8 +18,6 @@ packaging==26.0
 pyfiglet==1.0.4
 # For PDF support in the doc browser
 PyMuPDF==1.27.2.2
-# For reflink copies (does not support Windows/ReFS yet)
-reflink==0.2.2; sys_platform != 'win32'
 # For various Internet-based functionality
 requests[use_chardet_on_py3]==2.33.0
 # For sending files to the recycle bin on non-Windows platforms
