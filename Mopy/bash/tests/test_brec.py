@@ -21,19 +21,20 @@
 #
 # =============================================================================
 """Tests for the records - mostly the strings and the headers for now."""
+import copy
 import io
+import re
 from types import SimpleNamespace
 
 import pytest
 
 from .. import bass, paths
-from ..bolt import ChardetStr, PathStr, PluginStr, struct_pack, \
+from ..bolt import ChardetStr, PathStr, PluginStr, RawStr, struct_pack, \
     structs_cache
-from ..bosh.cosaves import _CosaveStr
-from ..bosh.save_headers import _PcNameStr
-from ..brec import ZERO_FID, AutoFixedString, FormId, MelEdid, MelGroup, \
-    MelPath, MelPaths, MelRecord, MelString, MobObjects, ModReader, \
-    MreRecord, RecHeader, RecordHeader, ShortFidWriteContext, unpack_header
+from ..brec import ZERO_FID, AutoFixedString, FormId, MelBounds, MelEdid, \
+    MelGroup, MelPath, MelPaths, MelRecord, MelString, MobObjects, ModReader, \
+    MreRecord, RecHeader, RecordHeader, ShortFidWriteContext, Subrecord, \
+    unpack_header
 from ..game.oblivion.records import MreTes4
 from ..game.skyrim.records import MreDobj
 from ..paths import GPath
@@ -61,13 +62,11 @@ def test_edit_plugin_header(monkeypatch, tmp_path):
     for _sub_sig, sub_data in subrecords:
         assert edits.get(sub_data, sub_data) in out.getvalue()
 
-def _all_subclasses(cls):
-    return {cls}.union(*map(_all_subclasses, cls.__subclasses__()))
+@pytest.fixture(autouse=True)
+def _cp1252(monkeypatch):
+    monkeypatch.setattr(paths, 'pluginEncoding', 'cp1252')
 
 class TestPluginStrings:
-    _raw_strings = (b'', b'abc', b'ABC', b'a\nbc', b'a\r\nbc', b'abc\x00',
-                    b'\xe9t\xe9', b'\xc9t\xe9', b'\xe9T\xe9')
-
     _japanese = 'アーケイの祝福を受けた剣'
 
     @pytest.mark.parametrize('encoding, raw, uni_str, dumped', [
@@ -115,28 +114,92 @@ class TestPluginStrings:
         assert mel_obj.mod_path == 'armor\\iron.NIF'
         assert mel_obj.anims == ['a.kf', 'B.kf']
 
-    @pytest.mark.parametrize('encoding', ['cp1252', 'cp1251', 'cp932', None])
-    def test_compare_bytes(self, monkeypatch, encoding):
-        """Comparing the bytes must give the same results as decoding them."""
-        monkeypatch.setattr(paths, 'pluginEncoding', encoding)
-        def _new(cls, raw): # the translated strings are created from a str
-            return cls(raw.decode('cp1252') if cls is translated else raw)
-        translated = ModReader._TranslatedPluginStr
-        str_types = _all_subclasses(PluginStr)
-        assert {_CosaveStr, _PcNameStr, translated} < str_types
-        text = {(cls, raw): str(_new(cls, raw)) for cls in str_types for raw in
-                self._raw_strings}
-        for (cls, raw), cls_text in text.items():
-            for other in {cls, PluginStr, PathStr}:
-                for other_raw in self._raw_strings:
-                    exp = cls_text, text[other, other_raw]
-                    if cls._ci_comparison or other._ci_comparison:
-                        exp = [t.lower() for t in exp]
-                    ours, theirs = _new(cls, raw), _new(other, other_raw)
-                    msg = f'{ours!r}, {theirs!r}'
-                    assert (ours == theirs) is (exp[0] == exp[1]), msg
-                    assert (ours != theirs) is (exp[0] != exp[1]), msg
-                    assert (ours < theirs) is (exp[0] < exp[1]), msg
+_test_group = MelGroup('test_group', MelEdid(), MelPaths(b'KFFZ', 'anims'))
+_eid_el, _anims_el = _test_group.elements
+
+def _load(element, raw_bytes):
+    mel_obj = _test_group.mel_object_type()
+    with ModReader('test.esp', io.BytesIO(raw_bytes)) as ins:
+        element.load_mel(mel_obj, ins, element.mel_sig, len(raw_bytes))
+    return mel_obj
+
+def _dump(element, mel_obj):
+    element.dumpData(mel_obj, out := io.BytesIO())
+    return out.getvalue()[Subrecord.sub_header_size:]
+
+def _stored(element, mel_obj):
+    return getattr(type(mel_obj), element.attr).peek(mel_obj)
+
+class TestLazyStrings:
+    @pytest.mark.parametrize('raw_bytes', [b'IronSword\x00', b'Caf\xe9\x00',
+        b'a\nb \r\n \x00', # don't normalize the newlines
+        b'a\x81\x8d\x90b\x00']) # can't be decoded in cp1252
+    def test_decode_on_access(self, raw_bytes):
+        """Only decode if asked to and don't let this affect the dump."""
+        mel_obj = _load(_eid_el, raw_bytes)
+        assert _dump(_eid_el, mel_obj) == raw_bytes
+        obj_copy = copy.deepcopy(mel_obj)
+        for o in (mel_obj, obj_copy):
+            assert o.has_mel_data()
+            assert type(_stored(_eid_el, o)) is RawStr
+        assert isinstance(mel_obj.eid, str)
+        assert mel_obj.eid is mel_obj.eid # decoded once
+        assert type(_stored(_eid_el, obj_copy)) is RawStr
+        assert _dump(_eid_el, mel_obj) == raw_bytes
+        assert mel_obj.eid == obj_copy.eid
+
+    def test_set(self):
+        mel_obj = _load(_eid_el, b'Caf\xe9\x00')
+        mel_obj.eid += '\n\xe9' # a plain str, encoded on dump
+        assert _dump(_eid_el, mel_obj) == b'Caf\xe9\n\xe9\x00'
+        mel_obj.eid = None
+        assert _dump(_eid_el, mel_obj) == b''
+        del mel_obj.eid # back to the default
+        assert mel_obj.eid is None
+
+    def test_missing(self):
+        """Fall back to the defaults, see GetAttrer."""
+        mel_obj = _test_group.mel_object_type()
+        assert mel_obj.eid is None
+        assert mel_obj.anims == []
+        assert not mel_obj.has_mel_data()
+
+    def test_copy_missing_group(self):
+        """The copy must not get the groups that the original lacks, we would
+        dump their required subrecords."""
+        outer = MelGroup('outer', MelBounds(is_required=True))
+        mel_obj = outer.mel_object_type()
+        for obj in (mel_obj, copy.copy(mel_obj), copy.deepcopy(mel_obj)):
+            assert not obj.has_mel_data()
+
+    def test_string_list(self, monkeypatch):
+        mel_obj = _load(_anims_el, raw_bytes := b'A.kf\x00b\xe9.kf\x00\x00')
+        assert _dump(_anims_el, mel_obj) == raw_bytes
+        mel_obj.anims.append('c.kf')
+        assert mel_obj.anims == ['a.kf', 'B\xe9.kf', 'c.kf'] # ignores the case
+        assert _dump(_anims_el, mel_obj) == \
+               b'A.kf\x00b\xe9.kf\x00c.kf\x00\x00'
+        monkeypatch.setattr(paths, 'pluginEncoding', 'utf-8')
+        mel_obj = _load(_anims_el, raw_bytes)
+        assert _dump(_anims_el, mel_obj) == b'A.kf\x00b\xc3\xa9.kf\x00\x00'
+
+class TestPluginStr:
+    def test_is_a_str(self):
+        """The code using the strings must not need to convert them."""
+        pstr = PluginStr(b'Caf\xe9\x00\x00')
+        assert re.sub('Caf', 'caf', pstr) == 'caf\xe9'
+        assert ', '.join([pstr, pstr]) == 'Caf\xe9, Caf\xe9'
+        assert 'Caf\xe9s'.startswith(pstr)
+        assert type(pstr.lower()) is str
+        assert pstr.raw == b'Caf\xe9'
+
+    @pytest.mark.parametrize('uni_str', ['abc', 'Caf\xe9', '\u041c\u043e'])
+    def test_from_unicode(self, uni_str):
+        for str_type in (PluginStr, PathStr):
+            pstr = str_type.from_unicode(uni_str)
+            assert str(pstr) == uni_str
+            assert pstr.raw.decode(pstr.encoding) == uni_str
+            assert str_type.from_unicode(pstr).raw == pstr.raw
 
 class TestPluginHeader:
     @pytest.fixture
@@ -153,6 +216,12 @@ class TestPluginHeader:
         assert plugin_header.description == 'a\nb \xf1'
         plugin_header.dumpData(out := io.BytesIO())
         assert b'a\r\nb \xf1\x00' in out.getvalue()
+
+    def test_set_author(self, plugin_header):
+        plugin_header.author = 'Caf\xe9\n'
+        assert plugin_header.author == 'Caf\xe9'
+        plugin_header.dumpData(out := io.BytesIO())
+        assert b'Caf\xe9\x00' in out.getvalue()
 
     def test_keep_newlines(self, monkeypatch, plugin_header):
         """Dump the author and the description as we read them - converting the

@@ -32,7 +32,7 @@ from . import utils_constants
 from .utils_constants import FID, ZERO_FID, FormId, group_types, int_unpacker
 from .. import bush
 from ..bolt import sig_to_str, struct_pack, struct_unpack, structs_cache, \
-    PluginStr
+    RawStr
 from ..paths import FName
 from ..exception import ModError, ModReadError, ModSizeError, StateError
 from ..game import ObjectIndexRange
@@ -344,25 +344,6 @@ class ModReader(_FormIdReadContext):
             raise ModSizeError(self.inName, debug_strs, (target_size,), size)
         return self.ins.read(size)
 
-    class _TranslatedPluginStr(PluginStr):
-        """Comes decoded from the string tables - only encode it on dump."""
-        _compare_bytes = False # we have none
-
-        def __new__(cls, decoded_string):
-            new_str = super().__new__(cls)
-            new_str._decoded_str = decoded_string
-            return new_str
-
-        def __bool__(self): # we have no bytes
-            return bool(self._decoded_str)
-
-        def __repr__(self):
-            return f'{type(self).__name__}({self._decoded_str!r})'
-
-        def reencode(self, target_encoding, maxSize=None, minSize=0):
-            return PluginStr.from_unicode(self._decoded_str,
-                target_encoding).reencode(target_encoding, maxSize, minSize)
-
     def readLString(self, size, *debug_strs, __unpacker=int_unpacker):
         """Read translatable string. If the mod has STRINGS files, this is a
         uint32 to lookup the string in the string table. Otherwise, this is a
@@ -372,10 +353,10 @@ class ModReader(_FormIdReadContext):
                 endPos = self.ins.tell() + size
                 raise ModReadError(self.inName, debug_strs, endPos, self.size)
             id_, = self.unpack(__unpacker, 4, *debug_strs)
-            return ModReader._TranslatedPluginStr(
-                self.strings.get(id_, 'LOOKUP FAILED!') if id_ else '')
+            if id_ == 0: return ''
+            return self.strings.get(id_, 'LOOKUP FAILED!') #--Same as Skyrim
         else:
-            return PluginStr(self.read(size, *debug_strs))
+            return RawStr(self.read(size, *debug_strs))
 
     def unpack(self, struct_unpacker, size, *debug_strs):
         """Read size bytes from the file and unpack according to format of

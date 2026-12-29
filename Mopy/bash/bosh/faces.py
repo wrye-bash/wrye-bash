@@ -162,9 +162,9 @@ class PCFaces(object):
             saveFile = SaveFile(saveInfo)
             saveFile.load()
         face = PCFaces.PCFace()
-        pc_name = saveFile.header.pc_name_pstr
+        pc_name = saveFile.header.pc_name_pstr.raw
         # the header guesses the encoding, here it is the one of the plugins
-        face.pcName = PluginStr(pc_name[:])
+        face.pcName = PluginStr(pc_name)
         face.face_masters = saveFile._masters
         #--Player ACHR
         record = saveFile.fid_recNum.get(0x14)
@@ -277,7 +277,7 @@ class PCFaces(object):
         oldRecord = saveFile.fid_recNum.get(0x14)
         oldData = oldRecord[-1]
         namePos = PCFaces.save_getNamePos(saveFile.fileInfo.fn_key, oldData,
-                                          saveFile.header.pc_name_pstr)
+                                          saveFile.header.pc_name_pstr.raw)
         buff.write(oldData)
         #--Modify buffer with face data.
         buff.seek(namePos-542)
@@ -297,12 +297,12 @@ class PCFaces(object):
         else:
             buff.seek(1,1)
         #--Name?
-        len_bytes = len(saveFile.header.pc_name_pstr) + 2
+        len_bytes = len(saveFile.header.pc_name_pstr.raw) + 2
         if pcf_flags.pcf_name and face.pcName: # the npc may have no name
             postName = buff.getvalue()[buff.tell() + len_bytes:]
             # set pc_name_pstr to the encoded face.pcName
             saveFile.header.pcName = face.pcName
-            pack_bzstr8(buff, saveFile.header.pc_name_pstr)
+            pack_bzstr8(buff, saveFile.header.pc_name_pstr.raw)
             buff.write(postName)
             buff.truncate() # the new name may be shorter
             buff.seek(-len(postName), 1)
@@ -355,7 +355,7 @@ class PCFaces(object):
         record = saveFile.fid_recNum.get(0x14)
         data = record[-1]
         namePos = PCFaces.save_getNamePos(saveInfo.fn_key, data,
-                                          saveFile.header.pc_name_pstr)
+                                          saveFile.header.pc_name_pstr.raw)
         raceRef,hairRef = struct_unpack(u'2I', data[namePos-22:namePos-14])
         if hairRef != 0: return False
         raceForm = raceRef and saveFile.fids[raceRef]
@@ -399,7 +399,7 @@ class PCFaces(object):
         #--Tes4
         tes4 = modFile.tes4
         if not tes4.author:
-            tes4.author = b'[wb]'
+            tes4.author = '[wb]'
         if not tes4.description:
             tes4.description = _(u'Face dump from save game.')
         if bush.game.master_file not in tes4.masters_paths:
@@ -409,8 +409,8 @@ class PCFaces(object):
         npcEids = {r.eid for r in modFile.tops[b'NPC_'].iter_records(
             skip_flagged=False)}
         eidForm = u''.join(('sg', bush.game.raceShortNames.get(face.race, 'Unk'),
-            (face.gender and 'a' or 'u'),
-            re.sub(r'\W', '', str(face.pcName)), '%02d'))
+            (face.gender and 'a' or 'u'), re.sub(r'\W', '', face.pcName),
+            '%02d'))
         count,eid = 0, eidForm % 0
         while eid in npcEids:
             count += 1

@@ -32,7 +32,8 @@ from .utils_constants import FID, ZERO_FID, get_structs, int_unpacker, null1, \
     GetAttrer, SlottedType
 from .. import bolt, exception, paths
 from ..bolt import Rounder, attrgetter_cache, sig_to_str, struct_calcsize, \
-    struct_error, structs_cache, PathStr, PluginStr
+    struct_error, structs_cache, PathStr, PluginStr, RawStr
+from ..paths import _encode_complex_string
 
 #------------------------------------------------------------------------------
 class _MelObjectType(SlottedType):
@@ -63,9 +64,9 @@ class MelObject(GetAttrer, metaclass=_MelObjectType):
         """Return True if any of our attributes was loaded or set. GetAttrer
         creates us empty for a group the record lacks, so this tells what
         hasattr(record, group_attr) used to."""
-        for a in self.__slots__:
+        for slot_get in self._slot_getters.values():
             try:
-                v = object.__getattribute__(self, a) # bypass GetAttrer
+                v = slot_get(self) # bypass GetAttrer, don't decode strings
             except AttributeError:
                 continue
             if isinstance(v, MelObject): # an empty one does not count
@@ -635,7 +636,7 @@ class MelSimpleGroups(MelGroups):
 class _MelString(MelBase):
     """Represents a mod record string element. Will use paths.pluginEncoding."""
     encoding: str | None = None # None -> default to paths.pluginEncoding
-    _wrapper_bytes_type = PluginStr
+    _str_type = PluginStr
 
     def __init__(self, mel_sig: bytes, attr: str, *,
             maxSize: int | None = None, minSize: int | None = None,
@@ -644,20 +645,41 @@ class _MelString(MelBase):
         self.maxSize = maxSize
         self.minSize = minSize
 
+    def getDefaulters(self, mel_set_instance):
+        super().getDefaulters(mel_set_instance)
+        mel_set_instance.str_decoders[self.attr] = self._decode
+
+    def _decode(self, raw_str): return self._str_type(raw_str)
+
     def load_bytes(self, ins, size_, *debug_strs):
-        return self._wrapper_bytes_type(ins.read(size_, *debug_strs))
+        return RawStr(ins.read(size_, *debug_strs))
+
+    def _peek(self, record):
+        """Get the attribute to dump - a RawStr if nobody asked for it yet, see
+        StrSlot, unless it may not be in the encoding of the plugins."""
+        try:
+            val = getattr(type(record), self.attr).peek(record)
+        except AttributeError: # not set
+            return getattr(record, self.attr)
+        if type(val) is RawStr and paths.pluginEncoding and not val.isascii():
+            return self._decode(val)
+        return val
 
     def pack_subrecord_data(self, record):
         """Write out a string subrecord, properly encoding it beforehand and
         respecting maxSize, minSize if they are set."""
-        pstr = super().pack_subrecord_data(record)
+        pstr = self._peek(record)
         # Null terminator is accounted for in _dump_bytes
         return None if pstr is None else self._encoded(pstr)
 
     def _encoded(self, pstr: PluginStr | str):
-        if isinstance(pstr, str): # the patchers and parsers set those
-            pstr = self._wrapper_bytes_type.from_unicode(pstr)
-        return pstr.reencode(paths.pluginEncoding, self.maxSize, self.minSize)
+        if type(pstr) is RawStr: # nobody asked for it
+            return pstr.partition(null1)[0].ljust(self.minSize or 0, null1)
+        if isinstance(pstr, PluginStr): # as we read it
+            return pstr.reencode(paths.pluginEncoding, self.maxSize,
+                                 self.minSize)
+        return _encode_complex_string(pstr, self.maxSize, self.minSize,
+            paths.pluginEncoding or 'cp1252') # as from_unicode
 
 #------------------------------------------------------------------------------
 class MelFixedString(_MelString):
@@ -680,7 +702,7 @@ class MelString(_MelString):
 class MelPath(MelString):
     """The path of a file, relative to one of the game folders - the only
     strings we compare ignoring the case, see PathStr."""
-    _wrapper_bytes_type = PathStr
+    _str_type = PathStr
 
 #------------------------------------------------------------------------------
 class MelLString(MelString):
@@ -695,21 +717,22 @@ class MelStrings(MelString):
 
     def getDefaulters(self, mel_set_instance):
         mel_set_instance.listers.add(self.attr)
+        mel_set_instance.str_decoders[self.attr] = self._decode
 
-    def load_mel(self, record, ins, sub_type, size_, *debug_strs):
+    def _decode(self, raw_str):
         """>>>b'b\0a\0'.rstrip(b'\0').split(b'\0')
            ['b', 'a']"""
-        value = [self._wrapper_bytes_type(x) for x in
-                 ins.read(size_, *debug_strs).rstrip(null1).split(null1)]
-        setattr(record, self.attr, value)
+        return [self._str_type(x) for x in
+                raw_str.rstrip(null1).split(null1)]
 
     def pack_subrecord_data(self, record):
         """Writes out a strings array subrecord, encoding and adding a null
         terminator to each string separately."""
-        if not (strings := getattr(record, self.attr)):
+        if not (strings := self._peek(record)):
             # Don't dump out a pointless terminator when we have zero strings
             return
-        str_data = null1.join(map(self._encoded, strings))
+        str_data = strings.rstrip(null1) if type(strings) is RawStr else \
+            null1.join(map(self._encoded, strings))
         if not str_data:
             # Similarly, don't dump out a pointless terminator just because the
             # plugin we read it from had a pointless terminator
@@ -721,7 +744,7 @@ class MelStrings(MelString):
 
 class MelPaths(MelStrings):
     """Represents array of file names - see MelPath."""
-    _wrapper_bytes_type = PathStr
+    _str_type = PathStr
 
 #------------------------------------------------------------------------------
 class MelStruct(MelBase):

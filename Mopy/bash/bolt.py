@@ -323,166 +323,116 @@ class CIstr(str):
     def __repr__(self):
         return f'{type(self).__name__}({super(CIstr, self).__repr__()})'
 
-class PluginStr(bytes):
-    """Plugin string - decode/rstrip when needed in comparisons. Base class
-    will use paths.pluginEncoding for decoding. The case matters, but for the
-    paths - see PathStr."""
-    _preferred_encoding = None
-    # Nonempty __slots__ does not work for classes derived from
-    # "variable-length" built-in types such as long, str and tuple.
-    _avoid_encodings = {'utf8', 'utf-8'}
-    _ci_comparison = False
-    _compare_bytes = True # False if our text is not just the decoded bytes
-    _min_size = 0 # FIXME rename
-
-    def __new__(cls, byte_str=b''):
-        # c-strings - drop the null terminator(s) and what follows, dumping
-        # adds one back. This way empty strings are falsy and len works
-        new_str = super().__new__(cls, byte_str.partition(b'\x00')[0])
-        if isinstance(byte_str, PluginStr): # don't guess its encoding again
-            new_str._preferred_encoding = byte_str._preferred_encoding
-        return new_str
+class RawStr(bytes):
+    """The bytes of a plugin string that nobody asked for yet - see
+    brec.utils_constants.StrSlot."""
+    __slots__ = ()
 
     def __copy__(self): return self # immutable
     def __deepcopy__(self, memodict={}): return self
 
-    @property
-    def preferred_encoding(self):
-        return self._preferred_encoding or paths.pluginEncoding
+class PluginStr(str):
+    """A str that remembers the bytes it was decoded from, so that we dump
+    those unless the string really changed. Any str operation returns a plain
+    str - those are encoded on dump."""
+    __slots__ = ('_raw', 'encoding')
+    _avoid_encodings = {'utf8', 'utf-8'}
+    _null_terminated = True
+
+    def __new__(cls, byte_str=b'', encoding=None):
+        if cls._null_terminated: # dumping adds the terminator back
+            byte_str = byte_str.partition(b'\x00')[0]
+        uni_str, encoding = decode_lines(byte_str,
+            encoding or cls.get_encoding(), cls._avoid_encodings)
+        new_str = super().__new__(cls, cls._normalize(uni_str))
+        new_str.encoding = encoding
+        # save some memory, we can get the bytes of the ascii ones back
+        same_len = len(new_str) == len(byte_str)
+        new_str._raw = None if encoding == 'ascii' and same_len else byte_str
+        return new_str
 
     @property
-    def _decoded(self):
-        """Keep the encoding used by the decoder - if self.preferred_encoding
-        is None or decoder failed with it it will fallback to chardet."""
-        try:
-            return self._decoded_str
-        except AttributeError:
-            self._decode()
-            return self._decoded_str
+    def raw(self):
+        return self.encode('ascii') if self._raw is None else self._raw
 
-    def _decode(self):
-        # it may happen to have more than one null terminator
-        self._decoded_str, self._preferred_encoding = decode_lines(
-            self.rstrip(b'\x00'), self.preferred_encoding,
-            self._avoid_encodings)
+    @classmethod
+    def get_encoding(cls):
+        """The encoding to try first, None for automatic detection."""
+        return paths.pluginEncoding
 
-    @property
-    def encoding(self):
-        """The encoding our bytes are in - we must decode them to find out."""
-        if not hasattr(self, '_decoded_str'): self._decode() # sets it
-        return self._preferred_encoding
-
-    @property
-    def _cmp_key(self):
-        return self._decoded.lower() if self._ci_comparison else self._decoded
-
-    @property
-    def _lower(self): # FName uses this to compare with us
-        return self._decoded.lower()
-
-    def lower(self): # bytes.lower() is only about ascii
-        return self._decoded.lower()
+    @staticmethod
+    def _normalize(uni_str):
+        """Override to edit the decoded string - won't affect the bytes."""
+        return uni_str
 
     def reencode(self, target_encoding, maxSize=None, minSize=0):
-        """Decode then reencode the bytes if they are not in target_encoding -
-        None means keep them as they are. Keep them also if target_encoding
-        can't encode our text, any other encoding is garbage for the game."""
-        if target_encoding and not self.isascii() and (
-                self.encoding != target_encoding):
+        """Encode us if our bytes are not in target_encoding - None means keep
+        them as they are. Keep them also if target_encoding can't encode us,
+        any other encoding is garbage for the game."""
+        if target_encoding and self.encoding not in ('ascii', target_encoding):
             try:
-                self._decoded.encode(target_encoding)
-                return _encode_complex_string(self._decoded, maxSize, minSize,
+                self.encode(target_encoding)
+                return _encode_complex_string(self, maxSize, minSize,
                                               target_encoding)
             except UnicodeEncodeError: pass
-        byte_str = self
-        if maxSize is not None and len(self) > maxSize:
-            byte_str = truncate_encoded(self, maxSize, self.encoding)
+        byte_str = truncate_encoded(self.raw, maxSize, self.encoding)
         return byte_str.ljust(minSize or 0, b'\x00')
 
     @classmethod
     def from_unicode(cls, uni_str, force_encoding=None):
-        byte_str, encoding = encoder(uni_str, returnEncoding=True,
-            firstEncoding=force_encoding or cls._preferred_encoding or
-                paths.pluginEncoding or 'cp1252') # as in plugins.txt
-        new_str = cls(byte_str)
-        if encoding: # None if we were passed bytes
-            new_str._preferred_encoding = encoding # don't guess it later
-        return new_str
+        """Encode uni_str right away - for those we need the bytes of."""
+        if isinstance(uni_str, PluginStr): # we have those already
+            return cls(uni_str.raw, uni_str.encoding)
+        return cls(*encoder(uni_str, returnEncoding=True,
+            firstEncoding=force_encoding or paths.pluginEncoding or
+                          'cp1252')) # as in plugins.txt
 
-    #--Hash/Compare
-    def __hash__(self):
-        return hash(self._cmp_key)
-    def _cmp_keys(self, other):
-        """Return what to compare for self and other, None if we can't. Decode
-        only if we must: ascii bytes compare as their text does, and the same
-        bytes in the same encoding are the same text."""
-        ignore_case = self._ci_comparison
-        if isinstance(other, PluginStr):
-            ignore_case = ignore_case or other._ci_comparison
-            if self._compare_bytes and other._compare_bytes and (
-                    (self.isascii() and other.isascii()) or
-                    (bytes.__eq__(self, other) and
-                     self.preferred_encoding == other.preferred_encoding)):
-                key, other_key = self[:], other[:] # plain bytes
-            else:
-                key, other_key = self._decoded, other._decoded
-        elif isinstance(other, str):
-            key, other_key = self._decoded, other
-        else: return None
-        return (key.lower(), other_key.lower()) if ignore_case else (
-            key, other_key)
+    def __copy__(self): return self # immutable
+    def __deepcopy__(self, memodict={}): return self
+    def __reduce__(self): # convert to a plain string on saving
+        return str, (str(self),)
 
+class PathStr(PluginStr):
+    """Compares case insensitive with any str, as FName does - for paths and
+    the like."""
+    __slots__ = ()
+
+    def __hash__(self): return hash(self.lower())
     def __eq__(self, other):
-        keys = self._cmp_keys(other)
-        return NotImplemented if keys is None else keys[0] == keys[1]
+        return self.lower() == other.lower() if isinstance(
+            other, str) else NotImplemented
     def __ne__(self, other):
-        keys = self._cmp_keys(other)
-        return NotImplemented if keys is None else keys[0] != keys[1]
+        return self.lower() != other.lower() if isinstance(
+            other, str) else NotImplemented
     def __lt__(self, other):
-        keys = self._cmp_keys(other)
-        return NotImplemented if keys is None else keys[0] < keys[1]
+        return self.lower() < other.lower() if isinstance(
+            other, str) else NotImplemented
     def __ge__(self, other):
-        keys = self._cmp_keys(other)
-        return NotImplemented if keys is None else keys[0] >= keys[1]
+        return self.lower() >= other.lower() if isinstance(
+            other, str) else NotImplemented
     def __gt__(self, other):
-        keys = self._cmp_keys(other)
-        return NotImplemented if keys is None else keys[0] > keys[1]
+        return self.lower() > other.lower() if isinstance(
+            other, str) else NotImplemented
     def __le__(self, other):
-        keys = self._cmp_keys(other)
-        return NotImplemented if keys is None else keys[0] <= keys[1]
-    #--repr
-    def __repr__(self):
-        return u'%s(%s)' % (type(self).__name__, super(PluginStr, self).__repr__())
-    def __str__(self):
-        return self._decoded
-    def __format__(self, format_spec):
-        return format(self._decoded, format_spec)
+        return self.lower() <= other.lower() if isinstance(
+            other, str) else NotImplemented
 
 class ChardetStr(PluginStr):
     """Use if you want automatic encoding detection - slow! As this is just a
     guess always dump the bytes we read, else we may edit the text."""
+    __slots__ = ()
 
-    @property
-    def preferred_encoding(self):
-        return self._preferred_encoding # None == automatic detection
+    @classmethod
+    def get_encoding(cls): return None
 
     def reencode(self, target_encoding, maxSize=None, minSize=0):
         return super().reencode(None, maxSize, minSize)
 
-class PathStr(PluginStr):
-    """The path or the name of a file - ignore its case, as FName does."""
-    _ci_comparison = True
-
 class StripNewlines(PluginStr):
     """Removes all newlines (whether they are in LF, CR-LF or CR form) from
     the decoded string."""
-    _compare_bytes = False
-
-    def _decode(self):
-        # in addition to super remove all newlines
-        super(StripNewlines, self)._decode()
-        # todo would (r)strip suffice??
-        self._decoded_str = remove_newlines(self._decoded_str)
+    __slots__ = ()
+    _normalize = staticmethod(remove_newlines)
 
 class LowerDict(dict):
     """Dictionary that transforms its keys to CIstr instances.

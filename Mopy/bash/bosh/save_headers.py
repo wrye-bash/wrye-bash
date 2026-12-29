@@ -53,8 +53,9 @@ from ..exception import SaveHeaderError
 from ..paths import FName, Path
 from ..plugin_types import PluginFlag
 
-class _SaveMasterStr(MasterStr): pass
+class _SaveMasterStr(MasterStr): __slots__ = ()
 class _PcNameStr(StripNewlines, ChardetStr):
+    __slots__ = ()
     _avoid_encodings = set() # the newer games may use utf-8
 
 # Utilities -------------------------------------------------------------------
@@ -70,11 +71,11 @@ def _skip_str16(ins):
     ins.seek(unpack_short(ins), 1)
 def _write_s16_list(out, master_bstrs):
     for master_bstr in master_bstrs:
-        pack_short(out, len(master_bstr))
-        out.write(master_bstr.reencode(None))
-def _pack_str8_1(out, val): # TODO: val = val.reencode(...)
-    pack_bzstr8(out, val)
-    return len(val) + 2
+        pack_short(out, len(master_bstr.raw))
+        out.write(master_bstr.raw)
+def _pack_str8_1(out, val):
+    pack_bzstr8(out, val.raw)
+    return len(val.raw) + 2
 
 def _to_paths(masters: list[_SaveMasterStr]) -> list[FName]:
     return [FName(str(m)) for m in masters]
@@ -307,7 +308,7 @@ class SaveFileHeader(object):
 
     @property
     def pcName(self):
-        return self.pc_name_pstr._decoded
+        return self.pc_name_pstr
 
     @pcName.setter
     def pcName(self, new_name):
@@ -389,7 +390,7 @@ class SaveFileHeader(object):
         _write_s16_list(out, self.masters)
 
     def _master_block_size(self):
-        return 1 + sum(len(x) + 2 for x in self._save_masters)
+        return 1 + sum(len(x.raw) + 2 for x in self._save_masters)
 
 class OblivionSaveHeader(SaveFileHeader):
     save_magic = b'TES4SAVEGAME'
@@ -405,8 +406,7 @@ class OblivionSaveHeader(SaveFileHeader):
         'header_version': (pack_int, unpack_int),
         'header_size':    (pack_int, unpack_int),
         'saveNum':        (pack_int, unpack_int),
-        'pc_name_pstr':         (lambda out, x: _pack_str8_1(
-           out, x.reencode(None)), unpack_str8),
+        'pc_name_pstr':   (_pack_str8_1, unpack_str8),
         'pcLevel':        (pack_short, unpack_short),
         'pcLocation':     (_pack_str8_1, unpack_str8), # don't reencode
         'gameDays':       (pack_float, unpack_float),
@@ -432,7 +432,7 @@ class OblivionSaveHeader(SaveFileHeader):
     def __write_masters_ob(self, out):
         pack_byte(out, len(self.masters))
         for master_bstr in self.masters:
-            pack_str8(out, master_bstr.reencode(None))
+            pack_str8(out, master_bstr.raw)
 
     def dump_header(self, out):
         out.write(self.__class__.save_magic)
@@ -529,7 +529,7 @@ class _AEslSaveHeader(SaveFileHeader):
 
     def _master_block_size(self):
         return (2 * len(self._scale_flags()) + 1) + sum(
-            len(x) + 2 for x in self.masters)
+            len(x.raw) + 2 for x in self.masters)
 
 class SkyrimSaveHeader(_AEslSaveHeader):
     """Valid Save Game Versions 8, 9, 12 (?)"""
@@ -903,13 +903,13 @@ class FalloutNVSaveHeader(SaveFileHeader):
         pack_byte(out, len(self._save_masters))
         _pack_c(out, b'|')
         for master_bstr in self._save_masters:
-            pack_short(out, len(master_bstr))
+            pack_short(out, len(master_bstr.raw))
             _pack_c(out, b'|')
-            out.write(master_bstr.reencode(None))
+            out.write(master_bstr.raw)
             _pack_c(out, b'|')
 
     def _master_block_size(self):
-        return 2 + sum(len(x) + 4 for x in self._save_masters)
+        return 2 + sum(len(x.raw) + 4 for x in self._save_masters)
 
     def calc_time(self):
         # gameDate format: hours.minutes.seconds
@@ -943,9 +943,10 @@ class MorrowindSaveHeader(SaveFileHeader):
             raise SaveHeaderError(f'Failed to read {self._save_info.abs_path}')
         ##: Figure out where some more of these are (e.g. level)
         self.header_size = save_info.header.header.blob_size
-        self.pc_name_pstr = _PcNameStr(save_info.header.pc_name_pstr)
+        self.pcName = save_info.header.pc_name_pstr # keeps the bytes
         self.pcLevel = 0
-        self.pcLocation = StripNewlines(save_info.header.curr_cell)
+        self.pcLocation = StripNewlines.from_unicode(
+            save_info.header.curr_cell)
         self.gameDays = self.gameTicks = 0
         self.masters = save_info.masterNames[:]
         self.pc_curr_health = save_info.header.pc_curr_health

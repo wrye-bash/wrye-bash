@@ -43,7 +43,7 @@ from .utils_constants import FID, FormId, gen_coed_key
 from .. import bass, bolt, bush, paths
 from ..bolt import ChardetStr, Flags, PathStr, flag, remove_newlines, \
     to_unix_newlines
-from ..paths import FName, decoder, to_win_newlines
+from ..paths import FName, decode_lines, to_win_newlines
 
 #------------------------------------------------------------------------------
 # Mixins ----------------------------------------------------------------------
@@ -73,12 +73,27 @@ class AMreActor(AMreWithItems):
                          f.faction.mod_fn in keep_plugins]
 
 # PluginStr overrides
+@cache # adding or removing the file must not change the name
+def _master_encoding(master_bstr: bytes) -> str | None:
+    """Decode the masters of plugins and saves as cp1252, as the names in
+    plugins.txt. A plugin with some other name can't be active, but find it if
+    we have it, else use the encoding in the settings."""
+    if master_bstr.isascii(): return 'cp1252'
+    for encoding in ('cp1252', paths.pluginEncoding, None): # None: detect it
+        other_name, encoding = decode_lines(master_bstr, encoding,
+                                            ('utf8', 'utf-8'))
+        mod_path = bass.dirs['mods'].join(other_name)
+        if mod_path.is_file() or mod_path.ghost.is_file():
+            return encoding
+    return paths.pluginEncoding or 'cp1252'
+
 class MasterStr(ChardetStr, PathStr):
     """The name of a master of a plugin or a save."""
+    __slots__ = ()
 
-    def _decode(self):
-        if self._preferred_encoding: super()._decode() # we encoded it
-        else: self._decoded_str = str(decode_master(self[:])) # drop our type
+    def __new__(cls, byte_str=b'', encoding=None):
+        return super().__new__(cls, byte_str, encoding or
+                               _master_encoding(byte_str.partition(b'\0')[0]))
 
 class _AMelAppend(MelBase):
     """Mixin for elements that append what they load to a list attribute."""
@@ -91,7 +106,11 @@ class _AMelAppend(MelBase):
             self.load_bytes(ins, size_, *debug_strs))
 
 class _MelMaster(_AMelAppend, MelString):
-    _wrapper_bytes_type = MasterStr
+    _str_type = MasterStr
+
+    def load_bytes(self, ins, size_, *debug_strs):
+        # always needed, plus only the attributes decode lazily, not lists
+        return self._decode(super().load_bytes(ins, size_, *debug_strs))
 
 class _MelMasterSize(_AMelAppend, MelULong64): pass
 
@@ -198,21 +217,6 @@ class AMreGlob(MelRecord):
     )
 
 #------------------------------------------------------------------------------
-@cache # adding or removing the file must not change the name
-def decode_master(master_bstr: bytes, *, __avoid=('utf8', 'utf-8')) -> FName:
-    """Decode the name of a master of a plugin or a save as cp1252, as the
-    names in plugins.txt. A plugin with some other name can't be active, but
-    find it if we have it, else use the encoding in the settings."""
-    if master_bstr.isascii(): return FName(master_bstr.decode('ascii'))
-    for encoding in ('cp1252', paths.pluginEncoding, None): # None: detect it
-        fn_master = FName(decoder(master_bstr, encoding, __avoid))
-        mod_path = bass.dirs['mods'].join(fn_master)
-        if mod_path.is_file() or mod_path.ghost.is_file():
-            return fn_master
-    return FName(decoder(master_bstr, paths.pluginEncoding or 'cp1252',
-                         __avoid))
-
-#------------------------------------------------------------------------------
 class AMreHeader(MelRecord):
     """File header.  Base class for all 'TES4' like records."""
     # Set per game, the value that nextObject defaults to
@@ -244,10 +248,10 @@ class AMreHeader(MelRecord):
     class _MelHeaderStr(MelString):
         """The author and the description - only cut those if we edit them, or
         we may lose the bash tags."""
-        _wrapper_bytes_type = ChardetStr
+        _str_type = ChardetStr
 
         def _encoded(self, pstr):
-            return pstr[:] if isinstance(
+            return pstr.raw if isinstance(
                 pstr, ChardetStr) else super()._encoded(pstr)
 
     class MelAuthor(_MelHeaderStr):
@@ -262,7 +266,7 @@ class AMreHeader(MelRecord):
 
     @property
     def description(self):
-        return to_unix_newlines(str(self.description_pstr or ''))
+        return to_unix_newlines(self.description_pstr or '')
     @description.setter
     def description(self, new_desc):
         if new_desc == self.description: return # keep the bytes
@@ -270,12 +274,11 @@ class AMreHeader(MelRecord):
 
     @property
     def author(self):
-        return remove_newlines(str(self.author_pstr or ''))
+        return remove_newlines(self.author_pstr or '')
     @author.setter
     def author(self, new_author):
         if new_author == self.author: return # keep the bytes
-        self.author_pstr = remove_newlines(new_author) if isinstance(
-            new_author, str) else ChardetStr(new_author) # b'BASHED PATCH' etc
+        self.author_pstr = remove_newlines(new_author)
 
     def loadData(self, ins, endPos, *, file_offset=0):
         """Loads data from input stream - we need to grab the masters as
@@ -743,7 +746,7 @@ class MreGmst(MelRecord):
             'f': MelFloat(b'DATA', 'value'),
             's': MelLString(b'DATA', 'value'),
         }, decider=AttrValDecider(
-            'eid', transformer=lambda e: str(e)[0] if e else 'i'),
+            'eid', transformer=lambda e: e[0] if e else 'i'),
             fallback=MelSInt32(b'DATA', 'value')
         ),
     )

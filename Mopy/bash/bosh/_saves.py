@@ -787,9 +787,9 @@ class Save_NPCEdits(_SaveData):
         self._load_save()
         pc_fid = 7
         npc, version = self.saveFile.get_npc()
-        old_name = self.saveFile.header.pc_name_pstr
+        old_name = self.saveFile.header.pc_name_pstr.raw
         self.saveFile.header.pcName = newName # encodes it
-        npc.full = new_name = self.saveFile.header.pc_name_pstr
+        npc.full = new_name = self.saveFile.header.pc_name_pstr.raw
         # The ACHR record has the name too - we look up the face data by it
         old_bzstr, new_bzstr = (b'%c%b\x00' % (len(name_bytes) + 1, name_bytes)
                                 for name_bytes in (old_name, new_name))

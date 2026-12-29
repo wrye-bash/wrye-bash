@@ -474,14 +474,14 @@ class _WithMastersInfo(FileInfo):
     def _reset_masters(self, good_encodings=frozenset(('ascii', 'cp1252'))): # TODO other "good" ones?
         #--Master Names/Order
         masters_bytestrings = self._get_masters() # type: list[bolt.PluginStr]
-        # decode the strings, setting their preferred_encoding to the one used
+        # the strings remember the encoding we decoded them with
         self.masterNames = tuple(FName('%s' % x) for x in masters_bytestrings)
         try:
             for x in masters_bytestrings:
-                if x.preferred_encoding not in good_encodings:
+                if x.encoding not in good_encodings:
                     # we fell back  to some other encoding to decode - check if
                     # it's encodable in cp1252 # TODO: will mangle it probably
-                    x._decoded.encode('cp1252')
+                    x.encode('cp1252')
             self.has_unicode_masters = False
         except UnicodeEncodeError:
             self.has_unicode_masters = True
@@ -3168,7 +3168,7 @@ class ModInfos(_AFileInfos):
     def create_new_mod(self, mod_fn: str | FName,
             selected: tuple[FName, ...] = (), *,
             wanted_masters: list[FName] | None = None, dir_path=None,
-            author_str=b'', flags_dict=None) -> ModInfo | None:
+            author_str='', flags_dict=None) -> ModInfo | None:
         """Create a new plugin.
 
         :param mod_fn: The name the created plugin will have.
@@ -3211,7 +3211,7 @@ class ModInfos(_AFileInfos):
             modName = f'Bashed Patch, {num}.esp'
             if modName not in self:
                 self.create_new_mod(modName, selected=selected_mods,
-                    wanted_masters=[], author_str=b'BASHED PATCH')
+                    wanted_masters=[], author_str='BASHED PATCH')
                 return FName(modName)
         return None
 

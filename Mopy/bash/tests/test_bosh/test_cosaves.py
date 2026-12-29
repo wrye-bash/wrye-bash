@@ -225,7 +225,7 @@ class Test_xSEPluginChunk(object):
             curr_cosave._read_cosave()
             first_master = curr_cosave.get_master_list()[0]
             test_mapping = {
-                first_master: _CosaveStr(first_master + b'1')}
+                first_master: _CosaveStr.from_unicode(f'{first_master}1')}
             for pchunk in curr_cosave.cosave_chunks:
                 # Remap by making the first master one byte longer, then
                 # check that the resulting sizes are now >= than before (can't
@@ -279,7 +279,7 @@ class ATest_xSEChunk(object):
 class ATest_xSEModListChunk(ATest_xSEChunk):
     def _get_remapping(self, curr_chunk: _xSEModListChunk) -> dict:
         first_master = curr_chunk.mod_names[0]
-        return {first_master: _CosaveStr(first_master + b'1')}
+        return {first_master: _CosaveStr.from_unicode(f'{first_master}1')}
 
 class Test_xSEChunk_ARVR(ATest_xSEChunk):
     _target_chunk_sig = b'ARVR'
@@ -301,7 +301,7 @@ class Test_xSEChunk_PLGN(ATest_xSEChunk):
 
     def _get_remapping(self, curr_chunk: _xSEChunkPLGN) -> dict:
         first_master = curr_chunk.mod_entries[0].mod_name
-        return {first_master: _CosaveStr(first_master + b'1')}
+        return {first_master: _CosaveStr.from_unicode(f'{first_master}1')}
 
 class Test_xSEChunk_STVR(ATest_xSEChunk):
     _target_chunk_sig = b'STVR'
@@ -393,8 +393,7 @@ _bad_sos = (struct.pack('<I2H5I', 1, 21, 4, 1, 1, 0x534F53, 1, 0) + b'ATAD' +
 def test_damaged_cosave(monkeypatch, cosave_type, cosave_data):
     """Mark the cosaves we can't read as deleted, whatever the error - if we
     raise we can't rename the masters of their save anymore."""
-    monkeypatch.setattr(_xSEHeader, 'savefile_tag',
-                        _xSEHeader.savefile_tag[:0])
+    monkeypatch.setattr(_xSEHeader, 'savefile_tag', _CosaveStr(b''))
     with TempFile(bolt_path=True) as cosave_path:
         with open(cosave_path, 'wb') as out: out.write(cosave_data)
         cosave = cosave_type(cosave_path)

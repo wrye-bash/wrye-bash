@@ -160,6 +160,7 @@ class MelSet(object):
         self.formElements = set()
         self.sort_elements = []
         self.mel_providers_dict = {}
+        self.str_decoders = {} # string attributes -> how to decode them
         for element in self.elements:
             element.getDefaulters(self)
             element.getLoaders(self.loaders)

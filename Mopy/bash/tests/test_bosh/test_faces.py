@@ -100,7 +100,7 @@ def test_import_name(pc_name, face_name):
     assert (face.race, face.npc_class) == (0x907, 0x237a8)
     save_file = _save_file(pc_name)
     _import_face(save_file, face, 'pcf_name', 'pcf_class')
-    assert save_file.header.pc_name_pstr[:] == face_name
+    assert save_file.header.pc_name_pstr.raw == face_name
     assert save_file.fid_recNum[0x14][-1] == _achr(face_name)
 
 def test_import_no_name():
@@ -108,7 +108,7 @@ def test_import_no_name():
     face = PCFaces.save_getPlayerFace(_save_file(b'Al'))
     face.pcName = ''
     _import_face(save_file := _save_file(b'Bob'), face, 'pcf_name')
-    assert save_file.header.pc_name_pstr[:] == b'Bob'
+    assert save_file.header.pc_name_pstr.raw == b'Bob'
     assert save_file.fid_recNum[0x14][-1] == _achr(b'Bob')
 
 def test_rename_player(monkeypatch):

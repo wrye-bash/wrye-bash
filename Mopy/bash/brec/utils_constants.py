@@ -30,7 +30,7 @@ from copy import copy
 from itertools import chain
 
 from .. import bush, paths
-from ..bolt import ChardetStr, Flags, PluginStr, TrimmedFlags, \
+from ..bolt import ChardetStr, Flags, PluginStr, RawStr, TrimmedFlags, \
     attrgetter_cache, flag, structs_cache
 from ..paths import fast_cached_property, FName
 from ..exception import StateError
@@ -38,6 +38,29 @@ from ..exception import StateError
 # no local imports, imported everywhere in brec
 
 # Metaclasses -----------------------------------------------------------------
+class StrSlot:
+    """Descriptor wrapping the slot of a string attribute, so that strings are
+    only decoded if needed: the elements store the bytes they read (RawStr)
+    and we decode those the first time somebody gets the attribute. All code
+    using the records sees a str, the elements peek to dump the bytes."""
+    __slots__ = ('peek', '_set', '_delete', '_decode')
+
+    def __init__(self, slot_member, str_decoder):
+        self.peek = slot_member.__get__ # get what is stored, don't decode it
+        self._set = slot_member.__set__
+        self._delete = slot_member.__delete__
+        self._decode = str_decoder
+
+    def __get__(self, instance, owner=None):
+        if instance is None: return self
+        val = self.peek(instance) # if not set raises, GetAttrer takes over
+        if type(val) is RawStr:
+            self._set(instance, val := self._decode(val))
+        return val
+
+    def __set__(self, instance, val): self._set(instance, val)
+    def __delete__(self, instance): self._delete(instance)
+
 class SlottedType(type):
     """Metaclass responsible for adding slots to its instances."""
 
@@ -53,6 +76,9 @@ class SlottedType(type):
         new = super(SlottedType, cls).__new__(cls, name, bases, classdict)
         # get what is set, bypassing GetAttrer
         new._slot_getters = {s: vars(new)[s].__get__ for s in new.__slots__}
+        if melSet and melSet.str_decoders:
+            for att, str_decoder in melSet.str_decoders.items():
+                setattr(new, att, StrSlot(vars(new)[att], str_decoder))
         return new
 
 # Form ids --------------------------------------------------------------------
@@ -311,10 +337,14 @@ class FixedString(PluginStr):
     #  API in MelStruct? As it is I can't use MelString for those -> no mel_sig
     """An action for MelStructs that will decode and encode a fixed-length
     string. Note that you do not need to specify defaults when using this."""
+    __slots__ = ('_str_length',)
+
     def __new__(cls, target_str: str | bytes = b'', str_length=1):
+        encoding = None
         if isinstance(target_str, str): # set by the parsers for instance
-            target_str = PluginStr.from_unicode(target_str)
-        new_str = super(FixedString, cls).__new__(cls, target_str)
+            pstr = PluginStr.from_unicode(target_str)
+            target_str, encoding = pstr.raw, pstr.encoding
+        new_str = super(FixedString, cls).__new__(cls, target_str, encoding)
         new_str._str_length = str_length
         return new_str
 
@@ -329,6 +359,7 @@ class FixedString(PluginStr):
 
 class AutoFixedString(FixedString, ChardetStr):
     """Variant of FixedString that uses chardet to detect encodings."""
+    __slots__ = ()
 
 # Common flags ----------------------------------------------------------------
 class _AMgefFlags(Flags):
@@ -645,7 +676,8 @@ class GetAttrer(metaclass=SlottedType):
     def __getstate__(self):
         """Copy only what is set. The default one uses getattr, so the copy of
         a record would get the groups it lacks - with the defaults of their
-        required subrecords, that we would dump."""
+        required subrecords, that we would dump. Plus it would decode all the
+        strings, see StrSlot."""
         state = {}
         for cls in type(self).__mro__:
             for att, slot_get in getattr(cls, '_slot_getters', {}).items():

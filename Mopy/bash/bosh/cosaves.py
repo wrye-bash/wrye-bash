@@ -51,29 +51,31 @@ from ..paths import GPath, Path
 
 # Cosave strings encoding/decoding --------------------------------------------
 class _CosaveStr(PluginStr):
-    _compare_bytes = False # _decode drops the trailing nulls
-    def __new__(cls, byte_str=b''): # not null terminated - keep all the bytes
-        return bytes.__new__(cls, byte_str)
+    __slots__ = ()
+    _null_terminated = False # keep all the bytes
+
+    @classmethod
+    def get_encoding(cls): # detecting it is slow and we only log those
+        return super().get_encoding() or 'cp1252'
 
 class _CosaveMaster(MasterStr):
     """The name of a plugin - decode those as the save header does."""
-    _compare_bytes = False
-    def __new__(cls, byte_str=b''):
-        return bytes.__new__(cls, byte_str)
+    __slots__ = ()
+    _null_terminated = False
 
 # Convenient methods for reading and writing that use the class from above
 def _unpack_cosave_str16(ins): return _CosaveStr(unpack_str16(ins))
 def _pack_cosave_str16(out, co_str: _CosaveStr):
-    pack_short(out, len(co_str))
-    out.write(co_str)
+    pack_short(out, len(co_str.raw))
+    out.write(co_str.raw)
 def _unpack_cosave_str32(ins): return _CosaveStr(unpack_str32(ins))
 def _pack_cosave_str32(out, co_str: _CosaveStr):
-    pack_int(out, len(co_str))
-    out.write(co_str)
+    pack_int(out, len(co_str.raw))
+    out.write(co_str.raw)
 def _unpack_cosave_space_str(ins):
     return _CosaveStr(unpack_spaced_string(ins))
 def _pack_cosave_space_str(out, co_str: _CosaveStr):
-    out.write(co_str.replace(b' ', b'\x07') + b' ')
+    out.write(co_str.raw.replace(b' ', b'\x07') + b' ')
 
 class _Remappable(object):
     """Mixin for objects inside cosaves that have to be updated when the names
@@ -138,7 +140,7 @@ class _AHeader(_Dumpable):
         :param ins: The input stream to read from.
         :param cosave_name: The filename of the cosave for error messages."""
         actual_tag = ins.read(len(self.savefile_tag))
-        if actual_tag != self.savefile_tag:
+        if actual_tag != self.savefile_tag.raw:
             raise InvalidCosaveError(cosave_name,
                                      f'Header tag wrong: got {actual_tag}, '
                                      f'but expected {self.savefile_tag}')
@@ -148,7 +150,7 @@ class _AHeader(_Dumpable):
         just writes the save file tag.
 
         :param out: The output stream to write to."""
-        out.write(self.savefile_tag)
+        out.write(self.savefile_tag.raw)
 
     def dump_to_log(self, log, save_masters_):
         log.setHeader(_('%(cosave_file_tag)s Header') % {
@@ -301,7 +303,7 @@ class _xSEModListChunk(_xSEChunk, _Dumpable, _Remappable):
     def chunk_length(self):
         # 2 bytes per mod name (for the length)
         total_len = len(self.mod_names) * 2
-        total_len += sum(map(len, self.mod_names))
+        total_len += sum(len(m.raw) for m in self.mod_names)
         return total_len
 
     def dump_to_log(self, log, save_masters_):
@@ -366,13 +368,13 @@ class _xSEChunkARVR(_xSEChunk, _Dumpable):
         def entry_length(self):
             # element_type is B, arvr_key is either d or H + string
             total_len = 1 + (8 if self._key_type == 1
-                             else 2 + len(self.arvr_key))
+                             else 2 + len(self.arvr_key.raw))
             if self.element_type == 1:
                 total_len += 8
             elif self.element_type in (2, 4):
                 total_len += 4
             elif self.element_type == 3:
-                total_len += 2 + len(self.stored_data)
+                total_len += 2 + len(self.stored_data.raw)
             return total_len
 
         def dump_to_log(self, log, save_masters_):
@@ -525,7 +527,7 @@ class _xSEChunkDATA(_xSEModListChunk):
     def chunk_length(self):
         # stored_version & space separator between stored_version and either
         # the mods or the mod count (depending on chunk_version)
-        total_len = len(self.sos_version) + 1
+        total_len = len(self.sos_version.raw) + 1
         if self.chunk_version > 3:
             total_len += len(self.mod_names) # space separators between mods
             # the mod count as a string & space separator between it and mods
@@ -533,7 +535,7 @@ class _xSEChunkDATA(_xSEModListChunk):
         else:
             total_len += 256 # space separators between mods
             total_len += 5 * (256 - len(self.mod_names)) # len(b'nomod') == 5
-        total_len += sum(map(len, self.mod_names)) # all present mods
+        total_len += sum(len(m.raw) for m in self.mod_names) # all present mods
         return total_len + len(self.remaining_data) # all other data
 
     def write_chunk(self, out):
@@ -541,7 +543,8 @@ class _xSEChunkDATA(_xSEModListChunk):
         _pack_cosave_space_str(out, self.sos_version)
         # Avoid write_mod_names, see reasoning above
         if self.chunk_version > 3:
-            _pack_cosave_space_str(out, b'%d' % len(self.mod_names))
+            _pack_cosave_space_str(out,
+                                   _CosaveStr(b'%d' % len(self.mod_names)))
             for mod_name in self.mod_names:
                 _pack_cosave_space_str(out, mod_name)
         else:
@@ -667,7 +670,7 @@ class _xSEChunkPLGN(_xSEChunk, _Dumpable, _Remappable):
         def entry_length(self):
             # mod_index is B, light_index and len(mod_name) are H
             total_len = 5 if self.mod_index == 0xFE else 3
-            return total_len + len(self.mod_name)
+            return total_len + len(self.mod_name.raw)
 
         def dump_to_log(self, log, save_masters_):
             if self.mod_index != 0xFE:
@@ -726,7 +729,7 @@ class _xSEChunkSTVR(_xSEChunk, _Dumpable):
         _pack_cosave_str16(out, self.string_data)
 
     def chunk_length(self):
-        return 7 + len(self.string_data)
+        return 7 + len(self.string_data.raw)
 
     def dump_to_log(self, log, save_masters):
         log('   ' + _('Plugin: %(plugin_resolved_name)s '

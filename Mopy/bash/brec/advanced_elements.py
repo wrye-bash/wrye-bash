@@ -791,7 +791,7 @@ class MelUnion(MelBase):
             'f': MelFloat(b'DATA', 'value'),
             's': MelLString(b'DATA', 'value'),
         }, decider=AttrValDecider(
-            'eid', transformer=lambda e: str(e)[0] if e else 'i'),
+            'eid', transformer=lambda e: e[0] if e else 'i'),
             fallback=MelSInt32(b'DATA', 'value')
         ),
     When a DATA subrecord is encountered, the union is asked to load it. It
