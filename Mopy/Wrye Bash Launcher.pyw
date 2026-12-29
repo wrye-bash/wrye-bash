@@ -32,8 +32,8 @@ _help_urls = {
  'discord_url': 'https://discord.gg/NwWvAFR',
  'ms_docs_url': 'https://support.microsoft.com/en-us/office/back-up-your-documents-pictures-and-desktop-folders-with-onedrive-d61a7930-a6fb-4b95-b28a-6552e77c3057',
 }
-# accepted Python versions - importing bash needs 3.11 (bolt imports Self)
-_MIN_PYTHON, _MAX_PYTHON = (3, 11), (4,)
+# accepted Python versions - bash needs 3.12 on Windows (os.listdrives)
+_MIN_PYTHON, _MAX_PYTHON = (3, 12), (4,)
 
 def _boot_failed(msg):
     """Show msg in a popup, then exit - for the errors that bash could not
