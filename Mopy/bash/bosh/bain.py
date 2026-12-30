@@ -1277,9 +1277,10 @@ class _InstallerPackage(Installer, AFileInfo):
             else:
                 dest_path = join_data_dir(dest)
                 # Keep what we overwrite in the game folder, for uninstall to
-                # put it back - unless a package put it there. We keep the
-                # first copy while a package is installed over it (edited?),
-                # except for executables: a game update replaced those
+                # put it back - unless a package put it there. The first copy
+                # stays while a package is installed over it and the next ones
+                # (edited?) go next to it, with their crc in the name. Except
+                # for executables: a game update replaced those
                 if dest.startswith(_out_of_data) and dest_path.is_file():
                     bak = idata.game_dir_backup(dest_path)
                     kept = bak.exists() and (bak.psize, bak.crc)
@@ -1287,10 +1288,12 @@ class _InstallerPackage(Installer, AFileInfo):
                         .values() if pkg.is_active or pkg in uninstalled]
                     edited = any(installed) and kept and (
                         dest_path.cext not in self._executables_ext)
-                    if not edited and idata.data_sizeCrcDate.get(dest, ())[
-                            :2] not in ((dest_size, crc), kept, *installed, *(
+                    if idata.data_sizeCrcDate.get(dest, ())[:2] not in (
+                            (dest_size, crc), kept, *installed, *(
                             p.dirty_sizeCrc.get(dest) for p in idata.values())):
-                        if kept: # may be the original, set it aside
+                        if edited:
+                            bak = f'{bak.sroot} {dest_path.crc:08X}{bak.ext}'
+                        elif kept: # may be the original, set it aside
                             env.move_to(bak,
                                 f'{bak.sroot} {kept[1]:08X}{bak.ext}')
                         env.copy_to(dest_path, bak)
