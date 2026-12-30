@@ -51,7 +51,7 @@ from ..brec import FormIdReadContext, FormIdWriteContext, ModReader, \
     RecordHeader, RemapWriteContext, unpack_header
 from ..exception import BoltError, BSAError, CancelError, \
     FailedIniInferError, FileError, ModError, PluginsFullError, \
-    SaveFileError, SaveHeaderError, SkipError, SkippedMergeablePluginsError
+    SaveFileError, SaveHeaderError, SkippedMergeablePluginsError
 from ..ini_files import AIniInfo, GameIni, IniFileInfo, OBSEIniFile, \
     get_ini_type_and_encoding
 from ..load_order import LordDiff, LoadOrder
@@ -60,7 +60,6 @@ from ..mod_files import ModFile, ModHeaderReader
 from ..paths import FName, GPath, Path
 from ..plugin_types import MergeabilityCheck, PluginFlag, ST_ACTIVE, \
     ST_MERGED, ST_IMPORTED, ST_INACTIVE, active_keys
-from ..wbtemp import TempFile
 
 # Singletons, Constants -------------------------------------------------------
 _ListInf = AFile | ListInfo | None| FName
@@ -818,7 +817,7 @@ class ModInfo(_WithMastersInfo):
     def writeHeader(self, old_masters: list[FName] | None = None, *,
                     rescan_merge=False):
         """Write Header. Actually have to rewrite entire file."""
-        with TempFile() as tmp_plugin:
+        with self.abs_path.replace_with_temp() as tmp_plugin:
             with FormIdReadContext.from_info(self) as ins:
                 # If we need to remap masters, construct a remapping write
                 # context. Otherwise we need a regular write context due to
@@ -839,7 +838,6 @@ class ModInfo(_WithMastersInfo):
                         out.write(ins.read(ins.size - ins.tell()))
                     except struct_error as rex:
                         raise ModError(self.fn_key, f'Struct.error: {rex}')
-            self.abs_path.replace_with_temp(tmp_plugin)
         self.setmtime(crc_changed=True)
         #--Merge info
         merge_size, canMerge = self.get_table_prop('mergeInfo', (None, {}))
@@ -1467,11 +1465,10 @@ class SaveInfo(_WithMastersInfo):
         if not self.abs_path.exists():
             raise SaveFileError(self.abs_path.head, u'File does not exist.')
         self.header.remap_masters(master_map)
-        with TempFile() as tmp_plugin:
+        with self.abs_path.replace_with_temp() as tmp_plugin:
             with self.abs_path.open('rb') as ins:
                 with open(tmp_plugin, 'wb') as out:
                     self.header.write_header(ins, out)
-            self.abs_path.replace_with_temp(tmp_plugin)
         if master_map:
             for co_file in self._co_saves.values():
                 co_file.remap_plugins(master_map)
@@ -3412,11 +3409,9 @@ class BSAInfos(_AFileInfos):
                 bush.game.template_dir, self._aii_name)
             target = self.store_dir.join(self._aii_name)
             try:
-                env.shellCopy({source: target},
-                    allow_undo=True, auto_rename=True)
-            except (PermissionError, CancelError, SkipError):
+                env.copy_to(source, target, set_time=aiBsaMTime)
+            except PermissionError:
                 return
-            target.mtime = aiBsaMTime
         # Strip any existing redirectors out, then add our own
         bsa_archs = [x_s for x in sArchives.split(',') if
                      (x_s := x.strip()).lower() not in self._bsa_redirectors]

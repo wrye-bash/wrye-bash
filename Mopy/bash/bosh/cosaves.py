@@ -43,7 +43,6 @@ from ..bolt import AFile, DelFile, deprint, \
 from ..exception import BoltError, CosaveError, InvalidCosaveError, \
     UnsupportedCosaveError, FileError
 from ..paths import decoder, encoder, GPath, Path
-from ..wbtemp import TempFile
 
 # TODO(inf) All the chunk_length stuff needs to be reworked: first encode all
 #  unicode strings, then measure the length of the byte sequence, then dump.
@@ -1504,9 +1503,8 @@ class ACosave(_Dumpable, _Remappable, DelFile, AFile):
         :param out_path: The path to write to. If empty or None, this cosave's
             own path is used instead."""
         out_path = out_path or self.abs_path
-        with TempFile(bolt_path=True) as tmp_path:
+        with out_path.replace_with_temp() as tmp_path:
             self._write_cosave(tmp_path)
-            out_path.replace_with_temp(tmp_path)
 
     def _write_cosave(self, out_path):
         """Writes this cosave to the specified path. Any changes that have been

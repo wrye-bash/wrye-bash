@@ -25,19 +25,18 @@ import re
 import time
 from datetime import timedelta
 
-from .dialogs import DeleteBPPartsEditor
-from .. import balt, bass, bolt, bush, env, wrye_text
+from .dialogs import DeleteBPPartsEditor, retry_plugin_save
+from .. import balt, bass, bolt, bush, wrye_text
 from ..balt import Resources
 from ..bolt import RefrIn, SubProgress
 from ..paths import GPath_no_norm
-from ..exception import BoltError, BPConfigError, CancelError, SkipError
+from ..exception import BoltError, BPConfigError, CancelError
 from ..gui import BusyCursor, CancelButton, CheckListBox, DeselectAllButton, \
     DialogWindow, EventResult, FileOpen, HLayout, HorizontalLine, Label, \
     LayoutOptions, OkButton, OpenButton, RevertButton, RevertToSavedButton, \
-    SaveAsButton, SelectAllButton, Stretch, VLayout, showError, askYes, \
+    SaveAsButton, SelectAllButton, Stretch, VLayout, showError, \
     showWarning, FileSave
 from ..patcher.patch_files import PatchFile
-from ..wbtemp import TempDir
 
 # Final list of gui patcher classes, populated in InitPatchers based on game
 gpatcher_types = [] #--All gui patchers classes for this game
@@ -77,12 +76,6 @@ class PatchDialog(DialogWindow):
         #--GUI elements
         self.gExecute = OkButton(self, btn_label=_('Build Patch'),
                                  on_click=self.PatchExecute)
-        # TODO(nycz): somehow move setUAC further into env?
-        # Note: for this to work correctly, it needs to be run BEFORE
-        # appending a menu item to a menu (and so, needs to be enabled/
-        # disabled prior to that as well.
-        # TODO(nycz): DEWX - Button.GetHandle
-        env.setUAC(self.gExecute._native_widget.GetHandle(), True)
         self.gSelectAll = SelectAllButton(self, on_click=
             lambda: self._mass_select_recursive(True))
         self.gDeselectAll = DeselectAllButton(self, on_click=
@@ -225,7 +218,8 @@ class PatchDialog(DialogWindow):
             progress.setCancel(False, f"{patch_name}\n{_('Saving…')}")
             progress(0.9)
             for bp_file in bp_files_to_save:
-                self._save_pbash(bp_file, patch_name)
+                retry_plugin_save(self, bp_file.safeSave,
+                    bp_file.fileInfo.fn_key, _('Bashed Patch - Save Error'))
             #--Done
             progress.Destroy()
             progress = None
@@ -242,33 +236,28 @@ class PatchDialog(DialogWindow):
             data_docs_dir = minfos.store_dir.join('Docs')
             readme = data_docs_dir.join(patch_name.fn_body + '.txt')
             docsDir = bass.dirs[u'mopy'].join(u'Docs')
-            with TempDir(temp_prefix='Docs', bolt_path=True) as tmp_readme_dir:
-                temp_readme = tmp_readme_dir.join(patch_name.fn_body + '.txt')
-                #--Write log/readme to temp dir first
-                with temp_readme.open_bom('w') as file:
+            def _write_readme(readme_path):
+                #--Write log/readme
+                with readme_path.open_bom('w') as file:
                     file.write(logValue)
                 #--Convert log/readme to wtxt
-                wrye_text.genHtml(temp_readme, None, docsDir)
-                #--Try moving temp log/readme to Docs dir
+                wrye_text.genHtml(readme_path, None, docsDir)
+            try:
+                # Write the log/readme straight to the Docs dir if we can -
+                # moving it there via shellMove can leave it without any
+                # permissions when running through MO2 (see #759). Delete the
+                # old ones first, they may be broken in that way
+                data_docs_dir.makedirs()
+                readme.remove()
+                (readme.root + '.html').remove()
+                _write_readme(readme)
+            except PermissionError: # can't write to Data\Docs - try My Games
+                readme = bass.dirs['saveBase'].join(readme.stail)
                 try:
-                    env.shellMove({tmp_readme_dir: data_docs_dir},
-                        parent=self)
-                except (CancelError, SkipError):
-                    # User didn't allow UAC, move to My Games directory instead
-                    temp_readme_html = temp_readme.root + '.html'
-                    readme_moves = {
-                        temp_readme: bass.dirs['saveBase'].join(
-                            temp_readme.stail),
-                        temp_readme_html: bass.dirs['saveBase'].join(
-                            temp_readme_html.stail)
-                    }
-                    env.shellMove(readme_moves, parent=self)
-                    readme = bass.dirs['saveBase'].join(readme.stail)
+                    _write_readme(readme)
+                except OSError: # showing the log below fails and says so
+                    bolt.deprint(f'Failed to write {readme}', traceback=True)
             readme_html = readme.root + '.html' # Path __add__!
-            shown_log = readme_html if balt.web_viewer_available() else readme
-            balt.playSound(self.parent, bass.inisettings['SoundSuccess'])
-            balt.show_log(self.parent, shown_log, patch_name, wrye_log=True,
-                          asDialog=True)
             # We have to parse the new infos first, since the masters may
             # differ. Most people probably don't keep BAIN packages of BPs,
             # but *I* do, so...
@@ -286,6 +275,20 @@ class PatchDialog(DialogWindow):
             # We have to parse the new infos first since the masters may differ
             # note this won't activate the new masters, the caller has to do it
             self._bp_rdata |= minfos.refresh(rinf, force_update=True)
+            #--Show the log last - the BP is built and saved, so failing to
+            # read the log (see #759) must not skip the refresh above or
+            # make the build look like it failed
+            shown_log = readme_html if balt.web_viewer_available() else readme
+            balt.playSound(self.parent, bass.inisettings['SoundSuccess'])
+            try:
+                balt.show_log(self.parent, shown_log, patch_name,
+                              wrye_log=True, asDialog=True)
+            except OSError as e:
+                bolt.deprint(f'Failed to show the log of {patch_name}:',
+                             traceback=True)
+                msg = _('%(patch_name)s was built successfully, but its log '
+                        'could not be shown.') % {'patch_name': patch_name}
+                showError(self, f'{msg}\n\n{e}', _('Bashed Patch Error'))
         except CancelError:
             pass
         except BPConfigError as e: # User configured BP incorrectly
@@ -304,34 +307,6 @@ class PatchDialog(DialogWindow):
         balt.playSound(self.parent, bass.inisettings['SoundError'])
         bolt.deprint('Exception during Bashed Patch building:', traceback=True)
         showError(self, e_msg, _('Bashed Patch Error'))
-
-    def _save_pbash(self, patchFile, patch_name):
-        while True:
-            try:
-                # FIXME will keep displaying a bogus UAC prompt if file is
-                # locked - aborting bogus UAC dialog raises SkipError() in
-                # shellMove, not sure if ever a Windows or Cancel are raised
-                patchFile.safeSave()
-                return
-            except (CancelError, SkipError, PermissionError):
-                ##: Ugly warts below (see also FIXME above)
-                m = [_('Wrye Bash encountered an error when saving '
-                       '%(patch_name)s.'),
-                     '', '',
-                     _('Either Wrye Bash needs Administrator Privileges to '
-                       'save the file, or the file is in use by another '
-                       'process such as %(xedit_name)s.'),
-                     '',
-                     _('Please close any program that is accessing '
-                       '%(patch_name)s, and provide Administrator Privileges '
-                       'if prompted to do so.'),
-                     '', '',
-                     _('Try again?')]
-                msg = '\n'.join(m) % {'patch_name': patch_name,
-                                      'xedit_name': bush.game.Xe.full_name}
-                if askYes(self, msg, _('Bashed Patch - Save Error')):
-                    continue
-                raise # will raise the SkipError which is correctly processed
 
     def __config(self):
         config = {u'ImportedMods': set()}

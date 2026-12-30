@@ -46,7 +46,6 @@ from typing import ClassVar, Self, TypeVar, get_type_hints
 from . import exception
 from .paths import decoder, FName, GPath, Path
 from .paths import GPath_no_norm #734: unpickles old FNames
-from .wbtemp import TempFile
 
 # structure aliases, mainly introduced to reduce uses of 'pack' and 'unpack'
 struct_pack = struct.pack
@@ -1271,7 +1270,7 @@ class PickleDict(object):
         if self.readOnly: return False
         from .env import copy_to # env imports bolt
         #--Pickle it
-        with TempFile() as temp_pkl:
+        with self._pkl_path.replace_with_temp() as temp_pkl:
             with open(temp_pkl, 'wb') as out:
                 for pkl in ('VDATA3', self.vdata, self.pickled_data):
                     pickle.dump(pkl, out, -1)
@@ -1279,7 +1278,6 @@ class PickleDict(object):
                 copy_to(self._pkl_path, self._backup)
             except FileNotFoundError:
                 pass # No settings file to back up yet, this is fine
-            self._pkl_path.replace_with_temp(temp_pkl)
         return True
 
     def __repr__(self):

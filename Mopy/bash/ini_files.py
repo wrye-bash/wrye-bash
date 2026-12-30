@@ -35,7 +35,6 @@ from .bolt import DefaultLowerDict, ListInfo, LowerDict, deprint, \
     AFileInfo, DelFile
 from .paths import getbestencoding, decoder
 from .exception import FailedIniInferError
-from .wbtemp import TempFile
 
 _h = r'[^\S\r\n]*' # Perl's \h (horizontal whitespace) sorely missed
 
@@ -309,11 +308,10 @@ class IniFileInfo(AIniInfo, DelFile, AFileInfo): ##: only inherit DF for target 
         deleted_settings = LowerDict((x, y) for x, y in
                                      (deleted_settings or {}).items())
         section = None
-        with TempFile() as tmp_inipath:
+        with self.abs_path.replace_with_temp() as tmp_inipath:
             # Write to ourselves respecting windows newlines and out_encoding.
             # Note content to be writen (if coming from ini tweaks) must be
-            # encodable to out_encoding. temp_path must point to some temporary
-            # file created via TempFile or similar API.
+            # encodable to out_encoding.
             with open(tmp_inipath, 'w', encoding=self.out_encoding,
                       errors='surrogateescape') as tmp_ini:
                 def _add_remaining_new_items(section_setts=None):
@@ -358,7 +356,6 @@ class IniFileInfo(AIniInfo, DelFile, AFileInfo): ##: only inherit DF for target 
                     if sectionSettings and not isinstance(self, OBSEIniFile):
                         tmp_ini.write(f'[{sect}]\n')
                     _add_remaining_new_items(sectionSettings)
-            self.abs_path.replace_with_temp(tmp_inipath)
 
     @classmethod
     def fmt_setting(cls, setting, value, section=None, comment=''):

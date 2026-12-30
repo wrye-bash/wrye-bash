@@ -39,6 +39,7 @@ import shutil
 import tempfile
 import os
 import platform
+import uuid
 from pathlib import Path as PPath ##: To be obsoleted when we refactor Path
 from textwrap import wrap
 
@@ -194,10 +195,13 @@ def new_temp_file(*, temp_prefix='', temp_suffix='.dat', base_dir='',
 
     Use only when absolutely needed, TempFile is almost always a better
     choice."""
-    ntf_fd, ntf = tempfile.mkstemp(dir=base_dir or _get_global_dir(),
-        prefix=f'{temp_prefix}_' if temp_prefix else '', suffix=temp_suffix)
+    # Not mkstemp: on Windows, before Python 3.13.13/3.14.4 it retries a
+    # PermissionError INT_MAX times - hangs (CPython gh-66305) - and on POSIX
+    # only our user can read its files, which may replace others
+    ntf = os.path.join(base_dir or _get_global_dir(), f'{temp_prefix}'
+        f'{"_" if temp_prefix else ""}{uuid.uuid4().hex[:8]}{temp_suffix}')
+    open(ntf, 'x').close()
     _our_temp_files.add(PPath(ntf))
-    os.close(ntf_fd)
     return GPath_no_norm(ntf) if bolt_path else ntf
 
 def cleanup_temp_file(temp_file: str | os.PathLike) -> None:

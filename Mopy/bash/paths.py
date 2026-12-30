@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import webbrowser
+from contextlib import contextmanager, suppress
 from typing import Iterator, overload
 from zlib import crc32
 
@@ -527,13 +528,13 @@ class Path(os.PathLike):
             self._cext = self.ext.lower()
             return self._cext
 
-    def replace_with_temp(self, temp_path: str | os.PathLike):
-        """Replace this file with a temporary version created via TempFile or
-        new_temp_file, optionally making a backup of this file first. Note that
-        this *does not work for directories!* It is only intended for files.
-
-        This also does not remove the temporary file from the internal caches
-        so as to work with TempFile."""
+    @contextmanager
+    def replace_with_temp(self):
+        """Yield a temporary file to write to, then replace this file with it.
+        *Does not work for directories!* The temporary file is created next to
+        this one, so that it gets the permissions of the folder and replacing
+        is atomic - in .wbtemp it may be private, or on another drive."""
+        from .wbtemp import TempFile
         def _replace(replace_func):
             try:
                 replace_func(temp_path, self._s)
@@ -541,17 +542,17 @@ class Path(os.PathLike):
                 from .env import clear_read_only
                 if not clear_read_only(self): raise
                 replace_func(temp_path, self._s)
-        try:
-            _replace(os.replace) # atomic
-        except OSError:
-            # os.replace can't rename temp_path over self across drives - the
-            # global temp dir is on the Data folder's drive by default, saves
-            # may be elsewhere - nor, on Windows, while self is open elsewhere.
-            # shutil.move copies then - on Windows always, as it can't rename
-            # over self either
+        with TempFile(base_dir=self.head, temp_suffix='.wbtmp',
+                      bolt_path=True) as temp_path:
+            yield temp_path
+            # Vortex deploys files as links: cutting one has it ask to revert
+            # the change, so write into those - its copy changes along then
+            if not os.path.islink(self._s) and (
+                    not self.exists() or os.stat(self._s).st_nlink == 1):
+                with suppress(OSError): # on Windows if self is open elsewhere
+                    return _replace(os.replace) # atomic
+            # On Windows shutil.move can't rename over self either: it copies
             _replace(shutil.move)
-        # Do *not* call cleanup_temp_file here! This method needs to work with
-        # TempFile, which will already call cleanup_temp_file for us
 
     @property
     def backup(self):

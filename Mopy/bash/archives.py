@@ -28,7 +28,6 @@ from .bolt import deprint
 from .env import clear_read_only_tree, os_name, popen_common
 from .paths import FName
 from .exception import StateError
-from .wbtemp import TempFile
 
 exe7z = u'7z.exe' if os_name == u'nt' else u'7z'
 writeExts = {(defaultExt := '.7z'): '7z', '.zip': 'zip'}
@@ -56,7 +55,7 @@ def compress7z(full_dest, srcDir, progress=None, *, is_solid=None,
     join_star = srcDir.join(u'*').s # add a wildcard at the end of the path
     out_args = [join_star] if temp_list is None else [f'-i!{join_star}',
                                                       f'-x@{temp_list}']
-    with TempFile() as temp_dest:
+    with full_dest.replace_with_temp() as temp_dest:
         # Running up against 7zip's CLI limitations (see #562): 7z has no way
         # to tell it that the destination should just be overwritten. The "a"
         # command seems to use "does the target exist" to decide whether it
@@ -91,8 +90,6 @@ def compress7z(full_dest, srcDir, progress=None, *, is_solid=None,
             raise StateError(
                 f'{rel_dest}: Compression failed:\n7z.exe return value: '
                 f'{returncode:d}\n{"".join(lines)}')
-        #--Finalize the file, and cleanup
-        full_dest.replace_with_temp(temp_dest)
 
 def extract7z(src_archive, extract_dir, progress=None, read_exts=None,
               recursive=False, filelist_to_extract=None):
