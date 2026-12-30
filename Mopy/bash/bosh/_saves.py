@@ -730,7 +730,7 @@ class SaveSpells(_SaveData):
             record = self.allSpells.get((master, objectIndex))
             if (record and record.full and record.spell_type == 0 and
                     fid != 0x136): ##: What is this FormID and why skip it?
-                pcSpells[str(record.full)] = (iref, record)
+                pcSpells[record.full] = (iref,record)
         return pcSpells
 
     def removePlayerSpells(self,spellsToRemove):

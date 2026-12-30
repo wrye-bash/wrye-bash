@@ -337,7 +337,7 @@ class MreRecord(metaclass=RecordType):
         return set()
 
     def __repr__(self):
-        reid = f'{self.eid} ' if getattr(self, 'eid', None) else ''
+        reid = (self.eid + ' ') if getattr(self, 'eid', None) else ''
         return f'<{reid}[{self.rec_str}:{self.fid}]>'
 
     # Group element API -------------------------------------------------------

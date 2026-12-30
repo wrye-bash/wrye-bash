@@ -233,7 +233,7 @@ class NpcCheckerPatcher(_Checker):
         for npc_fid, npc in patchFile.tops[b'NPC_'].id_records.items():
             if npc_fid == player_fid: continue # skip player
             if (npc.full is not None and npc.race == skip_race_fid and
-                    not reProcess.search(str(npc.full))): continue
+                    not reProcess.search(npc.full)): continue
             if is_templated(npc, 'use_model_animation'):
                 continue # Changing templated actors wouldn't do anything
             raceEyes = final_eyes.get(npc.race)

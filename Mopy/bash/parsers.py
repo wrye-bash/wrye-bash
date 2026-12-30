@@ -740,7 +740,7 @@ class EditorIds(_HandleAliases):
         scpt_recs = [(r.eid or f'{r.fid}', r) for _gkey, r in scpt_recs]
         for reid, script_rec in sorted(scpt_recs, key=itemgetter(0)): # by eid
             if not script_rec.script_source: continue
-            newText = reWord.sub(subWord, str(script_rec.script_source))
+            newText = reWord.sub(subWord, script_rec.script_source)
             if newText != script_rec.script_source:
                 # header = u'\r\n\r\n; %s %s\r\n' % (script_rec.eid,u'-' * (77 -
                 # len(script_rec.eid))) # unused - bug ?
@@ -756,7 +756,7 @@ class EditorIds(_HandleAliases):
                 for entry in stage.entries:
                     oldScript = entry.script_source
                     if not oldScript: continue
-                    newScript = reWord.sub(subWord, str(oldScript))
+                    newScript = reWord.sub(subWord, oldScript)
                     if newScript != oldScript:
                         entry.script_source = newScript
                         questChanged = True
@@ -891,7 +891,7 @@ class FullNames(_HandleAliases):
     def _row_out(self, lfid, stored_data, top_grup):
         return ('"%s",%s,"%s","%s"\n' % (
             top_grup, _fid_str(lfid), stored_data['eid'],
-            str(stored_data['full']).replace('"', '""')))
+            stored_data['full'].replace('"', '""')))
 
 #------------------------------------------------------------------------------
 class ItemStats(_HandleAliases):
@@ -1036,8 +1036,7 @@ class ScriptText(PluginParser):
             progress(z / y, _('Reading scripts in %(source_plugin)s.') % {
                 'source_plugin': mod_inf})
             if record.eid and record.script_source: # else nothing to export
-                eid_data[str(record.eid)] = str(
-                    record.script_source).splitlines(), rfid
+                eid_data[record.eid] = record.script_source.splitlines(), rfid
 
     _changed_type = list
     def writeToMod(self, mod_inf, makeNew=False):
@@ -1060,11 +1059,11 @@ class ScriptText(PluginParser):
 
     def _write_record(self, record, data_, changed_stats):
         new_lines, longid = data_
-        old_lines = str(record.script_source or '').splitlines()
+        old_lines = (record.script_source or '').splitlines()
         if old_lines != new_lines:
             record.script_source = '\r\n'.join(new_lines)
             record.setChanged()
-            changed_stats.append(str(record.eid))
+            changed_stats.append(record.eid)
         del self.eid_data[record.eid]
 
     def _additional_processing(self, changed_stats, modFile):

@@ -1963,13 +1963,13 @@ class _RP_LeafSubpath(_ARP_Subpath):
 
     def rp_eval(self, record):
         rec_val = getattr(record, self._subpath_attr)
-        return [str(rec_val)] if rec_val is not None else []
+        return [rec_val] if rec_val is not None else []
 
     def rp_map(self, record, func, *args) -> None:
         s_attr = self._subpath_attr
         rec_val = getattr(record, s_attr)
         if rec_val is not None:
-            setattr(record, s_attr, func(*args, str(rec_val)))
+            setattr(record, s_attr, func(*args, rec_val))
 
     def __repr__(self):
         return self._subpath_attr
