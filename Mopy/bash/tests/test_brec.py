@@ -27,7 +27,10 @@ from types import SimpleNamespace
 import pytest
 
 from .. import bass, paths
-from ..bolt import ChardetStr, struct_pack, structs_cache
+from ..bolt import ChardetStr, PathStr, PluginStr, struct_pack, \
+    structs_cache
+from ..bosh.cosaves import _CosaveStr
+from ..bosh.save_headers import _PcNameStr
 from ..brec import ZERO_FID, AutoFixedString, FormId, MelEdid, MelGroup, \
     MelPath, MelPaths, MelRecord, MelString, MobObjects, ModReader, \
     MreRecord, RecHeader, RecordHeader, ShortFidWriteContext, unpack_header
@@ -58,7 +61,13 @@ def test_edit_plugin_header(monkeypatch, tmp_path):
     for _sub_sig, sub_data in subrecords:
         assert edits.get(sub_data, sub_data) in out.getvalue()
 
+def _all_subclasses(cls):
+    return {cls}.union(*map(_all_subclasses, cls.__subclasses__()))
+
 class TestPluginStrings:
+    _raw_strings = (b'', b'abc', b'ABC', b'a\nbc', b'a\r\nbc', b'abc\x00',
+                    b'\xe9t\xe9', b'\xc9t\xe9', b'\xe9T\xe9')
+
     _japanese = 'アーケイの祝福を受けた剣'
 
     @pytest.mark.parametrize('encoding, raw, uni_str, dumped', [
@@ -105,6 +114,29 @@ class TestPluginStrings:
         assert 'ironsword' not in {mel_obj.eid}
         assert mel_obj.mod_path == 'armor\\iron.NIF'
         assert mel_obj.anims == ['a.kf', 'B.kf']
+
+    @pytest.mark.parametrize('encoding', ['cp1252', 'cp1251', 'cp932', None])
+    def test_compare_bytes(self, monkeypatch, encoding):
+        """Comparing the bytes must give the same results as decoding them."""
+        monkeypatch.setattr(paths, 'pluginEncoding', encoding)
+        def _new(cls, raw): # the translated strings are created from a str
+            return cls(raw.decode('cp1252') if cls is translated else raw)
+        translated = ModReader._TranslatedPluginStr
+        str_types = _all_subclasses(PluginStr)
+        assert {_CosaveStr, _PcNameStr, translated} < str_types
+        text = {(cls, raw): str(_new(cls, raw)) for cls in str_types for raw in
+                self._raw_strings}
+        for (cls, raw), cls_text in text.items():
+            for other in {cls, PluginStr, PathStr}:
+                for other_raw in self._raw_strings:
+                    exp = cls_text, text[other, other_raw]
+                    if cls._ci_comparison or other._ci_comparison:
+                        exp = [t.lower() for t in exp]
+                    ours, theirs = _new(cls, raw), _new(other, other_raw)
+                    msg = f'{ours!r}, {theirs!r}'
+                    assert (ours == theirs) is (exp[0] == exp[1]), msg
+                    assert (ours != theirs) is (exp[0] != exp[1]), msg
+                    assert (ours < theirs) is (exp[0] < exp[1]), msg
 
 class TestPluginHeader:
     @pytest.fixture

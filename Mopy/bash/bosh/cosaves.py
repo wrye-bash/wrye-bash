@@ -51,11 +51,13 @@ from ..paths import GPath, Path
 
 # Cosave strings encoding/decoding --------------------------------------------
 class _CosaveStr(PluginStr):
+    _compare_bytes = False # _decode drops the trailing nulls
     def __new__(cls, byte_str=b''): # not null terminated - keep all the bytes
         return bytes.__new__(cls, byte_str)
 
 class _CosaveMaster(MasterStr):
     """The name of a plugin - decode those as the save header does."""
+    _compare_bytes = False
     def __new__(cls, byte_str=b''):
         return bytes.__new__(cls, byte_str)
 

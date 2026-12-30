@@ -346,6 +346,7 @@ class ModReader(_FormIdReadContext):
 
     class _TranslatedPluginStr(PluginStr):
         """Comes decoded from the string tables - only encode it on dump."""
+        _compare_bytes = False # we have none
 
         def __new__(cls, decoded_string):
             new_str = super().__new__(cls)

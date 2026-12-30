@@ -349,6 +349,7 @@ class PluginStr(bytes):
     # "variable-length" built-in types such as long, str and tuple.
     _avoid_encodings = {'utf8', 'utf-8'}
     _ci_comparison = False
+    _compare_bytes = True # False if our text is not just the decoded bytes
     _min_size = 0 # FIXME rename
 
     def __new__(cls, byte_str=b''):
@@ -433,42 +434,44 @@ class PluginStr(bytes):
     #--Hash/Compare
     def __hash__(self):
         return hash(self._cmp_key)
+    def _cmp_keys(self, other):
+        """Return what to compare for self and other, None if we can't. Decode
+        only if we must: ascii bytes compare as their text does, and the same
+        bytes in the same encoding are the same text."""
+        ignore_case = self._ci_comparison
+        if isinstance(other, PluginStr):
+            ignore_case = ignore_case or other._ci_comparison
+            if self._compare_bytes and other._compare_bytes and (
+                    (self.isascii() and other.isascii()) or
+                    (bytes.__eq__(self, other) and
+                     self.preferred_encoding == other.preferred_encoding)):
+                key, other_key = self[:], other[:] # plain bytes
+            else:
+                key, other_key = self._decoded, other._decoded
+        elif isinstance(other, str):
+            key, other_key = self._decoded, other
+        else: return None
+        return (key.lower(), other_key.lower()) if ignore_case else (
+            key, other_key)
+
     def __eq__(self, other):
-        if isinstance(other, PluginStr):
-            return self._cmp_key == other._cmp_key
-        if isinstance(other, str):
-            return self._cmp_key == (other.lower() if self._ci_comparison else other)
-        return NotImplemented
+        keys = self._cmp_keys(other)
+        return NotImplemented if keys is None else keys[0] == keys[1]
     def __ne__(self, other):
-        if isinstance(other, PluginStr):
-            return self._cmp_key != other._cmp_key
-        if isinstance(other, str):
-            return self._cmp_key != (other.lower() if self._ci_comparison else other)
-        return NotImplemented
+        keys = self._cmp_keys(other)
+        return NotImplemented if keys is None else keys[0] != keys[1]
     def __lt__(self, other):
-        if isinstance(other, PluginStr):
-            return self._cmp_key < other._cmp_key
-        if isinstance(other, str):
-            return self._cmp_key < (other.lower() if self._ci_comparison else other)
-        return NotImplemented
+        keys = self._cmp_keys(other)
+        return NotImplemented if keys is None else keys[0] < keys[1]
     def __ge__(self, other):
-        if isinstance(other, PluginStr):
-            return self._cmp_key >= other._cmp_key
-        if isinstance(other, str):
-            return self._cmp_key >= (other.lower() if self._ci_comparison else other)
-        return NotImplemented
+        keys = self._cmp_keys(other)
+        return NotImplemented if keys is None else keys[0] >= keys[1]
     def __gt__(self, other):
-        if isinstance(other, PluginStr):
-            return self._cmp_key > other._cmp_key
-        if isinstance(other, str):
-            return self._cmp_key > (other.lower() if self._ci_comparison else other)
-        return NotImplemented
+        keys = self._cmp_keys(other)
+        return NotImplemented if keys is None else keys[0] > keys[1]
     def __le__(self, other):
-        if isinstance(other, PluginStr):
-            return self._cmp_key <= other._cmp_key
-        if isinstance(other, str):
-            return self._cmp_key <= (other.lower() if self._ci_comparison else other)
-        return NotImplemented
+        keys = self._cmp_keys(other)
+        return NotImplemented if keys is None else keys[0] <= keys[1]
     #--repr
     def __repr__(self):
         return u'%s(%s)' % (type(self).__name__, super(PluginStr, self).__repr__())
@@ -495,6 +498,7 @@ class PathStr(PluginStr):
 class StripNewlines(PluginStr):
     """Removes all newlines (whether they are in LF, CR-LF or CR form) from
     the decoded string."""
+    _compare_bytes = False
 
     def _decode(self):
         # in addition to super remove all newlines
