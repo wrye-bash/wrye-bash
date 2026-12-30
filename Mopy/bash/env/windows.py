@@ -122,12 +122,24 @@ def file_operation(operation: FileOperationType,
     if silent: op_flgs |= FileOperator.FULL_SILENT_FLAGS # sets NO_CONFIMATION
     elif not ask_confirm: op_flgs |= FileOperationFlags.NO_CONFIMATION
     if rename_on_collision: op_flgs |= FileOperationFlags.RENAMEONCOLLISION
-    # Only this question needs the parent, else Windows just activates it. On
-    # WINE a parent raises, so we do the move - WINE's creates no folders
+    if on_wine(): # it only implements the move, and creates no folders there
+        if operation is FileOperationType.DELETE and allow_undo:
+            # WINE's SHFileOperation recycles to its trash (send2trash
+            # uses IFileOperation) but stops at a missing file - the FOF_
+            # flags are the low word of ours
+            if srcs := [*filter(os.path.exists, sources_dests)]:
+                hwnd = 0 if parent is None else parent.GetHandle()
+                res, aborted = shell.SHFileOperation((hwnd, shellcon.FO_DELETE,
+                    '\0'.join(map(os.fspath, srcs)), None, op_flgs & 0xFFFF))
+                if aborted: raise SkipError()
+                if res: raise ctypes.WinError(res)
+            return {}
+        return _default_file_operation(operation, sources_dests, allow_undo,
+            ask_confirm, rename_on_collision, silent, parent)
+    # Only this question needs the parent, else Windows just activates it
     asks_to_delete = ask_confirm and operation is FileOperationType.DELETE
     try:
-        with FileOperator(parent if asks_to_delete or on_wine() else None,
-                          op_flgs) as fo:
+        with FileOperator(parent if asks_to_delete else None, op_flgs) as fo:
             # Queue the operations
             if operation == FileOperationType.DELETE:
                 for source in sources_dests:
@@ -172,25 +184,6 @@ def file_operation(operation: FileOperationType,
     except ifileoperation.errors.UserCancelledError as e:
         # Convert to our own exception type
         raise CancelError() from e
-    except ifileoperation.errors.InterfaceNotImplementedError as e:
-        # Most likely due to running on WINE
-        import warnings
-        warnings.warn(f'Exception in ifileoperation: {e}. If you are running '
-            f'on WINE this is expected, otherwise please report this issue. '
-            f'Falling back to SHFileOperation or the standard library.')
-        if operation is FileOperationType.DELETE and allow_undo:
-            # WINE's SHFileOperation recycles to its trash (send2trash
-            # uses IFileOperation) but stops at a missing file - the FOF_
-            # flags are the low word of ours
-            if srcs := [*filter(os.path.exists, sources_dests)]:
-                hwnd = 0 if parent is None else parent.GetHandle()
-                res, aborted = shell.SHFileOperation((hwnd, shellcon.FO_DELETE,
-                    '\0'.join(map(os.fspath, srcs)), None, op_flgs & 0xFFFF))
-                if aborted: raise SkipError()
-                if res: raise ctypes.WinError(res)
-            return {}
-        return _default_file_operation(operation, sources_dests, allow_undo,
-            ask_confirm, rename_on_collision, silent, parent)
     # Filter out deletions:
     return {
         source: target
