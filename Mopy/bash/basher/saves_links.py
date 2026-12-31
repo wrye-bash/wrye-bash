@@ -403,13 +403,17 @@ class Save_Renumber(EnabledLink):
             min_num=1, max_num=10000)
         if nfn_number is None: return
         ren_args = []
+        new_bodies = {} # a save and its disabled twin get one number
         for s_groups, sinf in self._matches:
-            # We have to pass the root, so strip off the extension
-            ofn_root = FName(s_groups[2]).fn_body
-            nfn_save = FName(f'{s_groups[0]}{nfn_number:d}{ofn_root}')
-            if nfn_save != sinf.fn_key.fn_body:
-                ren_args.append((sinf, FName(nfn_save + sinf.fn_key.fn_ext)))
+            body = sinf.fn_key.fn_body
+            if (nfn_save := new_bodies.get(body)) is None:
+                # We have to pass the root, so strip off the extension
+                ofn_root = FName(s_groups[2]).fn_body
+                nfn_save = new_bodies[body] = FName(
+                    f'{s_groups[0]}{nfn_number:d}{ofn_root}')
                 nfn_number += 1
+            if nfn_save != body:
+                ren_args.append((sinf, FName(nfn_save + sinf.fn_key.fn_ext)))
         self.window.try_rename(ren_args, check_unique=True, with_backups=True)
 
 #------------------------------------------------------------------------------

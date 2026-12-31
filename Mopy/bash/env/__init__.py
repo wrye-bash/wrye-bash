@@ -126,19 +126,25 @@ def shellDeletePass(node: Path, parent: _TShellWindow = None, *, __shell=True):
 
 def shellMove(sources_dests: dict[Path, Path | Iterable[Path]],
         parent: _TShellWindow = None, *, ask_confirm: _ConfirmationPrompt=None,
-        allow_undo=False, auto_rename=False, silent=False, __shell=True):
+        allow_undo=False, auto_rename=False, silent=False, done=None,
+        __shell=True):
+    """See file_operation - done gets the pairs that went through, also when
+    we raise."""
     operate = file_operation if __shell else _default_file_operation
     return operate(FileOperationType.MOVE, sources_dests,
         parent=_resolve(parent), ask_confirm=ask_confirm, allow_undo=allow_undo,
-        rename_on_collision=auto_rename, silent=silent)
+        rename_on_collision=auto_rename, silent=silent, done=done)
 
 def shellCopy(sources_dests: dict[Path, Path | Iterable[Path]],
         parent: _TShellWindow = None, *, ask_confirm: _ConfirmationPrompt=None,
-        allow_undo=False, auto_rename=False, __shell=True):
+        allow_undo=False, auto_rename=False, done=None, __shell=True):
+    """See file_operation - done gets the pairs that went through, also when
+    we raise."""
     operate = file_operation if __shell else _default_file_operation
     return operate(FileOperationType.COPY, sources_dests,
         allow_undo=allow_undo, ask_confirm=ask_confirm,
-        rename_on_collision=auto_rename, silent=False, parent=_resolve(parent))
+        rename_on_collision=auto_rename, silent=False, parent=_resolve(parent),
+        done=done)
 
 def make_dirs(dirs: Iterable[Path]):
     """Create the specified directories and any missing parents. Raises a

@@ -25,9 +25,11 @@ are the DataStore singletons and bolt.AFile subclasses populating the data
 stores. bush.game must be set, to properly instantiate the data stores."""
 from __future__ import annotations
 
+import errno
 import os
 import pickle
 import re
+import stat
 import sys
 import time
 from collections import defaultdict, deque, OrderedDict
@@ -1508,26 +1510,129 @@ class ScreenInfo(AFileInfo):
             FName(file_root + num_str + self.fn_key.fn_ext), '')
 
 #------------------------------------------------------------------------------
-def _check_renamed(paths_per_file):
-    for inf, (rename_paths, new_name, *_inf_dir) in [*paths_per_file.items()]:
-        if all(p[1].exists() for p in rename_paths):
-            for p in rename_paths:
-                p[0].remove() #(241) clear paths left behind (needed?)
+def _remove_copy(new: Path):
+    """Remove a copy of an info that did not make it - best effort."""
+    try:
+        if not new.is_dir():
+            new.remove()
+            return
+        try:
+            new.rmtree(safety=new.stail)
+        except OSError: # copies keep folder permissions, e.g. r-x on POSIX
+            if env.os_name != 'nt': # clear_read_only_tree skips new itself
+                os.chmod(new, stat.S_IMODE(os.stat(new).st_mode) |
+                         stat.S_IRWXU)
+            env.clear_read_only_tree(new)
+            new.rmtree(safety=new.stail)
+    except OSError:
+        deprint(f'Failed to remove {new}', traceback=True)
+
+def _move_aside(paths):
+    """Rename each existing path in paths to a unique name in its folder and
+    return {path: aside}. The ones that can't be renamed are removed once
+    the rest went through, their aside being their contents and stat, to
+    write them back. If one can't be moved, put back the ones already moved
+    and raise."""
+    moved = {}
+    to_remove = []
+    try:
+        for p in paths:
+            if not os.path.lexists(p): continue
+            aside = p + f'.{os.urandom(2).hex()}.wbtmp' # Path.__add__
+            try:
+                os.replace(p, aside)
+            except OSError as e:
+                # MO2's USVFS fails renames across volumes (EXDEV), and the
+                # longer name may not fit in MAX_PATH (winerror 206 is an
+                # ENOENT)
+                if e.errno not in (errno.EXDEV, errno.ENOENT,
+                                   errno.ENAMETOOLONG): raise
+                to_remove.append(p)
+                continue
+            moved[p] = aside
+        for p in to_remove: # cosaves and tags files - small enough
+            with open(p, 'rb') as ins:
+                kept = ins.read(), os.stat(p)
+            p.remove()
+            moved[p] = kept
+    except OSError:
+        for p, aside in moved.items():
+            _move_back(p, aside)
+        raise
+    return moved
+
+def _move_back(p, aside):
+    try:
+        if isinstance(aside, tuple): # we had to remove it, write it back
+            content, st = aside
+            with open(p, 'xb') as out:
+                out.write(content)
+            os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+        else:
+            os.replace(aside, p)
+    except OSError:
+        deprint(f'Failed to put {p} back', traceback=True)
+
+def _chained_paths(pairs):
+    """The paths that are both a source and a destination of the batch, like
+    Oblivion.esm (and its backups) in the esm swap - and the ghosts moved
+    onto a plugin that moves away: Oblivion.esm.ghost when Oblivion_1.1.esm
+    is ghosted."""
+    srcs, dsts = {old for old, _new in pairs}, {new for _old, new in pairs}
+    return srcs & dsts | {n for n in dsts if n.cext == '.ghost' and
+                          n.root in srcs}
+
+def _check_renamed(paths_per_file, done, ran, existed, chained, *,
+                   copy=False, keep=True):
+    """The file operation of rename_operation failed: keep the infos that
+    made it - unless keep is False - and revert the rest. done holds the
+    pairs that went through, in order, as the file operation told - of ran,
+    the batch it got: twins given different bodies - by Duplicate - share
+    their cosaves' source, so it got only one of their pairs. A chained
+    batch (_chained_paths) is all or nothing. The copies of an info that did
+    not make it are removed, whether they went through or not, but never a
+    destination that existed before."""
+    went = {o: n for o, n in done.items() if ran.get(o) == n}
+    pairs = {p for rename_paths, *_ in paths_per_file.values() for p in
+             rename_paths}
+    keep = keep and not (chained and any(went.get(o) != n for o, n in pairs))
+    failed = {inf for inf, (rename_paths, *_) in paths_per_file.items() if
+              not keep or any(went.get(o) != n for o, n in rename_paths)}
+    while not copy: # twins share their cosaves: what is put back for one is
+        # put back for the other
+        back = {p for inf in failed for p in paths_per_file[inf][0]}
+        if not (more := {inf for inf, (rename_paths, *_) in
+                         paths_per_file.items() if inf not in failed and
+                         not back.isdisjoint(rename_paths)}): break
+        failed |= more
+    kept = set() # the copies of the infos that made it - twins share cosaves
+    undo = {} if keep else dict(went) # else what earlier calls did not undo
+    for inf, (rename_paths, new_name, *_inf_dir) in reversed(
+            [*paths_per_file.items()]):
+        if inf not in failed:
+            kept.update(new for _old, new in rename_paths)
             continue
         deprint(f'Renaming {inf} to {new_name} failed', traceback=True)
         del paths_per_file[inf]
-        # When using move_to I would get "WindowsError:[Error 32]The process
-        # cannot access ..." -  the code below was reverting the changes.
-        # With shellMove I mostly get CancelError so below not needed -
-        # except if a save is locked and user presses Skip - so cosaves are
-        # renamed! Error handling is still a WIP
-        for old, new in rename_paths:
-            if (nex := new.exists()) and not (oex := old.exists()):
-                # some cosave move failed, restore files
-                env.move_to(new, old, check_exist=False)  # just checked
-            elif nex and oex:
-                # move copies then deletes, so the delete part failed
-                new.remove()
+        undo.update((o, n) for o, n in rename_paths if (
+            ran if copy else went).get(o) == n)
+    if copy:
+        for new in {*undo.values()} - kept - existed:
+            _remove_copy(new)
+        return
+    # put back what moved, the last first: later pairs may have moved into
+    # the sources of earlier ones - never over a source that is not free,
+    # say one a later pair moved into and that could not be put back, nor
+    # from a destination a later pair moved into
+    last_in = {new: old for old, new in went.items()}
+    for old in reversed([*went]):
+        if old not in undo or old.exists() or last_in[undo[old]] != old:
+            continue
+        try:
+            env.move_to(undo[old], old, check_exist=False)
+            del done[old] # should we be called again
+        except OSError:
+            deprint(f'Failed to put {old} back', traceback=True)
 
 class DataStore(DataDict):
     """Base class for the singleton collections of infos."""
@@ -1578,7 +1683,11 @@ class DataStore(DataDict):
         if (load := not self.dat_loaded) or not isinstance(refresh_in, RefrIn):
             if table_dat := load:
                 self.dat_loaded = True # one chance to load
-                table_dat = self._load_dat(progress)
+                try:
+                    table_dat = self._load_dat(progress)
+                except OSError: # say in use - don't overwrite it, try again
+                    self.dat_loaded = False
+                    raise
             omds = [] if extract_omods else None
             inodes = FNDict()
             sk = table_dat or set()
@@ -1696,6 +1805,13 @@ class DataStore(DataDict):
         _('The file is in use by another process such as %(xedit_name)s.'), '',
         _('Please close the other program that is accessing %(new)s.'), '', '',
         _('Try again?')]
+    def unique_renames(self, ren_args):
+        """Drop the renames to names ci-same as the old ones and make the
+        rest unique."""
+        names = set(self)
+        return [(info, new_fn, *ddir) for info, newfn, *ddir in ren_args if
+                (new_fn := info.unique_key(newfn, names=names))]
+
     def rename_operation(self, info_new_name, *, try_once=True, set_mtime=None,
                          ren_parent=None, with_backups=False, copy_inf=False,
                          insert_after=None, force_flags=None) -> RefrData:
@@ -1704,6 +1820,7 @@ class DataStore(DataDict):
             return rd_ren
         all_rename_paths = {}
         paths_per_file = {} # revert partial renames
+        del_after_copy = defaultdict(list) # satellites missing from copies
         for inf, new_name, *inf_dir in info_new_name:
             infdir = inf_dir[0] if inf_dir else None
             rename_paths = inf.get_rename_paths(new_name, infdir, with_backups)
@@ -1716,32 +1833,83 @@ class DataStore(DataDict):
                     # if cosave exists while its backup not, delete it on
                     # restoring - copy_inf is currently used in restore backup
                     # will also delete the tag files when duplicating mods
-                    if src_missing and copy_inf:
-                        tup[1].remove() ##:(292) we should document this
+                    if src_missing and copy_inf: # once the copy succeeded
+                        del_after_copy[inf].append(tup[1]) ##:(292) document
             all_rename_paths.update(rename_paths)
             paths_per_file[inf] = rename_paths, new_name, infdir
         if all_rename_paths:
-            while try_once:
-                try:
-                    (env.shellCopy if copy_inf else env.shellMove)(
-                        all_rename_paths, ren_parent)
-                except (CancelError, OSError) as e:
-                    ##:(#241)  only for swapping Oblivion esm, duh - was
-                    # PermissionError, occurred if SHFileOperation isn't called
-                    # (now we use IFileOperation anyway) - CancelError? Test!
-                    if try_once is not True:
-                        old, new = next(iter(all_rename_paths.items()))
-                        msg = '\n'.join(self._retry_msg) % {'old': old,
-                            'new': new, 'xedit_name': bush.game.Xe.full_name}
-                        if isinstance(e, OSError) and try_once(
-                                msg, title=_('File in Use')):
-                            continue
-                        _check_renamed(paths_per_file)
-                        raise
-                    _check_renamed(paths_per_file)
-                break
+            # copies never remove the destinations that existed before
+            existed = {n for n in all_rename_paths.values() if
+                       n.exists()} if copy_inf else set()
+            chained = set() if copy_inf else _chained_paths(
+                all_rename_paths.items())
+            done = {} # what went through, as the file operation tells
+            # move the satellites to delete aside, so that a failed copy can
+            # put them back - raises if one can't be moved, like removing it.
+            # Not the ones another info copies: tags files are per body, so
+            # A.esp's 'A Copy.txt' may be the tags file of 'A Copy.esm'
+            stale_infs = defaultdict(list) # twins share their cosaves
+            for inf, stale in del_after_copy.items():
+                for p in stale:
+                    if p not in all_rename_paths: stale_infs[p].append(inf)
+            stale_aside = _move_aside(stale_infs)
+            checked = False # then paths_per_file holds what made it
+            try:
+                todo = all_rename_paths
+                while try_once:
+                    try:
+                        (env.shellCopy if copy_inf else env.shellMove)(
+                            todo, ren_parent, done=done)
+                    except (CancelError, OSError) as e:
+                        ##:(#241)  only for swapping Oblivion esm, duh - was
+                        # PermissionError, occurred if SHFileOperation isn't
+                        # called (now we use IFileOperation anyway) -
+                        # CancelError? Test!
+                        if try_once is not True:
+                            old, new = next(iter(todo.items()))
+                            msg = '\n'.join(self._retry_msg) % {'old': old,
+                                'new': new,
+                                'xedit_name': bush.game.Xe.full_name}
+                            if isinstance(e, OSError) and try_once(
+                                    msg, title=_('File in Use')):
+                                # retry what did not go through
+                                todo = {o: n for o, n in todo.items() if
+                                        done.get(o) != n}
+                                if todo: continue
+                                checked = True
+                                break
+                            _check_renamed(paths_per_file, done,
+                                all_rename_paths, existed, chained,
+                                copy=copy_inf)
+                            checked = True
+                            raise
+                        _check_renamed(paths_per_file, done, all_rename_paths,
+                                       existed, chained, copy=copy_inf)
+                    checked = True
+                    break
+            except BaseException: # e.g. ifileoperation's FileOperatorError,
+                # or from the File in Use dialog: we can't tell what it means,
+                # so we undo it all
+                if not checked:
+                    _check_renamed(paths_per_file, done, all_rename_paths,
+                                   existed, chained, copy=copy_inf, keep=False)
+                    checked = True
+                raise
+            finally:
+                for p, aside in stale_aside.items():
+                    # stale once the copy of one of its infos made it
+                    if not checked or not any(i in paths_per_file for i in
+                                              stale_infs[p]):
+                        _move_back(p, aside)
+                    elif not isinstance(aside, tuple): # else removed
+                        try:
+                            aside.remove()
+                        except OSError:
+                            deprint(f'Failed to remove {aside}',
+                                    traceback=True)
         # self[newName]._mark_unchanged() # not needed with shellMove!(#241...)
         inst_dupl = isinstance(insert_after, int) ##: moveArchives must be moved
+        added = set() # not the copies that failed, nor those to other folders
         for inf, (rename_paths, new_name, infdir) in paths_per_file.items():
             set_ghost = (ap := getattr(inf, 'abs_path', None)) and \
                 all_rename_paths[ap].cext == '.ghost'
@@ -1753,6 +1921,7 @@ class DataStore(DataDict):
                 ren_paths={} if copy_inf else rpaths) # copies leave the source
             add_to_store = not rename_paths or inf.info_dir == self.store_dir
             if add_to_store: # add the info (or marker info) to the store
+                added.add(new_name)
                 kws = {'redraw' if new_name in self else 'to_add': {new_name}}
                 self[new_name] = inf
                 if inst_dupl:
@@ -1761,13 +1930,18 @@ class DataStore(DataDict):
                 if set_ghost: # do this after set_path_keys (restore backup)
                     inf.is_ghost = True # we need to mirror get_rename_paths
         for new, flgs in (force_flags or {}).items():
-            self[new].set_plugin_flags(flgs)
+            if new in added: # else self[new] may be the file we copied onto
+                self[new].set_plugin_flags(flgs)
         if set_mtime: # only set in self.try_set_version/restore backup
             for k, v in set_mtime.items():
-                self[k].setmtime(v)
+                if k in added:
+                    self[k].setmtime(v)
             if not copy_inf and len(renames_di := rd_ren.renames) == 2:
                 move_to = renames_di.pop(bush.game.master_file)
                 renames_di[next(iter(renames_di))] = move_to
+        if insert_after and not inst_dupl:
+            insert_after = FNDict((k, v) for k, v in insert_after.items()
+                                  if k in added)
         return self.refresh(rd_ren, unlock_lo=True, insert_after=insert_after,
                             what='N' if inst_dupl else 'I')
 
@@ -1894,6 +2068,7 @@ class _AFileInfos(DataStore):
         refresh_in |= RefrIn.from_tabled_infos(self, table_dat)
 
     def save_pickle(self):
+        if not self.dat_loaded: return
         pd = bolt.DataTable(self.bash_dir.join('Table.dat')) # don't load!
         for k, v in self.items():
             if pickle_dict := v.get_persistent_attrs():
@@ -3199,6 +3374,33 @@ class SaveInfos(_AFileInfos):
         for row in [r for r in self.profiles.pickled_data if r.endswith('\\')]:
             self.rename_profile(row, row[:-1])
 
+    def unique_renames(self, ren_args):
+        """A save and its disabled twin share their cosaves and backups by
+        body, so a new name may not take the body of another save - unreadable
+        ones too, while .bak files have their own - nor one given to another
+        save here: twins get the same one."""
+        names = {*self, *self.corrupted}
+        taken = {(fn.fn_body, fn.fn_ext == '.bak') for fn in names}
+        new_bodies = {} # (old body, .bak) -> new body
+        unique = []
+        for sinf, new_fn, *ddir in ren_args:
+            old_fn, ext = sinf.fn_key, new_fn.fn_ext
+            fam = ext == '.bak'
+            old_body = old_fn.fn_body
+            if (body := new_bodies.get((old_body, fam))) is None:
+                body, count = new_fn.fn_body, 0
+                # our body is ours and our twin's, unless numbered - our
+                # twin's name is not ours
+                while (body, fam) in taken and (count or body != old_body) \
+                        or (fn := FName(body + ext)) != old_fn and fn in names:
+                    count += 1
+                    body = FName(f'{new_fn.fn_body} ({count})')
+                new_bodies[old_body, fam] = body
+                taken.add((body, fam))
+            if (fn := FName(body + ext)) != old_fn:
+                unique.append((sinf, fn, *ddir))
+        return unique
+
     def set_store_dir(self, save_dir=None, do_swap=None, rd_out=None):
         """If save_dir is None, read the current save profile from
         oblivion.ini file, else update the ini with save_dir."""
@@ -3423,7 +3625,12 @@ class BSAInfos(_AFileInfos):
         if do_redirect:
             bsa_archs.insert(0, self._aii_name)
         sArchives = ', '.join(bsa_archs)
-        oblivionIni.saveSetting('Archive', 'sArchiveList', sArchives)
+        try: # we run before BAIN refreshes: don't raise when the INI can't be
+            # read (and so getSetting above returned the default)
+            oblivionIni.saveSetting('Archive', 'sArchiveList', sArchives)
+        except (OSError, UnicodeError):
+            deprint(f'Failed to set BSA redirection in {oblivionIni.abs_path}',
+                    traceback=True)
         if do_redirect and not aii_bsa: # we copied it - for the UI to show
             return self.refresh(RefrIn.from_added([FName(self._aii_name)]))
 

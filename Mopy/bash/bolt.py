@@ -1206,6 +1206,9 @@ class PickleDict(object):
         backup file also does not exist or is corrupt, then no data is read. If
         no data is read, then self.data is cleared.
 
+        A file we can't read, say as it is in use, raises: taken for a missing
+        one it would be overwritten.
+
         If file exists and has a vdata header, then that will be recorded in
         self.vdata. Otherwise, self.vdata will be empty.
 
@@ -1254,8 +1257,8 @@ class PickleDict(object):
                     copy_to(path, path.root + '-vdata2.dat.bak') # Path.__add__
                     self.save()
                 return 1 + (path == self._backup)
-            except (OSError, EOFError, ValueError,
-                    pickle.UnpicklingError): #PY3:FileNotFound
+            except (FileNotFoundError, EOFError, ValueError,
+                    pickle.UnpicklingError):
                 pass
         else:
             if cor is not None:

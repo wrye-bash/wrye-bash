@@ -952,9 +952,7 @@ class UIList(PanelWin):
         short - store_refr is Installers only. Inis won't be added."""
         ds = self.data_store
         if check_unique: # check if new and old names are ci-same
-            names = set(ds)
-            ren_args = [(info, new_fn, *ddir) for info, newfn, *ddir in
-                ren_args if (new_fn := info.unique_key(newfn, names=names))]
+            ren_args = ds.unique_renames(ren_args)
         rdata = ds.rename_operation(ren_args, ren_parent=self, **ren_kwargs)
         if refr_data:
             rdata |= refr_data

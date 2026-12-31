@@ -33,16 +33,18 @@ __all__ = ['FileOperationType', 'copy_or_reflink2', 'copy_to',
            'set_cwd', 'startupinfo']
 
 import datetime
+import errno
 import functools
 import json
 import os
 import shutil
+import stat
 import subprocess
 import uuid
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from enum import Enum
-from functools import partial
 from pathlib import Path as PPath ##: To be obsoleted when we refactor Path
 from typing import TypeVar, Any
 
@@ -256,31 +258,18 @@ def copy_to(src: _Path, dest: _Path | str, set_time=None):
     if src.is_dir():
         shutil.copytree(src.s, dest.s, copy_function=copy_or_reflink2)
         return
-    try:
-        _copy_or_reflink(src.s, dest.s)
-        dest.mtime = set_time or src.mtime
-    except FileNotFoundError:
-        if not (dest_par := dest.shead) or os.path.exists(dest_par):
-            raise
-        os.makedirs(dest_par)
-        copy_to(src, dest, set_time)
+    _retry(_copy_or_reflink, src, dest)
+    dest.mtime = set_time or src.mtime
 
 def move_to(src: _Path, dest: _Path | str, *, check_exist=True):
-    """Move src to dest, making dest's folder if needed. A dest file is
-    removed first: on Windows shutil.move can't rename src over it, so it
-    copies. A dest folder raises, as shutil.move would move src into it."""
+    """Move src to dest, making dest's folder if needed. A file replaces the
+    one at dest, a folder there raises. If it fails, both stay as they were."""
     if check_exist and not src.exists():
         raise StateError(f'{src} cannot be moved because it does not exist.')
     dest = _GPath(dest)
     if dest.cs == src.cs: return
-    if dest.exists(): dest.remove()
-    try:
-        shutil.move(src.s, dest.s)
-    except FileNotFoundError:
-        if not (dest_par := dest.shead) or os.path.exists(dest_par):
-            raise
-        os.makedirs(dest_par)
-        shutil.move(src.s, dest.s)
+    if not src.is_dir(): _retry(_move_file, src, dest)
+    elif _retry(_move_dir, src, dest): src.rmtree(safety=src.stail) # copied
 
 def popen_common(popen_cmd, **kwargs):
     """Wrapper around subprocess.Popen with commonly needed parameters."""
@@ -345,21 +334,130 @@ class FileOperationType(Enum):
 
 def _retry(operation: Callable[..., _T], from_path: _Path, to_path: _Path) -> _T:
     """Helper to auto-retry an operation if it fails due to a missing
-    folder."""
+    folder, or a read-only file in its way, which Windows' shell replaces."""
     try:
         return operation(from_path, to_path)
     except OSError: # reflink may raise OSError instead of FileNotFoundError
-        to_path.head.makedirs()
+        from . import clear_read_only # platform modules import us
+        if (to_dir := to_path.shead) and not os.path.exists(to_dir):
+            os.makedirs(to_dir)
+        elif os.access(to_path, os.W_OK) or not clear_read_only(to_path):
+            raise
         return operation(from_path, to_path)
+
+def _copy_file(src: _Path, dst: _Path):
+    """Copy a file - if that fails remove the partial copy, unless dst
+    existed before."""
+    existed = os.path.lexists(dst)
+    if os.path.exists(dst) and os.path.samefile(src, dst):
+        # say through a junction or mount - on Windows copy2 reports it in use
+        raise shutil.SameFileError(f'{src} and {dst} are the same file')
+    try:
+        copy_or_reflink2(src, dst)
+    except BaseException:
+        if not existed:
+            with suppress(OSError): os.remove(dst)
+        raise
+
+def _move_file(src: _Path, dst: _Path):
+    """Move a file - across volumes copy it, then remove the source, or the
+    copy if that fails: a failed move leaves the source where it was."""
+    if os.path.islink(src) and not os.path.islink(dst) and \
+            os.path.exists(dst) and os.path.samefile(src, dst):
+        # the link would replace its own target
+        raise shutil.SameFileError(f'{src} links to {dst}')
+    try:
+        os.replace(src, dst)
+        # POSIX does nothing for two hard links of one file - drop the source
+        # one, as Windows does
+        if os.path.lexists(src) and os.path.samefile(src, dst) and \
+                _other_entry(src, dst):
+            os.remove(src)
+        return
+    except OSError as e:
+        if e.errno != errno.EXDEV: raise
+    if os.path.lexists(dst) and os.path.samestat(os.lstat(src),
+                                                 os.lstat(dst)):
+        # one file through two mounts - nothing to copy
+        if _other_entry(src, dst): os.remove(src)
+        return
+    if os.path.islink(src) and not os.path.lexists(dst):
+        return _move_link(src, dst)
+    existed = os.path.lexists(dst)
+    _copy_file(src, dst)
+    try:
+        src.remove() # on Windows clears read-only, which the copy has too
+    except BaseException:
+        if not existed and os.path.lexists(src):
+            with suppress(OSError): dst.remove()
+        raise
+
+def _other_entry(src: _Path, dst: _Path):
+    """Whether src and dst, one file, are two directory entries - not one
+    reached through a symlinked folder, or under two names a case
+    insensitive file system takes for one."""
+    (src_dir, src_name), (dst_dir, dst_name) = map(os.path.split, (src, dst))
+    return not os.path.samefile(src_dir, dst_dir) or src_name != dst_name \
+        and {src_name, dst_name} <= {*os.listdir(src_dir)}
+
+def _move_link(src: _Path, dst: _Path):
+    """Move a symlink across volumes - as a link, like shutil.move."""
+    os.symlink(os.readlink(src), dst)
+    try:
+        os.remove(src)
+    except BaseException:
+        if os.path.lexists(src):
+            with suppress(OSError): os.remove(dst)
+        raise
+
+def _copy_dir(src: _Path, dst: _Path, symlinks=False):
+    """Copy a folder that does not exist at dst - removing a partial copy."""
+    existed = os.path.lexists(dst)
+    try:
+        shutil.copytree(src, dst, symlinks=symlinks,
+                        copy_function=copy_or_reflink2)
+    except FileExistsError: # dst is not ours - copytree raises Error inside
+        raise
+    except BaseException:
+        if existed: raise
+        try:
+            shutil.rmtree(dst)
+        except OSError: # copies keep folder permissions, e.g. r-x on POSIX
+            from . import clear_read_only_tree # platform modules import us
+            with suppress(OSError):
+                if os.name != 'nt': # clear_read_only_tree skips dst itself
+                    os.chmod(dst, stat.S_IMODE(os.stat(dst).st_mode) |
+                             stat.S_IRWXU)
+                clear_read_only_tree(dst)
+            shutil.rmtree(dst, ignore_errors=True)
+        raise
+
+def _move_dir(src: _Path, dst: _Path) -> bool:
+    """Move a folder that does not exist at dst - across volumes copy it and
+    return True: removing the source is left to the caller, as the move
+    went through."""
+    try:
+        os.rename(src, dst)
+        return False
+    except OSError as e:
+        if e.errno != errno.EXDEV: raise
+    if os.path.islink(src):
+        _move_link(src, dst)
+        return False
+    _copy_dir(src, dst, symlinks=True)
+    return True
 
 def __copy_or_move(sources_dests: dict[_Path, _Path | Iterable[_Path]],
         rename_on_collision: bool, ask_confirm, parent,
-        move: bool) -> dict[str, str]:
-    """Copy files using shutil."""
+        move: bool, done: dict | None) -> dict[str, str]:
+    """Copy files using shutil. If done is passed, the pairs that went
+    through are added to it as they do - it is all the caller gets if we
+    raise."""
     # NOTE 1: Using stdlib methods we can't support `allow_undo`
     # NOTE 2: progress dialogs: NOT IMPLEMENTED (so `silent` is ignored)
     # TODO(241): rename_on_collision NOT IMPLEMENTED
     operation_results: dict[str, str] = {}
+    if done is None: done = {}
     for src_path, to_paths in sources_dests.items():
         if isinstance(to_paths, _Path):
             to_paths = [to_paths]
@@ -373,28 +471,37 @@ def __copy_or_move(sources_dests: dict[_Path, _Path | Iterable[_Path]],
                 if to_path.is_file():
                     raise NotADirectoryError(to_path_s)
                 elif to_path.is_dir():
+                    if should_move and os.path.samefile(src_path, to_path):
+                        # its own destination, through a symlinked folder or
+                        # a name a case insensitive file system takes for it
+                        operation_results[from_path_s] = to_path_s
+                        done[src_path] = to_path
+                        continue
                     # Collision: merge contents
                     sub_items = {
                         src_path.join(sub_item): to_path.join(sub_item)
                         for sub_item in os.listdir(src_path)
                     }
+                    sub_done = {}
                     sub_results = __copy_or_move(sub_items,
-                        rename_on_collision, ask_confirm, parent, should_move)
+                        rename_on_collision, ask_confirm, parent, should_move,
+                        sub_done)
                     if sub_results:
                         # At least some of the sub-items were copied
                         operation_results[from_path_s] = to_path_s
-                else:
-                    # No Collision, let shutil do the work
-                    if should_move:
-                        # NOTE: shutil.move: if the destination is a directory,
-                        # the source is moved inside the directory. For moving
-                        # a directory, this is always the case
-                        shutil.move(src_path, to_path)
-                    else:
-                        copy_op = partial(shutil.copytree,
-                            copy_function=copy_or_reflink2)
-                        _retry(copy_op, src_path, to_path)
+                    if len(sub_done) == len(sub_items): # all of them
+                        if should_move: # remove the emptied source
+                            with suppress(OSError): os.rmdir(src_path)
+                        done[src_path] = to_path
+                elif should_move:
+                    copied = _retry(_move_dir, src_path, to_path)
                     operation_results[from_path_s] = to_path_s
+                    done[src_path] = to_path
+                    if copied: src_path.rmtree(safety=src_path.stail)
+                else:
+                    _retry(_copy_dir, src_path, to_path)
+                    operation_results[from_path_s] = to_path_s
+                    done[src_path] = to_path
             elif src_path.is_file():
                 # Copying a file: check for collisions if the user wants
                 # prompts
@@ -406,9 +513,10 @@ def __copy_or_move(sources_dests: dict[_Path, _Path | Iterable[_Path]],
                         if not ask_confirm(parent, msg, _('Overwrite file?')):
                             continue
                 # Perform the copy/move
-                _retry(shutil.move if should_move else copy_or_reflink2,
-                       src_path, to_path)
+                _retry(_move_file if should_move else _copy_file, src_path,
+                       to_path)
                 operation_results[from_path_s] = to_path_s
+                done[src_path] = to_path
             else:
                 raise FileNotFoundError(from_path_s)
     return operation_results
@@ -417,7 +525,7 @@ def file_operation(operation: FileOperationType,
         sources_dests: dict[_StrPath, _StrPath | Iterable[_StrPath]],
         allow_undo=True,
         ask_confirm: Callable[[Any, str, str], bool] | None = None,
-        rename_on_collision=False, silent=False, parent=None
+        rename_on_collision=False, silent=False, parent=None, done=None
     ) -> dict[str, str]:
     """file_operation API. Performs a filesystem operation on the specified
     files.
@@ -449,6 +557,8 @@ def file_operation(operation: FileOperationType,
         or copy when collisions occur.
     :param silent: If True, do not display progress dialogs.
     :param parent: The parent window for any dialogs.
+    :param done: For a copy or move, a dict the pairs that went through are
+        added to as they do - all the caller gets if we raise.
 
     :return: A mapping of source file paths to their final new path.  For a
         deletion operation, the final path will be None.
@@ -501,7 +611,8 @@ def file_operation(operation: FileOperationType,
             str, os.PathLike)) else {*map(gpath_abs, target)} for
                      src_path, target in sources_dests.items()}
     return __copy_or_move(srcs_dsts, rename_on_collision, ask_confirm, parent,
-                          move=(operation is FileOperationType.MOVE))
+                          move=(operation is FileOperationType.MOVE),
+                          done=done)
 
 def is_case_sensitive(test_path):
     """Check if the specified path is case-sensitive. This creates a folder

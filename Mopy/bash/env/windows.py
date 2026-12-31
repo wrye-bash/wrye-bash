@@ -80,10 +80,38 @@ except ImportError: # We'll raise an error in bash.py
     ifileoperation = FileOperator = FileOperationFlags = None
 from .common import FileOperationType, _StrPath
 
+# The sink gets a success code for an item that went through and the new
+# item: COPYENGINE_S_DONT_PROCESS_CHILDREN if the engine did it in one go.
+# A folder it goes into item by item it reports before the items
+_IN_ONE_GO = 0x00270008 # COPYENGINE_S_DONT_PROCESS_CHILDREN
+# COPYENGINE_S_USER_IGNORED (Skip), COPYENGINE_S_PENDING
+_NOT_DONE = {0x00270005, 0x0027000B}
+_FAILED = 0x80000000 # the severity bit of an HRESULT, signed or not
+
+def _record_done(fo, done):
+    """Add the items that went through to done, as fo's progress sink is told
+    - ifileoperation's own sink ignores the result of each item, and only
+    hands its map over when the whole operation succeeds. Return the folders
+    moved item by item: they went through if their source is gone after."""
+    by_item = {}
+    def wrap(post, moved):
+        def post_item(flags, source, dest_dir, new_name, result):
+            post(flags, source, dest_dir, new_name, result)
+            if not new_name or result & _FAILED or result in _NOT_DONE:
+                return
+            if result == _IN_ONE_GO or not os.path.isdir(new_name):
+                done[_GPath(source)] = _GPath(new_name)
+            elif moved: # a folder copied item by item never counts
+                by_item[_GPath(source)] = _GPath(new_name)
+        return post_item
+    fo.sink.post_move_item = wrap(fo.sink.post_move_item, True)
+    fo.sink.post_copy_item = wrap(fo.sink.post_copy_item, False)
+    return by_item
+
 def file_operation(operation: FileOperationType,
         sources_dests: dict[_StrPath, _StrPath | Iterable[_StrPath]],
         allow_undo=True, ask_confirm=None, rename_on_collision=False,
-        silent=False, parent=None) -> dict[str, str]:
+        silent=False, parent=None, done=None) -> dict[str, str]:
     """file_operation API. Performs a filesystem operation on the specified
     files using the Windows API.
 
@@ -112,6 +140,8 @@ def file_operation(operation: FileOperationType,
     :param silent: If True, do not display progress dialogs.
     :param parent: The parent of the question whether to delete. Windows shows
         its other dialogs (file in use, access denied, replace) without one.
+    :param done: For a copy or move, a dict the pairs that went through are
+        added to as they do - all the caller gets if we raise.
 
     :return: A mapping of source file paths to their final new path.  For a
         deletion operation, the final path will be None."""
@@ -135,11 +165,12 @@ def file_operation(operation: FileOperationType,
                 if res: raise ctypes.WinError(res)
             return {}
         return _default_file_operation(operation, sources_dests, allow_undo,
-            ask_confirm, rename_on_collision, silent, parent)
+            ask_confirm, rename_on_collision, silent, parent, done)
     # Only this question needs the parent, else Windows just activates it
     asks_to_delete = ask_confirm and operation is FileOperationType.DELETE
     try:
         with FileOperator(parent if asks_to_delete else None, op_flgs) as fo:
+            by_item = {} if done is None else _record_done(fo, done)
             # Queue the operations
             if operation == FileOperationType.DELETE:
                 for source in sources_dests:
@@ -179,6 +210,8 @@ def file_operation(operation: FileOperationType,
             try: fo.commit()
             finally:
                 for hwnd in were_enabled: win32gui.EnableWindow(hwnd, True)
+                for src, dst in by_item.items():
+                    if not os.path.lexists(src): done[src] = dst
         if fo.aborted:
             raise SkipError()
     except ifileoperation.errors.UserCancelledError as e:
@@ -880,10 +913,12 @@ def in_mo2_vfs() -> bool:
 @functools.cache
 def on_wine() -> bool:
     """Test if Wrye Bash is running on Wine - Proton included. wine-staging
-    can hide wine_get_version, so also look for the registry keys of Wine."""
+    can hide wine_get_version, so also look for the value that has it do so -
+    for all programs or ours. The key alone may be WineD3D's, on Windows."""
     if hasattr(windll.ntdll, 'wine_get_version'): return True
-    for hkey in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
-        try:
-            with winreg.OpenKey(hkey, r'Software\Wine'): return True
-        except OSError: pass
+    for sub_key in ('', rf'\AppDefaults\{os.path.basename(sys.executable)}'):
+        with suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                rf'Software\Wine{sub_key}') as wine_key:
+            winreg.QueryValueEx(wine_key, 'HideWineExports')
+            return True
     return False

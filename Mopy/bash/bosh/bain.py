@@ -2127,7 +2127,7 @@ class InstallersData(DataStore):
 
     def save_pickle(self):
         """Saves to pickle file."""
-        if self.hasChanged:
+        if self.hasChanged and self.dat_loaded:
             self.dictFile.pickled_data[u'installers'] = self._data
             self.dictFile.pickled_data[u'sizeCrcDate'] = self.data_sizeCrcDate
             self.dictFile.vdata[u'version'] = 2

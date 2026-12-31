@@ -2934,6 +2934,7 @@ class InstallersPanel(BashTab):
                     bosh.bsaInfos: bosh.bsaInfos.set_bsa_redirection(
                         do_redirect=True)})
             if what:
+                refresh_err = None
                 with balt.Progress(_('Refreshing Installers…'),
                                    abort=canCancel) as prog:
                     try:
@@ -2943,8 +2944,17 @@ class InstallersPanel(BashTab):
                         self.frameActivated = False
                     except CancelError: # the user canceled the refresh
                         refreshui = False
+                    except OSError as e: # say Installers.dat is in use
+                        deprint('Refreshing Installers failed', traceback=True)
+                        refreshui, refresh_err = False, e
                     finally:
                         self._data_dir_scanned = True
+                if refresh_err: showError(self, _(
+                    "Wrye Bash could not refresh the packages, as it can't "
+                    "access %(bad_path)s.") % {
+                        'bad_path': refresh_err.filename or refresh_err} +
+                    '\n\n' + _("If a program uses this file, close it, then "
+                                "select 'Refresh Data'."))
                 if refreshui or fresh_load:
                     self.uiList.RefreshUI(refreshui or None,
                                           focus_list=focus_list)
@@ -3694,7 +3704,8 @@ class BashFrame(WindowFrame):
                 del bash_mod_renames[old_mname]
         # Clean backup directories of old .es*/.es*f files
         for tc_store in (bosh.modInfos, bosh.saveInfos):
-            existing_roots = {p.fn_body for p in tc_store}
+            existing_roots = {p.fn_body for p in (*tc_store,
+                                                  *tc_store.corrupted)}
             to_clean_dir = tc_store.bash_dir.join('Backups')
             for bk_fn in top_level_files(to_clean_dir):
                 filenames = {bk_fn, bk_fn.removesuffix('f')}
