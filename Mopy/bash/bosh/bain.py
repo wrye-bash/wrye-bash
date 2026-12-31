@@ -1871,6 +1871,7 @@ def _bain_op(func):
         # The Data scan won't see a game update - have a look at those files
         self.update_data_SizeCrcDate({ci for ci in (*self.data_sizeCrcDate,
             *self.overridden_skips) if ci.startswith(_out_of_data)})
+        self.refresh_ns() # those that changed are not dirty anymore
         try:
             result = func(self, *args, **kwargs)
             ex = None # if an exception is raised we must again check removes
