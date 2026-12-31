@@ -54,15 +54,16 @@ from .env import convert_separators
 from .exception import XMLParsingError
 from .fomod_schema import schema_string
 from .load_order import cached_is_active
-from .paths import FName, GPath, GPath_no_norm, Path
+from .paths import FName, GPath, Path
 
 try:
     # lxml is optional, but without it we can't validate schemata
     from lxml import etree
-    _can_validate = True
+    # A comment would cut the text around it - ElementTree drops them itself
+    _xml_parser = etree.XMLParser(remove_comments=True)
 except ImportError:
     from xml.etree import ElementTree as etree
-    _can_validate = False
+    _xml_parser = None
 
 class FailedCondition(Exception):
     """Exception used to signal when a dependencies check is failed. Message
@@ -246,7 +247,7 @@ class _FomodFileInfo(object):
                f'{self.file_destination} with priority {self.file_priority}>'
 
     @classmethod
-    def process_files(cls, files_elem, file_list, inst_root, is_usable):
+    def process_files(cls, files_elem, source_files, inst_root, is_usable):
         """Processes the elements in files_elem into two lists of
         _FomodFileInfo instances. The first one contains the regular, processed
         files, the second contains processed files that *must* be installed due
@@ -263,60 +264,34 @@ class _FomodFileInfo(object):
 
         :param files_elem: An ElementTree element housing the 'file' and
             'folder' elements we want to install
-        :param file_list: A list of all files in the parent package.
+        :param source_files: See FomodInstaller.source_files.
         :param inst_root: The root path to retrieve sources relative to.
         :param is_usable: True if the type of the option/plugin that this file
             list belongs to is anything but NotUsable."""
         fm_infos_con = []
         fm_infos_req = []
-        md_lower = [c.lower() for c in bush.game.mods_dir_path]
-        md_lower_reverse = reversed(md_lower)
-        md_lower_components = [(c + '/', c + '\\') for c in md_lower]
+        # Be forgiving of FOMODs that specify redundant parts of the Data
+        # folder path in the destination ('.' is what an empty one becomes)
+        redundant = ('', '.', *(c.lower() for c in bush.game.mods_dir_path))
         for file_object in files_elem.findall(u'*'):
             # Note that we have to convert separators, since these are going to
             # assume one OS-specific separator
-            file_src = GPath(inst_root + convert_separators(
+            file_src = os.path.normpath(inst_root + convert_separators(
                 file_object.get('source')))
-            file_dest = file_object.get('destination', None)
-            if file_dest is None:
-                # Omitted destination, means that the file goes in the same
-                # path in the Data folder as its source file in the package
-                file_dest = file_src
-            else:
-                file_dest = convert_separators(file_dest)
-                if file_object.tag == 'file' and (
-                    not file_dest or file_dest.endswith(('/', '\\'))):
-                    # If empty or with a trailing slash then dest refers
-                    # to a folder. Post-processing to add the filename to the
-                    # end of the path.
-                    file_dest = GPath(file_dest).join(file_src.stail)
-                else:
-                    # Destination still needs normalizing
-                    file_dest = GPath(file_dest)
-            # Be forgiving of FOMODs that specify redundant parts of the Data
-            # folder path in the destination
-            file_dest_s = file_dest.s
-            dest_lower = file_dest_s.lower()
-            wip_md_folder = []
-            for md_part in md_lower_reverse:
-                wip_md_folder.insert(0, md_part)
-                # dest_lower has OS separators, so os.path.join is fine here
-                if dest_lower == os.path.join(*wip_md_folder):
-                    file_dest_s = ''
-                    break
-            else:
-                for md_lower_slash in md_lower_components:
-                    while dest_lower.startswith(md_lower_slash):
-                        file_dest_s = file_dest_s[len(md_lower_slash[0]):]
-                        dest_lower = file_dest_s.lower()
-            if file_dest_s != file_dest.s:
-                file_dest = GPath_no_norm(file_dest_s)
+            # Omitted destination means that the file goes in the same path in
+            # the Data folder as its source file in the package
+            file_dest = convert_separators(
+                file_object.get('destination', file_src[len(inst_root):]))
+            # If empty or with a trailing slash then dest refers to a folder
+            if file_object.tag == 'file' and (
+                    not file_dest or file_dest.endswith(os.sep)):
+                file_dest += os.path.basename(file_src)
+            dest_parts = os.path.normpath(file_dest).split(os.sep)
+            for md_part in redundant:
+                while dest_parts and dest_parts[0].lower() == md_part:
+                    del dest_parts[0]
+            file_dest = os.sep.join(dest_parts)
             file_prty = int(file_object.get(u'priority', u'0'))
-            source_lower = file_src.s.lower()
-            # We need to include the path separators when checking, since
-            # otherwise we may end up matching e.g. 'Foo - A/bar.esp' to the
-            # source 'Foo', when the source 'Foo - A' exists.
-            source_starts = (source_lower + u'/', source_lower + u'\\')
             # Check the fileSystemItem attributes alwaysInstall and
             # installIfUsable, which may make arbitrary files required
             if file_object.get('alwaysInstall', 'false') in ('true', '1'):
@@ -326,14 +301,11 @@ class _FomodFileInfo(object):
                 fm_infos_target = fm_infos_req
             else:
                 fm_infos_target = fm_infos_con
-            for fsrc in file_list:
-                fsrc_lower = fsrc.lower()
-                if fsrc_lower == source_lower: # it's a file
-                    fm_infos_target.append(cls(file_src, file_dest, file_prty))
-                elif fsrc_lower.startswith(source_starts): # it's a folder
-                    fdest = (file_dest.s + fsrc[len(file_src):]).strip(r'\/')
-                    fm_infos_target.append(cls(GPath(fsrc), GPath(fdest),
-                                           file_prty))
+            for fsrc in source_files.get(file_src.lower(), ()):
+                # For folders add the rest of the path, 'Data' is one for files
+                fdest = f'{file_dest}{fsrc[len(file_src):]}'.lstrip(os.sep)
+                fm_infos_target.append(cls(GPath(fsrc), GPath(
+                    fdest or os.path.basename(fsrc)), file_prty))
         return fm_infos_con, fm_infos_req
 
 class FomodInstaller(object):
@@ -359,7 +331,7 @@ class FomodInstaller(object):
     receive a mapping of 'file source string' -> 'file destination string'.
     These are the files to be installed. This installer does not install or
     provide any way to do so, leaving that at your discretion."""
-    __slots__ = ('fomod_tree', 'fomod_name', 'file_list', 'dst_dir',
+    __slots__ = ('fomod_tree', 'fomod_name', 'source_files', 'dst_dir',
                  'game_version', '_current_page', '_all_pages',
                  '_previous_pages', '_has_finished', 'installer_root')
 
@@ -374,12 +346,21 @@ class FomodInstaller(object):
         :param dst_dir: the destination directory - <Game>/Data
         :param game_version: version of the game launch exe"""
         try:
-            self.fomod_tree = etree.parse(mc_path)
+            self.fomod_tree = etree.parse(mc_path, _xml_parser)
         except etree.ParseError as e:
             # Wrap ParseErrors so that GUI code can catch and handle them
             raise XMLParsingError(str(e)) from e
         self.fomod_name = self.fomod_tree.findtext(u'moduleName', u'').strip()
-        self.file_list = file_list
+        # Lower case path of each file and folder in the package -> its files
+        self.source_files = defaultdict(list)
+        for fsrc in file_list:
+            src_lower = fsrc.lower()
+            while src_lower:
+                self.source_files[src_lower].append(fsrc)
+                src_lower = src_lower.rpartition(os.sep)[0]
+            if not inst_root: # an empty source is the whole package
+                self.source_files[os.curdir].append(
+                    os.path.join(os.curdir, fsrc))
         self.installer_root = inst_root
         self.dst_dir = dst_dir
         self.game_version = game_version
@@ -465,7 +446,7 @@ class FomodInstaller(object):
             # No need to worry about the con/req split here - we're in the
             # requiredInstallFiles section, so all files are required
             con_files, req_files = _FomodFileInfo.process_files(
-                required_files_elem, self.file_list, self.installer_root,
+                required_files_elem, self.source_files, self.installer_root,
                 is_usable=True)
             collected_files.extend(con_files)
             collected_files.extend(req_files)
@@ -482,7 +463,7 @@ class FomodInstaller(object):
                     # Here we have to worry about the con/req split
                     op_usable = option.option_type is not OptionType.NOT_USABLE
                     con_files, req_files = _FomodFileInfo.process_files(
-                        option_files, self.file_list, self.installer_root,
+                        option_files, self.source_files, self.installer_root,
                         is_usable=op_usable)
                     collected_files.extend(req_files)
                     # Only include the conditional files if the option was
@@ -500,7 +481,7 @@ class FomodInstaller(object):
             # conditions for this section are the only thing that matters
             cond_files = cond_pattern.find('files')
             con_files, req_files = _FomodFileInfo.process_files(
-                cond_files, self.file_list, self.installer_root,
+                cond_files, self.source_files, self.installer_root,
                 is_usable=True)
             collected_files.extend(req_files)
             collected_files.extend(con_files)
@@ -519,7 +500,7 @@ class FomodInstaller(object):
         """Tries to validate this FOMOD installer against the FOMOD schema.
         Returns a boolean indicating if the document was valid and and error
         log. Note that if the boolean is True, the log may be None."""
-        if not _can_validate:
+        if _xml_parser is None:
             return True, None # lxml is not installed, we can't do validation
         validator = etree.XMLSchema(_parsed_schema())
         was_valid = validator.validate(self.fomod_tree)
@@ -537,7 +518,7 @@ class FomodInstaller(object):
                 continue
             for fm_flag in fm_flags.findall(u'flag'):
                 fm_flag_name = fm_flag.get(u'name')
-                fm_flag_value = fm_flag.text
+                fm_flag_value = fm_flag.text or '' # None if empty
                 fm_flag_dict[fm_flag_name] = fm_flag_value
         return fm_flag_dict
 

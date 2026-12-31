@@ -249,10 +249,10 @@ class Installer_CaptureFomodOutput(_Installer_ARunFomod):
             src_folder = sel_package.abs_path
         dst_folder = bass.dirs['installers'].join(pr_path)
         dst_folder.makedirs()
-        srcs_dsts = {
-            src_folder.join(s): dst_folder.join(df)
-            for s, d in ret.install_files.items() for df in d
-        }
+        # A destination on a drive or with a '..' would leave the project
+        srcs_dsts = {src_folder.join(s): [dst_path for df in d if (
+            dst_path := dst_folder.join(df)).s.startswith(
+            dst_folder.s + os.sep)] for s, d in ret.install_files.items()}
         env.shellCopy(srcs_dsts, parent=self.window)
         if working_on_archive:
             # We no longer need the temp directory since we copied everything
