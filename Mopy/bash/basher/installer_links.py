@@ -1180,8 +1180,14 @@ class Installer_SyncFromData(_SingleInstallable):
                   'so you may want to manually delete it afterwards.'),
                 _("Click 'Yes' to repack, or 'No' to abort the sync.")])):
             return # user clicked 'No'
+        # Data may have changed since we last scanned it
+        self.idata.update_data_SizeCrcDate({
+            *self._selected_info.ci_dest_sizeCrc})
+        self.idata.refresh_ns() # other packages may install those files
+        self.window.RefreshUI()
         missing = sorted(self._selected_info.missingFiles)
         mismatched = sorted(self._selected_info.mismatchedFiles)
+        if not (missing or mismatched): return # put back since the scan
         ed_ok, ed_missing, ed_mismatched = SyncFromDataEditor.display_dialog(
             self.window, pkg_missing=missing, pkg_mismatched=mismatched,
             pkg_name=self._selected_item)

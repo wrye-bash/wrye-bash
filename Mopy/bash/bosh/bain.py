@@ -2507,7 +2507,7 @@ class InstallersData(DataStore):
                     rpFile = asFile[relPos:]
                 try:
                     lstat = os.lstat(asFile)
-                except FileNotFoundError:
+                except OSError: # also for a name Windows rejects ('a?.txt')
                     continue  # file does not exist
                 oSize, oCrc, oDate = oldGet(rpFile) or (0, 0, 0.0)
                 lstat_size, date = lstat.st_size, lstat.st_mtime
