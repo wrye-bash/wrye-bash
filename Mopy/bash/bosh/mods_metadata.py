@@ -23,11 +23,12 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from zlib import error as zlib_error
 
 from .. import bolt, bush, load_order
-from ..bolt import SubProgress, dict_sort, sig_to_str
+from ..bolt import SubProgress, deprint, dict_sort, sig_to_str, struct_error
 from ..brec import RecordHeader, RecordType
-from ..exception import CancelError
+from ..exception import CancelError, ModError
 from ..mod_files import ModHeaderReader
 from ..plugin_types import MergeabilityCheck, ST_IMPORTED, ST_MERGED
 
@@ -59,7 +60,8 @@ def checkMods(progress, modinfos, showModList=False, showCRC=False,
                     u'identify in your currently installed plugins.')
     # -------------------------------------------------------------------------
     # Check for corrupt plugins
-    all_corrupted = modinfos.corrupted
+    all_corrupted = {k: cor.error_message for k, cor in
+                     modinfos.corrupted.items()}
     # -------------------------------------------------------------------------
     # Check for ESL-flagged plugins that aren't ESL-capable and Overlay-flagged
     # plugins that shouldn't be Overlay-flagged. Also check for conflicts
@@ -165,9 +167,12 @@ def checkMods(progress, modinfos, showModList=False, showCRC=False,
             all_extracted_data = {}
             for i, (k, present_minf) in enumerate(all_present_minfs.items()):
                 mod_progress = SubProgress(load_progress, i, i + 1)
-                ext_data = ModHeaderReader.extract_mod_data(present_minf,
-                                                            mod_progress)
-                all_extracted_data[k] = ext_data
+                try:
+                    all_extracted_data[k] = ModHeaderReader.extract_mod_data(
+                        present_minf, mod_progress)
+                except (ModError, struct_error, zlib_error) as e:
+                    deprint(f'Failed to scan {k}', traceback=True)
+                    all_corrupted[k] = e
             # Run over all plugin data once for efficiency, collecting
             # information such as deleted records and overrides
             scan_progress = SubProgress(progress, 0.7, 0.9)
@@ -490,7 +495,7 @@ def checkMods(progress, modinfos, showModList=False, showCRC=False,
         log.setHeader(u'=== ' + _(u'Corrupted'))
         log(_(u'Wrye Bash could not read the follow plugins. They most likely '
               u'have corrupt or otherwise malformed headers.'))
-        log_plugin_messages(all_corrupted) ##: Just _log_plugins?
+        log_plugin_messages(all_corrupted)
     for pflag in pflags:
         if pflag.merge_check is not None:
             minfos_cache, head, msg = pflag.merge_check.cached_types(modinfos)

@@ -30,6 +30,7 @@ from collections import defaultdict
 from functools import partial
 from itertools import chain
 from typing import ClassVar
+from zlib import error as zlib_error
 
 from .constants import settingDefaults
 from .dialogs import DeactivateBeforePatchEditor, ExportScriptsDialog, \
@@ -40,9 +41,10 @@ from .patcher_dialog import PatchDialog, gpatcher_types
 from .. import balt, bass, bolt, bosh, bush, load_order
 from ..balt import AppendableLink, CheckLink, ChoiceLink, EnabledLink, \
     ItemLink, Link, MenuLink, OneItemLink, SeparatorLink, TransLink
-from ..bolt import SubProgress, dict_sort, sig_to_str, FNDict, RefrIn, RefrData
+from ..bolt import FNDict, RefrData, RefrIn, SubProgress, deprint, dict_sort, \
+    sig_to_str, struct_error
 from ..brec import RecordType
-from ..exception import BoltError, CancelError, FileError
+from ..exception import BoltError, CancelError, FileError, ModError
 from ..gui import BmpFromStream, BusyCursor, copy_text_to_clipboard, askText, \
     showError
 from ..localize import format_date
@@ -1213,9 +1215,12 @@ class Mod_ScanDirty(ItemLink):
                     if fn == game_master_name:
                         continue # The game master can't have deleted records
                     mod_progress = SubProgress(load_progress, i, i + 1)
-                    ext_data = ModHeaderReader.extract_mod_data(present_minf,
-                                                                mod_progress)
-                    all_extracted_data[fn] = ext_data
+                    try:
+                        all_extracted_data[fn] = \
+                            ModHeaderReader.extract_mod_data(present_minf,
+                                                             mod_progress)
+                    except (ModError, struct_error, zlib_error):
+                        deprint(f'Failed to scan {fn}', traceback=True)
                 if all_extracted_data:
                     scan_progress = SubProgress(progress, 0.7, 0.9)
                     scan_progress.setFull(len(all_extracted_data))
@@ -1245,13 +1250,13 @@ class Mod_ScanDirty(ItemLink):
         # Change a FID to something more useful for displaying
         def _log_fids(del_title, del_fids):
             nonlocal full_dirty_msg
-            mod_masters = mod_inf.masterNames
-            len_mas = len(mod_masters)
+            len_mas = len(mod_inf.masterNames)
+            mod_masters = [*mod_inf.masterNames, plugin_fn] # its new records
             full_dirty_msg += '\n'.join([f'  * {del_title}: {len(del_fids)}',
                 *(f"    * "
                   f"{_('%(dirty_formid)s (from master %(orig_master)s)')} " % {
                     'dirty_formid': f'{d_fid.short_fid:08X}',
-                    'orig_master': mod_masters[min(d_fid.mod_dex, len_mas - 1)]
+                    'orig_master': mod_masters[min(d_fid.mod_dex, len_mas)]
                 } for d_fid in sorted(del_fids))])
         dirty_plugins = []
         clean_plugins = []
@@ -1260,7 +1265,8 @@ class Mod_ScanDirty(ItemLink):
             del_navms = all_deleted_navms[plugin_fn]
             del_refs = all_deleted_refs[plugin_fn]
             del_others = all_deleted_others[plugin_fn]
-            if plugin_fn == game_master_name or plugin_fn.fn_ext == '.esu':
+            if plugin_fn not in all_extracted_data or \
+                    plugin_fn.fn_ext == '.esu':
                 skipped_plugins.append(f'* __{mod_inf}__')
             elif del_navms or del_refs or del_others:
                 full_dirty_msg = f'* __{mod_inf}__:\n'
