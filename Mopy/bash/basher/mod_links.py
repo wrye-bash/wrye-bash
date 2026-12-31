@@ -1433,11 +1433,13 @@ class Mod_DecompileAll(_NotObLink, _LoadLink):
                             id_text[rfid] = r.script_source
                     newRecords = {}
                     generic_lore_fid = bush.game.master_fid(0x025811)
-                    for rfid, record in scpt_grp.iter_present_records():
+                    for rfid, record in scpt_grp.id_records.items():
+                        if record.should_skip(): # deleted or ignored, keep it
+                            newRecords[rfid] = record
                         #--Special handling for genericLoreScript
-                        if (rfid in id_text and rfid == generic_lore_fid and
-                            record.compiled_size == 4 and
-                            record.last_index == 0):
+                        elif (rfid in id_text and rfid == generic_lore_fid and
+                              record.compiled_size == 4 and
+                              record.last_index == 0):
                             removed.append(record.eid)
                             badGenericLore = True
                         elif (rfid in id_text and
