@@ -467,6 +467,9 @@ def main(opts: Namespace, help_urls):
             # setup logging - Mopy may not be writable, e.g. Program Files
             _bugdump_handle = open(os.path.join(os.getcwd(),
                 'BashBugDump.log'), 'w', buffering=1, encoding='utf-8')
+            if opts.buildBashedPatch and sys.stdout:
+                # when redirected it may not be able to encode a plugin name
+                sys.stdout.reconfigure(errors='backslashreplace')
             _install_bugdump() # install the BashBugDump hooks
         if (curr_os := platform.system()) not in ('Linux', 'Windows') and \
                 not opts.unsupported:
