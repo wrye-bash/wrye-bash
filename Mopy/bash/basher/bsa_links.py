@@ -23,10 +23,9 @@
 """Menu items for the _item_ menu of the BSAs tab - their window attribute
 points to BsaList singleton."""
 
-from .. import archives, bass
+from .. import bass, bosh
 from ..balt import ItemLink, Progress
 from ..bolt import SubProgress
-from ..paths import FName
 from ..gui import copy_text_to_clipboard
 
 __all__ = [u'BSA_ExtractToProject', u'BSA_ListContents']
@@ -48,10 +47,9 @@ class BSA_ExtractToProject(ItemLink):
                                    default=fn_bsa.fn_body)
             if not result: return
             # Error checking
-            if (result := FName(result)).fn_ext in archives.readExts:
-                self._showWarning(_('%(invalid_proj_name)s is not a valid '
-                                    'project name.') % {
-                    'invalid_proj_name': result})
+            result, root = bosh.InstallerProject.validate_filename_str(result)
+            if root is None:
+                self._showError(result) # it's an error message in this case
                 return
             to_unpack = [(result, selected_bsas[0])]
         else:

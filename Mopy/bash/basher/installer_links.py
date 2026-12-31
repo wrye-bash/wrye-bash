@@ -992,10 +992,12 @@ class Installer_Espm_Rename(_Installer_Details_Link):
         newName = self._askText(_(u'Enter new name (without the extension):'),
                                 title=_(u'Rename Plugin'), default=curName.fn_body)
         if not newName: return
-        if (newName := FName(newName + curName.fn_ext)) in \
-                self.window.espm_checklist_fns:
-            return
-        self._installer.setEspmName(curName, newName)
+        newName, root = bosh.ModInfo.validate_filename_str(
+            newName + curName.fn_ext)
+        if root is None:
+            self._showError(newName) # it's an error message in this case
+        elif newName not in self.window.espm_checklist_fns:
+            self._installer.setEspmName(curName, newName)
 
 class Installer_Espm_Reset(_Installer_Details_Link):
     """Resets the installed name for a plugin."""

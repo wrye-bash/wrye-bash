@@ -239,7 +239,11 @@ class CreateNewProject(DialogWindow):
 
     def OnClose(self):
         """ Create the New Project and add user specified extras. """
-        projectName = self._project_name.text_content.strip()
+        projectName, root = bosh.InstallerProject.validate_filename_str(
+            self._project_name.text_content.strip())
+        if root is None:
+            showError(self, projectName) # it's an error message in this case
+            return EventResult.FINISH # leave the dialog open
         # Destination project directory in installers dir
         projectDir = bass.dirs[u'installers'].join(projectName)
         if projectDir.exists():
