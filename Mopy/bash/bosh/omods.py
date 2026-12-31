@@ -298,6 +298,9 @@ class OmodFile(object):
 class OmodConfig(object):
     """Tiny little omod config class."""
     def __init__(self, omod_proj):
+        # the project - the user may edit omod_proj, the name of the omod
+        self.config_path = bass.dirs['installers'].join(omod_proj,
+            'omod conversion data', 'config')
         self.omod_proj = omod_proj
         self.vMajor = 0
         self.vMinor = 1
@@ -311,10 +314,8 @@ class OmodConfig(object):
     def getOmodConfig(omod_proj):
         """Get obmm config file for project."""
         config = OmodConfig(omod_proj)
-        configPath = bass.dirs[u'installers'].join(omod_proj,
-            u'omod conversion data', u'config')
-        if configPath.exists():
-            with open(configPath,u'rb') as ins:
+        if config.config_path.exists():
+            with open(config.config_path, 'rb') as ins:
                 ins.read(1) #--Skip first four bytes
                 # OBMM can support UTF-8, so try that first, then fail back to
                 config.omod_proj = decoder(_readNetString(ins),
@@ -331,10 +332,8 @@ class OmodConfig(object):
 
     def writeOmodConfig(self):
         """Write obmm config file for project."""
-        configPath = bass.dirs[u'installers'].join(self.omod_proj,
-            u'omod conversion data', u'config')
-        configPath.head.makedirs()
-        with configPath.replace_with_temp() as tmp_config:
+        self.config_path.head.makedirs()
+        with self.config_path.replace_with_temp() as tmp_config:
             with open(tmp_config, 'wb') as out:
                 pack_byte(out, 4)
                 _writeNetString(out, self.omod_proj.encode('utf-8'))
