@@ -875,13 +875,13 @@ class PatchBuilder:
                 raise BoltError(_('%(patch_name)s is not a Bashed Patch.') % {
                     'patch_name': patch_name})
         else:
-            # the refresh in create_new_mod would take a file of any extension
-            patch_info = minfos.check_filename(patch_name) and \
-                minfos.create_new_mod(patch_name, selected=(),
-                    wanted_masters=[], author_str='BASHED PATCH')
-            if patch_info is None:
-                raise BoltError(_('Failed to create %(patch_name)s.') % {
-                    'patch_name': patch_name})
+            # create_new_mod would take a file of any extension and, if this is
+            # a path or the name of a ghost, replace the file there
+            err_msg, root = minfos.factory_type.validate_filename_str(
+                patch_name)
+            if root is None: raise BoltError(err_msg)
+            patch_info = minfos.create_new_mod(patch_name, selected=(),
+                wanted_masters=[], author_str='BASHED PATCH')
         self.bashed_patch = PatchFile(patch_info, minfos)
         try:
             self._check_masters(self.bashed_patch)
@@ -956,6 +956,7 @@ class PatchBuilder:
             if act_err:
                 raise BoltError(_('Unable to activate plugin') +
                                 f':\n{act_err}')
+        load_order.persist_orders() # else a locked load order drops the parts
 
     @staticmethod
     def _check_masters(bp_file):
