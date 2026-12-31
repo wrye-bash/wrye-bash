@@ -726,19 +726,15 @@ class Flags:
             self.__setitem__(self.__class__._names[attr_key], value)
 
     #--Native operations
-    def __eq__( self, other):
-        """Logical equals."""
-        if isinstance(other,Flags):
-            return self._field == other._field
-        else:
-            return self._field == other
+    def __eq__(self, other):
+        """Logical equals. No flags set is the same as no flags (None), that's
+        what a record that lacks their subrecord has."""
+        if isinstance(other, Flags): other = other._field
+        return self._field == (0 if other is None else other)
 
-    def __ne__( self, other):
+    def __ne__(self, other):
         """Logical not equals."""
-        if isinstance(other,Flags):
-            return self._field != other._field
-        else:
-            return self._field != other
+        return not self == other
 
     def __and__(self,other):
         """Bitwise and."""
