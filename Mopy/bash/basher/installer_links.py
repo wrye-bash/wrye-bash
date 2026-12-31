@@ -525,6 +525,7 @@ class Installer_SkipRefresh(CheckLink, _SingleProject):
         skipRefresh is set to False."""
         installer = self._selected_info
         installer.skipRefresh ^= True
+        self.idata.hasChanged = True
         if installer.do_update(): # will return False if skipRefresh == True
             installer.refreshStatus(self.idata)
             self.idata.refresh_n()

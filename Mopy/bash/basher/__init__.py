@@ -2503,7 +2503,6 @@ class InstallersList(UIList):
                             progress=SubProgress(progress, index, index + 1),
                             recalculate_project_crc=calculate_projects_crc)
                     dest.update(op())
-                self.data_store.hasChanged = True  # is it really needed ?
                 if update_from_data:
                     progress(0, _('Refreshing from %(data_folder)s…') % {
                         'data_folder': bush.game.mods_dir_name}
@@ -2762,6 +2761,7 @@ class InstallersDetails(_SashDetailsPanel):
     #--Config
     def refreshCurrent(self,installer):
         """Refreshes current item while retaining scroll positions."""
+        self.file_infos.hasChanged = True # save its settings
         installer.refreshDataSizeCrc()
         installer.refreshStatus(self.file_infos)
         # Save scroll bar positions, because gList.RefreshUI will
@@ -2784,6 +2784,7 @@ class InstallersDetails(_SashDetailsPanel):
         self.gSubList.lb_select_index(lb_selection_dex)
         for lb_selection_dex in range(self.gSubList.lb_get_items_count()):
             installer.subActives[lb_selection_dex+1] = self.gSubList.lb_is_checked_at_index(lb_selection_dex)
+        self.file_infos.hasChanged = True # also if we refresh later
         if not get_shift_down():
             self.refreshCurrent(installer)
 
@@ -2814,6 +2815,7 @@ class InstallersDetails(_SashDetailsPanel):
         else:
             espmNots.add(plugin_name)
         self.gEspmList.lb_select_index(lb_selection_dex)    # so that (un)checking also selects (moves the highlight)
+        self.file_infos.hasChanged = True # also if we refresh later
         if not get_shift_down():
             self.refreshCurrent(self.file_info)
 

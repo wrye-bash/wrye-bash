@@ -2085,6 +2085,7 @@ class InstallersData(DataStore):
         return refresh_info
 
     def refresh_ns(self, progress=None):
+        self.hasChanged = True # we are called when something did
         self.irefresh(False, what='NS', progress=progress)
 
     def refresh_n(self):
