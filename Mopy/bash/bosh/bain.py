@@ -1289,8 +1289,8 @@ class _InstallerPackage(Installer, AFileInfo):
                     edited = any(installed) and kept and (
                         dest_path.cext not in self._executables_ext)
                     if idata.data_sizeCrcDate.get(dest, ())[:2] not in (
-                            (dest_size, crc), kept, *installed, *(
-                            p.dirty_sizeCrc.get(dest) for p in idata.values())):
+                            kept, *installed, *(p.dirty_sizeCrc.get(dest)
+                                                for p in idata.values())):
                         if edited:
                             bak = f'{bak.sroot} {dest_path.crc:08X}{bak.ext}'
                         elif kept: # may be the original, set it aside
