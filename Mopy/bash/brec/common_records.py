@@ -26,7 +26,7 @@ some commonly needed records."""
 from collections import defaultdict
 from functools import cache
 from itertools import chain
-from operator import attrgetter
+from operator import attrgetter, itemgetter
 
 from . import utils_constants
 from .advanced_elements import AttrValDecider, MelSimpleArray, MelSorted, \
@@ -749,9 +749,15 @@ class MreRfct(MelRecord):
 
 #------------------------------------------------------------------------------
 class MelModelCompare(MelGroup):
+    """A model that compares by what it shows - so not by the case of its path,
+    the order of its alternate textures (we sort them on saving a plugin, see
+    MelMODS), the bound radius (MODB) and the texture hashes (MODT). Those may
+    differ though nobody changed the model."""
 
-    class _CompareModPaths(AttrsCompare):
-        compare_actions = {'modPath': lambda x: x and x.lower()}
-        compare_attrs = tuple(compare_actions)
+    class _CompareModels(AttrsCompare):
+        compare_actions = {'modPath': lambda x: x and x.lower(),
+            'alternateTextures': lambda x: sorted(x or (), key=itemgetter(
+                0, 2))} # 3D name and index
+        ignored_attrs = {'modb', 'modb_p', 'modt_p'}
 
-    _mel_object_base_type = _CompareModPaths
+    _mel_object_base_type = _CompareModels

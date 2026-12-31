@@ -38,17 +38,16 @@ from ..paths import decoder, encoder, encode_complex_string
 #------------------------------------------------------------------------------
 class _MelObjectType(SlottedType):
     """Metaclass responsible for adding comparison attributes to its
-    instances."""
+    instances. It leaves out the ignored_attrs and those with a compare
+    action, as AttrsCompare iterates these separately."""
 
     def __new__(cls, name, bases, classdict):
         new = super(_MelObjectType, cls).__new__(cls, name, bases, classdict)
-        # what a base declares holds for the types MelGroup derives from it
-        if (declared := classdict.get('compare_attrs')) is not None:
-            new._declared_attrs = declared
-        comp_attrs = getattr(new, '_declared_attrs', None) or new.__slots__
-        if acts := getattr(new, 'compare_actions', None): # iterated separately
-            comp_attrs = (c for c in comp_attrs if c not in acts)
-        new.compare_attrs = frozenset(comp_attrs)
+        # getattr - those hold for the types MelGroup derives from a base too
+        skip = {*getattr(new, 'ignored_attrs', ()),
+                *getattr(new, 'compare_actions', ())}
+        new.compare_attrs = frozenset(c for c in new.__slots__ if
+                                      c not in skip)
         return new
 
 class MelObject(GetAttrer, metaclass=_MelObjectType):
@@ -109,13 +108,14 @@ class MelObject(GetAttrer, metaclass=_MelObjectType):
 class AttrsCompare(MelObject):
     """MelObject that applies an action before comparing (like str.lower())."""
     compare_actions = {} # attrs --> functions applied to them before comparing
+    ignored_attrs = set() # attrs that may differ
 
     def __eq__(self, other):
         """Operator: =="""
         try: ##: another asymmetry - only our actions are applied
             return super().__eq__(other) and all(
                 act(getattr(self, a)) == act(getattr(other, a)) for a, act in
-                type(self).compare_actions.items())
+                type(self).compare_actions.items() if a in self.__slots__)
         except AttributeError:
             return False
 
