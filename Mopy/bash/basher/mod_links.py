@@ -1132,9 +1132,8 @@ class _DirtyLink(ItemLink):
     def _ignoreDirty(self, fileInfo): raise NotImplementedError
 
     def Execute(self):
-        for fileName, fileInfo in self.iselected_pairs():
-            fileInfo.set_table_prop(u'ignoreDirty',
-                                    self._ignoreDirty(fileName))
+        for fileInfo in self.iselected_infos():
+            fileInfo.set_table_prop('ignoreDirty', self._ignoreDirty(fileInfo))
         self.refresh_sel()
 
 class _Mod_SkipDirtyCheckAll(_DirtyLink, CheckLink):

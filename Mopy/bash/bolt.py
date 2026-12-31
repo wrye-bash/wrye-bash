@@ -1704,7 +1704,7 @@ class StringTable(dict):
                 ins.seek(0)
                 if eof < 8:
                     deprint(f"Warning: Strings file '{canon_path}' file size "
-                            f"({canon_path}) is less than 8 bytes. 8 bytes "
+                            f"({eof}) is less than 8 bytes. 8 bytes "
                             f"are the minimum required by the expected "
                             f"format, assuming the Strings file is empty.")
                     return

@@ -1493,7 +1493,7 @@ class ModDetails(_ModsSavesDetails):
         modifiedStr = self.modified_txt.text_content
         if modifiedStr == self.modifiedStr: return
         try:
-            newTimeTup = time.strptime(modifiedStr)
+            newTimeTup = time.strptime(modifiedStr, '%c')
             time.mktime(newTimeTup)
         except ValueError:
             showError(self, _(
@@ -1560,8 +1560,9 @@ class ModDetails(_ModsSavesDetails):
         #--Change date?
         if unlock_lo := (self.modifiedStr != format_date(mod_inf.ftime)):
             unlock_lo = bush.game.mtime_lo
-            mod_inf.setmtime(time.mktime(time.strptime(self.modifiedStr)),
-                             mark_redated=True) # refresh will add it to redraw
+            mod_inf.setmtime( # refresh will add it to redraw
+                time.mktime(time.strptime(self.modifiedStr, '%c')),
+                mark_redated=True)
             if not change_hdr: # trigger the refresh for mtime change
                 return {'refresh_in': RefrData({self.detail_fn}),
                         'unlock_lo': unlock_lo}

@@ -727,7 +727,7 @@ class ModInfo(_WithMastersInfo):
             if tags_set:
                 has_tags_source = True
                 tags_list.append(f'  * {msg} {", ".join(sorted(tags_set))}')
-        res = f'  * {_("Result:")} {", ".join(sorted_tags)}' \
+        res = f'  * {_("Result:")} {", ".join(sorted_tags) or _("No tags")}' \
             if has_tags_source else f'    {_("No tags")}'
         tags_list.append(res)
 
@@ -1139,7 +1139,7 @@ class ModInfo(_WithMastersInfo):
         separator = '-'
         snapLast = ['00']
         #--Look for old snapshots.
-        reSnap = re.compile(f'^{root}[ -]([0-9.]*[0-9]+){ext}$')
+        reSnap = re.compile(f'^{re.escape(root)}[ -]([0-9.]*[0-9]+){ext}$')
         for fileName in snapshot_dir.ilist():
             maSnap = reSnap.match(fileName)
             if not maSnap: continue

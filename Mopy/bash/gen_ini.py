@@ -75,8 +75,6 @@ def _generate_default_bash_ini():
         'Relative path, where path is relative to the game install directory'),
         ';    ')}
 ;      {_('Example')}=..\Oblivion Mods
-{_wrap_ini_comment(_('In some cases, the path of "." means select a default.'),
-        ';    ')}
 
 
 [General]
@@ -217,8 +215,8 @@ def _generate_default_bash_ini():
 {_wrap_ini_comment(_('%(sound_success)s: %(bashed_patch)s build success') % {
         'sound_success': 'sSoundSuccess', 'bashed_patch': 'Bashed Patch'},
         ';  ')}
-;sSoundError=.
-;sSoundSuccess=.
+;sSoundError=C:\Windows\Media\chord.wav
+;sSoundSuccess=C:\Windows\Media\chimes.wav
 
 
 {_wrap_ini_comment(_(
@@ -252,7 +250,7 @@ def _generate_default_bash_ini():
         'ob_txt_bsa_name': 'sOblivionTexturesBSAName',
         'ob_txt_bsa': 'Oblivion - Textures - Compressed.bsa',
         'bsa_redir': 'BSA Redirection'})}
-;sOblivionTexturesBSAName=.
+;sOblivionTexturesBSAName=Oblivion - Textures - Renamed.bsa
 
 
 {_wrap_ini_comment(_(

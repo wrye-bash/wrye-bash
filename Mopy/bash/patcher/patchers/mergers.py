@@ -997,12 +997,10 @@ class ImportRacesSpellsPatcher(ImportPatcher):
         for rfid, race in race_block.id_records.items():
             raceData = self.raceData.get(rfid, None)
             if not raceData: continue
-            orig_spells = race.spells[:]
-            if u'spellsOverride' in raceData:
-                race.spells = raceData[u'spellsOverride']
-            if u'AddSpells' in raceData:
-                for spell in raceData[u'AddSpells']:
-                    race.spells.append(spell)
+            orig_spells = race.spells
+            race.spells = [*raceData.get('spellsOverride', orig_spells)]
+            race.spells.extend(s for s in raceData.get('AddSpells', ()) if
+                               s not in race.spells)
             #--Changed
             if race.spells != orig_spells:
                 racesPatched.append(race.eid)

@@ -142,7 +142,7 @@ def genHtml(ins, out=None, *css_dirs):
         try:
             return ' '.join(codebox([ma_code.group(1)], False, False))
         except:
-            return ma_code(1)
+            return ma_code.group(1)
     #--Misc. text
     reHr = re.compile('^------+$')
     reEmpty = re.compile(r'\s+$')
