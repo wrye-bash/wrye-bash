@@ -735,7 +735,13 @@ class UpdateNotification(DialogWindow):
     _min_size = (400, 400)
     _def_size = (500, 500)
 
-    def __init__(self, parent, new_version: LatestVersion):
+    @classmethod
+    def display_dialog(cls, parent, new_version: LatestVersion):
+        # The viewer loads the changelog from a file - keep it till we close
+        with TempFile(temp_prefix='wb_changes', temp_suffix='.html') as html:
+            return super().display_dialog(parent, new_version, html)
+
+    def __init__(self, parent, new_version: LatestVersion, temp_html: str):
         super().__init__(parent, icon_bundle=balt.Resources.bashBlue,
             sizes_dict=bass.settings)
         self._do_quit = False
@@ -745,12 +751,12 @@ class UpdateNotification(DialogWindow):
             'new_wb_ver': new_version.wb_version,
             'curr_wb_ver': bass.AppVersion,
         }
-        with open(self._temp_html, 'w', encoding='utf-8') as out:
+        with open(temp_html, 'w', encoding='utf-8') as out:
             out.write(wrye_text.html_start % (self.title, _uc_css))
             out.write(new_version.wb_changes)
             out.write(wrye_text.html_end)
         self._changes_viewer = DocumentViewer(self, balt.get_dv_bitmaps())
-        self._changes_viewer.load_file(self._temp_html)
+        self._changes_viewer.load_file(temp_html)
         back_btn, forward_btn, reload_btn = self._changes_viewer.get_buttons()
         # Generate the download location radio buttons
         self._download_url = ''
@@ -813,10 +819,7 @@ class UpdateNotification(DialogWindow):
         self._do_quit = True
 
     def show_modal(self):
-        # Write the changelog into a temp file
-        with TempFile(temp_prefix='wb_changes',
-                      temp_suffix='.html') as self._temp_html:
-            super().show_modal()
+        super().show_modal()
         # Quit WB if the Quit and Download button was pressed
         if self._do_quit:
             balt.Link.Frame.exit_wb()
