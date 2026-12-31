@@ -473,8 +473,13 @@ class _WithMastersInfo(FileInfo):
         """Write Header. Actually have to rewrite entire file."""
         if do_backup:
             self.makeBackup()
-        with self.abs_path.replace_with_temp() as tmp_plugin:
-            kws = self._dump_info(tmp_plugin, **kwargs)
+        try:
+            with self.abs_path.replace_with_temp() as tmp_plugin:
+                kws = self._dump_info(tmp_plugin, **kwargs)
+        except Exception: # f.i. it is open in xEdit
+            # drop the changes, or the next call would write them too
+            if self.abs_path.exists(): self.readHeader()
+            raise
         self._init_info(**kws)
 
     def _dump_info(self, tmp_plugin, **kwargs) -> dict:
@@ -832,24 +837,27 @@ class ModInfo(_WithMastersInfo):
         self.set_plugin_flags(flags_dict, save_flags=False) # set _is_esl etc
 
     def _dump_info(self, tmp_plugin, *, new_masters: list[FName] | None = None,
-            new_desc='', mod_author='', mod_version=None, rescan_merge=False):
+            new_desc: str | None = None, mod_author: str | None = None,
+            mod_version=None, rescan_merge=False):
         mod_hedr = self.header
-        if new_desc: # 511 + 1 for null = 512
-            new_desc = new_desc[:511] if len(new_desc) > 511 else new_desc
-            mod_hedr.description = new_desc
-        if mod_author:
+        if new_desc is not None:
+            mod_hedr.description = new_desc[:511] # 511 + 1 for null = 512
+        if mod_author is not None:
             mod_hedr.author = mod_author
         if mod_version is not None:
             mod_hedr.version = mod_version
-        mod_hedr.setChanged(
-            any([new_masters, new_desc, mod_author, mod_version]))
+        if any(x is not None for x in (new_masters, new_desc, mod_author,
+                                       mod_version)):
+            mod_hedr.setChanged() # else leave it as is, see _update_onam
         with FormIdReadContext.from_info(self) as ins:
             # If we need to remap masters, construct a remapping write context.
             # Otherwise we need a regular write context due to ONAM fids
-            aug_masters = [*(old_masters := mod_hedr.masters), self.fn_key]
-            ctx_args = [tmp_plugin, aug_masters, mod_hedr.version]
+            old_masters = mod_hedr.masters
             if new_masters is not None:
                 mod_hedr.masters = new_masters
+            aug_masters = [*mod_hedr.masters, self.fn_key]
+            ctx_args = [tmp_plugin, aug_masters, mod_hedr.version]
+            if new_masters is not None:
                 write_ctx = RemapWriteContext(old_masters, *ctx_args)
             else:
                 write_ctx = FormIdWriteContext(*ctx_args)

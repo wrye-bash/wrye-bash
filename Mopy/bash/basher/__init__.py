@@ -1224,7 +1224,7 @@ class _EditableMixin(_DetailsMixin):
         else: # we renamed - set detail_fn so we can retrieve self.file_info
             self.detail_fn = det_it = next(iter(ren_data.renames.values()))
         ref_saves = bool(ren_data) # does not matter for save list
-        if change_hdr := self._header_checks(_strip_strings=True):
+        if change_hdr := self._header_checks(with_masters=True):
             self.file_info.header_out(**change_hdr, do_backup=True)
         if refr_kw := self._refr_args(change_hdr):
             ref_saves |= refr_kw.get('unlock_lo', ref_saves)
@@ -1238,8 +1238,9 @@ class _EditableMixin(_DetailsMixin):
         self.panel_uilist.propagate_refresh(ren_data, refr_saves=ref_saves,
                                             detail_item=det_it)
 
-    def _header_checks(self, *, _strip_strings) -> dict[str, Any]:
-        raise NotImplementedError
+    def _header_checks(self, *, with_masters) -> dict[str, Any]:
+        """Return the kwargs to write the header with - none for the BSAs."""
+        return {}
 
     def _rename_detail_item(self, new_n):
         # OnFileEdited checked if filename existed in validate_name but this
@@ -1277,7 +1278,7 @@ class _EditableMixin(_DetailsMixin):
 
     def no_changes(self): # used by the master list when editing is disabled
         return not self.file_info or (self.file_info.named_as(
-            self.fileStr) and not self._header_checks(_strip_strings=False))
+            self.fileStr) and not self._header_checks(with_masters=False))
 
     @_check_displayed
     def OnFileEdit(self, new_text):
@@ -1327,9 +1328,9 @@ class _ModsSavesDetails(_EditableMixin, _SashDetailsPanel):
         VLayout(item_expand=True, item_weight=1,
                 items=[self.subSplitter]).apply_to(self.right)
 
-    def _header_checks(self, *, _strip_strings):
+    def _header_checks(self, *, with_masters):
         #--Change masters?
-        if _strip_strings and self.uilist.edited:
+        if with_masters and self.uilist.edited:
             return {'new_masters': self.uilist.GetNewMasters()}
         return {}
 
@@ -1555,15 +1556,15 @@ class ModDetails(_ModsSavesDetails):
         return super().no_changes() and (not (mod_inf := self.file_info) or
             self.modifiedStr == format_date(mod_inf.ftime))
 
-    def _header_checks(self, *, _strip_strings):
+    def _header_checks(self, *, with_masters):
         #--Change hedr/masters?
-        change_hdr = super()._header_checks(_strip_strings=_strip_strings)
-        hdr = self.file_info.header
-        auth, des = self.authorStr, self.descriptionStr
-        if (auth := auth.strip() if _strip_strings else auth) != hdr.author:
-            change_hdr['mod_author'] = auth
-        if (des := des.strip() if _strip_strings else des) != hdr.description:
-            change_hdr['new_desc'] = des
+        change_hdr = super()._header_checks(with_masters=with_masters)
+        # strip only what changed - the bash tags end in a newline, and we'd
+        # rewrite those plugins to rename or redate them
+        if self.authorStr != (hdr := self.file_info.header).author:
+            change_hdr['mod_author'] = self.authorStr.strip()
+        if self.descriptionStr != hdr.description:
+            change_hdr['new_desc'] = self.descriptionStr.strip()
         return change_hdr
 
     def _refr_args(self, change_hdr, **kwargs):
