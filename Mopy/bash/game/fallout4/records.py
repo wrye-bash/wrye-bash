@@ -107,7 +107,7 @@ class MelModel(MelGroup):
         to empty flags."""
         def load_bytes(self, ins, size_, *debug_strs):
             if size_ == 0:
-                return self._flag_default()
+                return self._flag_type()
             return super().load_bytes(ins, size_, *debug_strs)
 
     def __init__(self, mel_sig=b'MODL', attr='model', *, swap_3_4=False,
