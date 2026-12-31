@@ -2996,17 +2996,11 @@ class ModInfos(_AFileInfos):
         present_plugins = set(self)
         missing_plugins = partial_set - present_plugins
         wip_actives = partial_set - missing_plugins
-        def _add_masters(target_plugin):
-            """Recursively adds the target and its masters (and their masters,
-            and so on)."""
-            wip_actives.add(target_plugin)
-            for tp_master in self[target_plugin].masterNames:
-                if tp_master in self:
-                    _add_masters(tp_master)
         # Expand the WIP actives to include all masters and required plugins
         for present_plugin in list(wip_actives):
             if present_plugin.fn_ext != '.esu':
-                _add_masters(present_plugin)
+                wip_actives |= present_plugins & self[
+                    present_plugin].recurse_masters()
         wip_actives.update(load_order.must_be_active(present_plugins))
         # Sort the result and check if we would hit an actives limit
         ordered_wip = load_order.cached_sort(wip_actives)
