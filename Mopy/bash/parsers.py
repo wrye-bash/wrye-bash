@@ -51,7 +51,7 @@ def _key_sort(di, fid_eid=False, values_key=(), by_value=False):
     """Adapted to current uses - values_key is eid or eid and some numerical
     field, fid_eid if True will sort by the FormId.mod_fn key then by eid."""
     if fid_eid: # values_key is eid here
-        key_f = lambda k: (k.mod_fn, di[k].get('eid', '').lower())
+        key_f = lambda k: (k.mod_fn, (di[k].get('eid') or '').lower())
     elif values_key:
         key_f = lambda k: tuple((di[k].get('eid') or '').lower() if v == 'eid'
                                 else di[k][v] for v in values_key)
@@ -330,7 +330,7 @@ class _AParser(_HandleAliases):
     def _row_sorter(self, rows):
         id_eid_ = self.id_context
         for k in sorted(rows, key=lambda k_: (id_eid_.get(k_) or '').lower()):
-            yield k, (rows[k], id_eid_[k])
+            yield k, (rows[k], id_eid_.get(k) or 'Unknown')
 
     # Reading from plugin - first pass
     def _read_plugin_fp(self, loaded_mod, modinfos):
@@ -439,9 +439,8 @@ class _AParser(_HandleAliases):
         """Asks this parser to write its stored information to the specified
         record."""
         cur_data = self._read_record_sp(record)
-        if new_data != cur_data:
-            # It's different, ask the parser to write it out
-            added_changed = set(new_data.items()) - set(cur_data.items())
+        # Only additions and changes count, we never remove what the csv lacks
+        if added_changed := new_data.items() - cur_data.items():
             for faction_fid, item_values in added_changed:
                 # See if this is a new item or a change to an existing one
                 array = attrgetter_cache[self._target_array](record)
@@ -743,7 +742,7 @@ class EditorIds(_HandleAliases):
                 return newWord
         #--Scripts
         scpt_recs = modFile.tops[b'SCPT'].iter_present_records()
-        scpt_recs = [(r.eid, r) for _gkey, r in scpt_recs]
+        scpt_recs = [(r.eid or '', r) for _gkey, r in scpt_recs]
         for reid, script_rec in sorted(scpt_recs, key=itemgetter(0)): # by eid
             if not script_rec.script_source: continue
             newText = reWord.sub(subWord, script_rec.script_source)
@@ -755,7 +754,7 @@ class EditorIds(_HandleAliases):
                 changed_stats.append((_('Script'), reid))
         #--Quest Scripts
         qust_recs = modFile.tops[b'QUST'].iter_present_records()
-        qust_recs = [(r.eid, r) for _gkey, r in qust_recs]
+        qust_recs = [(r.eid or '', r) for _gkey, r in qust_recs]
         for reid, quest in sorted(qust_recs, key=itemgetter(0)): # sort by eid
             questChanged = False
             for stage in quest.stages:
