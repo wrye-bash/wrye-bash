@@ -2702,8 +2702,9 @@ class InstallersData(DataStore):
             if inst in to_install:
                 progress(index, inst.fn_key)
                 destFiles = inst.ci_dest_sizeCrc.keys() - mask
-                if not override:
-                    destFiles &= inst.missingFiles
+                if not override: # the user may have added some meanwhile
+                    self.update_data_SizeCrcDate(inst.missingFiles)
+                    destFiles -= self.data_sizeCrcDate.keys()
                 if destFiles:
                     self._createTweaks(destFiles, inst, tweaksCreated)
                     sub_progress = SubProgress(progress, index, index + 1)
@@ -2810,6 +2811,14 @@ class InstallersData(DataStore):
 
     def _remove_restore(self, removes, restores, anneal=True, *, progress,
                         removed_tracked, removed_untracked, **kwargs):
+        # Keep the files the user changed since the last Data scan
+        old_sc = {f: self.data_sizeCrcDate.get(f, ())[:2] for f in
+                  (*removes, *restores)}
+        self.update_data_SizeCrcDate(old_sc.keys())
+        for ci_dest, size_crc in old_sc.items():
+            if self.data_sizeCrcDate.get(ci_dest, size_crc)[:2] != size_crc:
+                removes.discard(ci_dest)
+                restores.pop(ci_dest, None)
         #--Construct list of files to delete
         if removes:
             mods_dir_join = bass.dirs['mods'].join
