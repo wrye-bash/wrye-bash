@@ -812,13 +812,21 @@ class Installer(ListInfo):
         # A package laid out as the game folder: what is in its Data folder
         # goes to Data, the rest leaves it - '..\d3d11.dll' - still keyed
         # by its path relative to Data, as all BAIN knows about files is.
-        # Not the destinations of a FOMOD, which are relative to Data
+        # Not the destinations of a FOMOD, which are relative to Data - nor,
+        # if it has no Data folder, the folders and plugins we know from there
         data_start = game_dir = mods_dir = same_drive = ''
+        data_dirs, data_exts = (f'fomod{os_sep}',), () # fomod is for us
         if self.extras_dict.get('game_dir_layout') and not fm_active:
             data_start = os.path.join(*bush.game.mods_dir_path, '').lower()
             game_dir = os.path.join(bass.dirs['app'].s, '')
             mods_dir = bass.dirs['mods'].s
             same_drive = bass.dirs['app'].drive() == bass.dirs['mods'].drive()
+            rel_files = (f[rootIdex:].lower() for f, *_ in self.fileSizeCrcs)
+            if complex_subs: # exclude the sub-package directory
+                rel_files = (f.split(os_sep, 1)[-1] for f in rel_files)
+            if not any(f.startswith(data_start) for f in rel_files):
+                data_dirs += tuple(d + os_sep for d in self.dataDirsPlus)
+                data_exts = (bush.game.Bsa.bsa_extension, *plugin_extensions)
         iprocess = Installer._attributes_process
         for full, cached_size, crc in self.fileSizeCrcs:
             if rootIdex: # exclude all files that are not under root_dir
@@ -861,9 +869,10 @@ class Installer(ListInfo):
                     if data_start and fileLower.startswith(
                             Installer._silentSkipsStart):
                         continue # skip Data folder level '--', etc
-                elif fileLower not in ('wizard.txt', 'package.txt',
-                        'package.jpg') and not fileLower.startswith(
-                        f'fomod{os_sep}'): # those are for us, not the game
+                elif not (fileLower.startswith(data_dirs) or fileLower in
+                          ('wizard.txt', 'package.txt', 'package.jpg') or
+                          os_sep not in fileLower and fileLower.endswith(
+                              data_exts)): # those are not for the game dir
                     # relpath, as the game folder may be many folders up and
                     # the key must be the one the path of the file gives back
                     # - there is none if Data is on another drive

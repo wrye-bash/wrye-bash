@@ -498,7 +498,8 @@ class Installer_GameDirLayout(CheckLink, _RefreshingLink):
     """Toggle the game_dir_layout flag of the installer."""
     _text = _('Game Folder Layout')
     _help = _('The package is laid out as the game folder - only what is in '
-              'its %(data_folder)s folder is installed there.') % {
+              'its %(data_folder)s folder, or belongs in one if it has none, '
+              'is installed there.') % {
         'data_folder': bush.game.mods_dir_name}
     _overrides_skips = True # look for its files in the game folder
 

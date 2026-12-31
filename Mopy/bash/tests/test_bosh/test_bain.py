@@ -180,6 +180,11 @@ def test_game_dir_layout_destinations(monkeypatch):
     package.refreshDataSizeCrc()
     assert _dests(package) == {'plugin.esp', '../binary.dll'}
     assert package.skipDirFiles == {os.path.join('Preset', 'a.fx')}
+    # without a Data folder what we know belongs there goes there still
+    package = _Package('Package', 0, ['binary.dll', 'enbseries/effect.fx',
+        'preset.ini', 'Plugin.esp', 'Textures/a.dds'], game_dir_layout=True)
+    assert _dests(package) == {'plugin.esp', 'textures/a.dds', '../binary.dll',
+                               '../enbseries/effect.fx', '../preset.ini'}
     # laid out for the Data folder nothing leaves it
     assert _dests(_Package('Package', 0, package_files)) == {
         'plugin.esp', 'binary.dll'}
