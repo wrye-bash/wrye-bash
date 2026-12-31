@@ -280,11 +280,13 @@ class _MelCtda(MelUnion):
         # See _build_struct comments above for an explanation of this
         if isinstance(record.operFlag, int):
             record.operFlag = self._CtdaTypeFlags(record.operFlag)
-        if record.operFlag.use_global:
-            record.compValue = record.compValue.dump()
+        comp_val = record.compValue
         record.compValue = struct_pack('fI'[record.operFlag.use_global],
-            record.compValue)
-        super().dumpData(record, out)
+            comp_val.dump() if record.operFlag.use_global else comp_val)
+        try:
+            super().dumpData(record, out)
+        finally: # restore it, we may get dumped again
+            record.compValue = comp_val
 
     # Some small speed hacks --------------------------------------------------
     # To avoid having to ask 100s of unions to each set their defaults,
@@ -353,14 +355,18 @@ class _MelCtdaFo3(_MelCtda):
             if save_fids: record.param2 = new_param2
 
     def dumpData(self, record, out):
+        reference, param2 = record.reference, record.param2
         if record.runOn == 2 and record.ifunc not in self._ignore_ifuncs:
-            record.reference = record.reference.dump()
+            record.reference = reference.dump()
         if record.ifunc == self._getvatsvalue_ifunc:
             if record.param1 in self._vats_param2_fid:
-                record.param2 = record.param2.dump()
+                param2 = param2.dump()
             record.param2 = struct_pack(
-                self._vats_param2_fmt[record.param1], record.param2)
-        super().dumpData(record, out)
+                self._vats_param2_fmt[record.param1], param2)
+        try:
+            super().dumpData(record, out)
+        finally: # restore them, we may get dumped again
+            record.reference, record.param2 = reference, param2
 
 # API - TES4 ------------------------------------------------------------------
 class _CtdaDecider(SignatureDecider):
@@ -374,10 +380,10 @@ class MelConditionsTes4(MelGroups):
     """A list of conditions. Can contain the old CTDT format as well, which
     will be upgraded on dump."""
     def __init__(self):
+        # Either format may lack unused3 (length 20), as xEdit allows
         super().__init__('conditions', MelUnion({
             b'CTDA': _MelCtda(suffix_fmt=['4s'],
-                suffix_elements=['unused3']),
-            # The old (CTDT) format is length 20 and has no suffix
+                suffix_elements=['unused3'], old_suffix_fmts={''}),
             b'CTDT': MelReadOnly(_MelCtda(b'CTDT', suffix_fmt=['4s'],
                 suffix_elements=['unused3'], old_suffix_fmts={''})),
             }, decider=_CtdaDecider()),
@@ -1138,7 +1144,7 @@ class _NvnmTriangles(_AMelNvnmListComponent):
                 self.vertex_2, self.edge_0_1, self.edge_1_2, self.edge_2_0)
             if nvnm_ctx.form_ver > 57:
                 _nvnm_pack_tri_extra(out, self.tri_height, self.tri_unknown)
-            _pack_2shorts_signed(self.tri_flags, self.tri_cover_flags)
+            _pack_2shorts_signed(out, self.tri_flags, self.tri_cover_flags)
 
     _child_class = _NvnmTriangle
 
@@ -1312,6 +1318,7 @@ class AMelNvnm(MelBase):
         out = BytesIO()
         nvnm_ctx = self._nvnm_context_class(
             self._nvnm_context_class.max_nvnm_ver, record.header.form_version)
+        pack_int(out, nvnm_ctx.nvnm_ver) # load_mel reads it before load_comp
         record.navmesh_geometry.dump_comp(out, nvnm_ctx)
         return out.getvalue()
 

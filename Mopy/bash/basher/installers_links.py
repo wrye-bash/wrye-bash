@@ -483,7 +483,7 @@ class Installers_BsaRedirection(AppendableLink, BoolLink, EnabledLink):
             ##: Hack, this should not use display_name
             if bush.game.display_name == 'Oblivion':
                 # For Oblivion, undo any alterations done to the textures BSA
-                # and reset the mtimes of vanilla BSAs ##: port to FO3/FNV?
+                # (OBMM's BSA Alteration) - no FO3/FNV tool alters BSAs
                 bsaPath = bosh.modInfos.store_dir.join(
                         bass.inisettings['OblivionTexturesBSAName'])
                 bsaFile = bosh.bsa_files.OblivionBsa(bsaPath, load_bsa=True,
@@ -491,7 +491,8 @@ class Installers_BsaRedirection(AppendableLink, BoolLink, EnabledLink):
                 with balt.Progress(
                         _('Enabling BSA Redirection…')) as progress:
                     bsaFile.undo_alterations(progress)
-        bosh.bsaInfos.set_bsa_redirection(do_redirect=should_redirect)
+        self.window.propagate_refresh(None, ui_refreshes={bosh.bsaInfos:
+            bosh.bsaInfos.set_bsa_redirection(do_redirect=should_redirect)})
 
 #------------------------------------------------------------------------------
 class Installers_ShowInactiveConflicts(_Installers_BoolLink_Refresh):

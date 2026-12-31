@@ -254,6 +254,7 @@ class ModFile(object):
             if self.fileInfo.ftime is not None:
                 tmp_plugin.mtime = self.fileInfo.ftime
         self.fileInfo.extras.clear()
+        self.fileInfo.set_table_prop('crc_mtime', None) # recalculate the crc
 
     def save(self,outPath=None):
         """Save data to file.

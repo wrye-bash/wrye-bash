@@ -28,7 +28,7 @@ from ..bolt import CIstr, DefaultFNDict, DefaultLowerDict, FNDict, \
     LooseVersion, LowerDict, OrderedLowerDict, Rounder, SigToStr, StrToSig
 from ..env import os_name
 from ..paths import getbestencoding, decoder, encoder, FName, GPath, \
-    GPath_no_norm, Path
+    GPath_no_norm, Path, encode_complex_string, truncate_encoded
 
 def test_getbestencoding():
     """Tests getbestencoding. Keep this one small, we don't want to test
@@ -129,6 +129,28 @@ class TestDecoder(object):
         assert decoder(u'Atenção') == u'Atenção' # Portuguese
         assert decoder(u'Внимание') == u'Внимание' # Russian
         assert decoder(None) is None
+
+@pytest.mark.parametrize('encoding, uni_str', [('cp932', '警告'),
+    ('gbk', '警告'), ('cp949', '경고'), ('utf-8', 'aé警😀'), ('cp1252', 'Äpf')])
+def test_truncate_encoded(encoding, uni_str):
+    """Cut the encoded strings at the last character that fits."""
+    byte_str = uni_str.encode(encoding)
+    char_ends = [len(uni_str[:i].encode(encoding)) for i in range(
+        len(uni_str) + 1)]
+    for max_size in range(len(byte_str) + 2):
+        cut_len = max(e for e in char_ends if e <= max_size)
+        assert truncate_encoded(byte_str, max_size, encoding) == \
+               byte_str[:cut_len]
+        assert encode_complex_string(uni_str, max_size, max_size,
+            encoding) == byte_str[:cut_len].ljust(max_size, b'\x00')
+    assert truncate_encoded(byte_str, None, encoding) == byte_str
+    # this one was already broken, don't drop more of it
+    assert truncate_encoded(b'\xff' * 9, 6, encoding) == b'\xff' * 6
+
+@pytest.mark.parametrize('uni_str', [' ', 'Cost: ', 'a\nb\r\n'])
+def test_encode_complex_string_verbatim(uni_str):
+    """Blanks at the end and newlines are part of the string."""
+    assert encode_complex_string(uni_str) == uni_str.encode('ascii')
 
 class TestEncode(object):
     def test_encode_basics(self):

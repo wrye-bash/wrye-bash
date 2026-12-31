@@ -448,7 +448,6 @@ class _Nested(_RecordsGrup):
         """Loads data from input stream. Called by load()."""
         insAtEnd = ins.atEnd
         errLabel = f'{self}'
-        subgroups_loaded = set()
         while not insAtEnd(end_pos, errLabel):
             #--Get record info and handle it
             header = unpack_header(ins)
@@ -465,15 +464,7 @@ class _Nested(_RecordsGrup):
                 if (gt := header.groupType) in self._marker_groups:
                     ins.rewind() # either next Top Grup or a cell block header
                     break
-                ##: we might want to merge other subgroups - we need a more
-                # complex _load_mobs override
-                # we load block by block the _ExteriorCells allowing for
-                # records in between
-                if gt in subgroups_loaded and gt not in \
-                        WorldChildren._mob_objects_type:
-                    self._load_err(f'Duplicate subgroup type {gt} in {self}')
                 self._load_mobs(gt, header, ins, master_rec=master_rec)
-                subgroups_loaded.add(gt)
             else:
                 self._load_err(f'Unexpected {sig_to_str(head_sig)} record in '
                                f'{self} group.')
@@ -483,10 +474,18 @@ class _Nested(_RecordsGrup):
         try:
             mob = self._mob_objects_type[gt](header, self._load_f, ins,
                                              **kwargs)
-            if loaded_mobs is None:
+            # None while self loads - an empty one from _set_mob_objects for a
+            # WRLD whose children come after the next WRLD (see MobWorld)
+            if loaded_mobs is None or not any(loaded_mobs.iter_records(
+                    skip_flagged=False)):
                 self._mob_objects[gt] = mob
-            else:
+            # we load block by block the _ExteriorCells allowing for records
+            # in between
+            elif gt in WorldChildren._mob_objects_type:
                 loaded_mobs.id_records.update(mob.id_records)
+            else: ##: we might want to merge other subgroups - we need a more
+                # complex _load_mobs override
+                self._load_err(f'Duplicate subgroup type {gt} in {self}')
         except KeyError:
             self._load_err(f'Sub {gt} in {self}')
 
@@ -560,15 +559,6 @@ class _ComplexRec(_Nested):
         if ins.atEnd(end_pos, f'{self}'): return # empty top level group?
         header = unpack_header(ins)
         if self._top_type != (hsig := header.recType): # first record required
-            if hsig == b'GRUP' and header.groupType == MobWorld._grp_key:
-                if prev_wrld := _loaded_world_records.get(header.label):
-                    super(_ComplexRec, prev_wrld)._load_rec_group(
-                        ins, end_pos, prev_wrld.master_record)
-                    return
-                header.skip_blob(ins)
-                global _orphans_skipped
-                _orphans_skipped += 1
-                return
             self._load_err(f'{self}: Missing {self._top_type} master record')
         recClass = self._load_f.sig_to_type[hsig]
         self.master_record = recClass(header, ins)

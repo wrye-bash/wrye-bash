@@ -1815,22 +1815,23 @@ class MreNpc_(AMreActor):
         self.race = race
         if not self.model:
             self.model = self.getDefault('model')
-        if race in (0x23fe9, 0x223c7): # Argonian & Khajiit
+        ob_fid = bush.game.master_fid # race is a FormId, an int never matches
+        if race in (ob_fid(0x23fe9), ob_fid(0x223c7)): # Argonian & Khajiit
             self.model.modPath = r'Characters\_Male\SkeletonBeast.NIF'
         else:
             self.model.modPath = r'Characters\_Male\skeleton.nif'
         fnams = {
-            0x23fe9: b'\xdc<',    # Argonian
-            0x224fc: b'H\x1d',    # Breton
-            0x191c1: b'rT',       # Dark Elf
-            0x19204: b'\xe6!',    # High Elf
-            0x00907: b'\x8e5',    # Imperial
-            0x22c37: b'T[',       # Khajiit
-            0x224fd: b'\xb6\x03', # Nord
-            0x191c0: b't\t',      # Orc
-            0x00d43: b'\xa9a',    # Redguard
-            0x00019: b'wD',       # Vampire
-            0x223c8: b'.J',       # Wood Elf
+            ob_fid(0x23fe9): b'\xdc<',    # Argonian
+            ob_fid(0x224fc): b'H\x1d',    # Breton
+            ob_fid(0x191c1): b'rT',       # Dark Elf
+            ob_fid(0x19204): b'\xe6!',    # High Elf
+            ob_fid(0x00907): b'\x8e5',    # Imperial
+            ob_fid(0x223c7): b'T[',       # Khajiit
+            ob_fid(0x224fd): b'\xb6\x03', # Nord
+            ob_fid(0x191c0): b't\t',      # Orc
+            ob_fid(0x00d43): b'\xa9a',    # Redguard
+            ob_fid(0x00019): b'wD',       # Vampire
+            ob_fid(0x223c8): b'.J',       # Wood Elf
         }
         self.fnam = fnams.get(race, b'\x8e5') # default to Imperial
 

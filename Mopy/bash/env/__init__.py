@@ -33,7 +33,7 @@ from typing import Any
 from .common import *
 from .common import file_operation as _default_file_operation
 from ..bolt import deprint
-from ..exception import NonExistentDriveError
+from ..exception import CancelError, NonExistentDriveError
 from ..paths import Path, empty_path
 
 _TShellWindow = '_AComponent | _Window | None'

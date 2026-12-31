@@ -127,9 +127,10 @@ class DoubleListBox(PanelWin):
             chosen_item = self._chosen_right
             from_list = self._right_list
             to_list = self._left_list
-        # Add the item to the other list. These ListBoxes are sorted, so no
-        # need to worry about where to insert it
-        to_list.lb_append(chosen_item)
+        # Add the item to the other list, if not there. These ListBoxes are
+        # sorted, so no need to worry about where to insert it
+        if to_list.lb_index_for_str_item(chosen_item) is None:
+            to_list.lb_append(chosen_item)
         sel_index = from_list.lb_get_selections()[0]
         item_count = from_list.lb_get_items_count()
         # Delete the item from our list

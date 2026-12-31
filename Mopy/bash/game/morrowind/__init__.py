@@ -204,6 +204,7 @@ class _AMorrowindGameInfo(PatchGame):
         header_type.rec_header_size = 16
         header_type.rec_pack_format_str = '=4sIII'
         header_type.header_unpack = bolt.structs_cache['=4sIII'].unpack
+        header_type.has_form_ids = False
         sub = _brec_.Subrecord
         sub.sub_header_fmt = '=4sI'
         sub.sub_header_unpack = _struct.Struct(sub.sub_header_fmt).unpack

@@ -231,7 +231,7 @@ class AOblivionGameInfo(PatchGame):
         0x191c1 : _(u'Dark Elf'),
         0x19204 : _(u'High Elf'),
         0x00907 : _(u'Imperial'),
-        0x22c37 : _(u'Khajiit'),
+        0x223c7 : _('Khajiit'),
         0x224fd : _(u'Nord'),
         0x191c0 : _(u'Orc'),
         0x00d43 : _(u'Redguard'),
@@ -244,7 +244,7 @@ class AOblivionGameInfo(PatchGame):
         0x191c1 : u'Dun',
         0x19204 : u'Alt',
         0x00907 : u'Imp',
-        0x22c37 : u'Kha',
+        0x223c7 : 'Kha',
         0x224fd : u'Nor',
         0x191c0 : u'Orc',
         0x00d43 : u'Red',
@@ -256,7 +256,7 @@ class AOblivionGameInfo(PatchGame):
         0x191c1 : 0x64214, #--Dun
         0x19204 : 0x7b792, #--Alt
         0x00907 : 0x90475, #--Imp
-        0x22c37 : 0x653d4, #--Kha
+        0x223c7 : 0x653d4, #--Kha
         0x224fd : 0x1da82, #--Nor
         0x191c0 : 0x66a27, #--Orc
         0x00d43 : 0x64215, #--Red
@@ -268,7 +268,7 @@ class AOblivionGameInfo(PatchGame):
         0x191c1 : 0x1da83, #--Dun
         0x19204 : 0x690c2, #--Alt
         0x00907 : 0x1da83, #--Imp
-        0x22c37 : 0x653d0, #--Kha
+        0x223c7 : 0x653d0, #--Kha
         0x224fd : 0x1da83, #--Nor
         0x191c0 : 0x64218, #--Orc
         0x00d43 : 0x64210, #--Red
@@ -735,7 +735,7 @@ class AOblivionGameInfo(PatchGame):
         # Imperial
         (None, 0x000907): _standard_eyes,
         # Khajiit
-        (None, 0x022C37): [(None, 0x375c8), *(('Cobl Main.esm', _x) for _x in (
+        (None, 0x0223C7): [(None, 0x375c8), *(('Cobl Main.esm', _x) for _x in (
             0x00083B, 0x00083E, 0x000843, 0x000846, 0x000849, 0x00084C))],
         # Nord
         (None, 0x0224FD): _standard_eyes,

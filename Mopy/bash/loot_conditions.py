@@ -75,14 +75,14 @@ def _process_path(file_path: str) -> Path:
         relative_path = relative_path.head
     final_path = relative_path.join(*child_components)
     # If moving up put us outside the game folder, the path is invalid
-    final_game_folder = bass.dirs['app'].cs
-    if not final_game_folder.endswith(os.sep):
-        final_game_folder += os.sep
-    if not final_path.cs.startswith(final_game_folder):
+    final_game_folder = os.path.join(bass.dirs['app'].cs, '')
+    if not os.path.join(final_path.cs, '').startswith(final_game_folder):
         raise EvalError(
             f"Illegal file path: May not specify paths that resolve to "
             f"outside the game folder.\nResolved path is {final_path}, game "
             f"folder is {final_game_folder}.", file_path)
+    if not final_path.exists() and (ghosted := final_path.ghost).is_file():
+        return ghosted
     return final_path
 
 def _iter_dir(parent_dir):
@@ -249,7 +249,7 @@ def _fn_active(path_or_regex: str, _load_order_module) -> bool:
     if is_regex(path_or_regex):
         # Regex means we have to look at each active plugin - plugins can
         # obviously only be in Data, no need to process the path here
-        matches_regex = re.compile(path_or_regex).match
+        matches_regex = re.compile(path_or_regex, re.I).fullmatch
         return any(
             map(matches_regex, _load_order_module.cached_active_tuple()))
     else:
@@ -261,10 +261,11 @@ def _fn_checksum(file_path: str, expected_crc: int) -> bool:
 
     :param file_path: The path of the file to check.
     :param expected_crc: The expected CRC32 value."""
-    try:
-        return _process_path(file_path).crc == expected_crc
+    try: # crc would create the folder of a missing file
+        return (fp := _process_path(file_path)).is_file() and \
+            fp.crc == expected_crc
     except OSError:
-        return False # Doesn't exist or is a directory
+        return False # Can't be read
 
 def _fn_file(path_or_regex: str) -> bool:
     """Takes either a file path or a regex. Returns True iff at least one
@@ -278,7 +279,8 @@ def _fn_file(path_or_regex: str) -> bool:
         # to check every step of the way
         final_sep = path_or_regex.rfind('/')
         # Note that we don't have to error check here due to the +1 offset
-        matches_regex = re.compile(path_or_regex[final_sep + 1:]).match
+        matches_regex = re.compile(path_or_regex[final_sep + 1:],
+                                   re.I).fullmatch
         parent_dir = _process_path(path_or_regex[:final_sep + 1])
         for f in _iter_dir(parent_dir):
             if matches_regex(f):
@@ -303,7 +305,7 @@ def _fn_many(path_regex: str) -> bool:
     :param path_regex: The regex to check."""
     # Same idea as in _fn_file
     final_sep = path_regex.rfind('/')
-    matches_regex = re.compile(path_regex[final_sep + 1:]).match
+    matches_regex = re.compile(path_regex[final_sep + 1:], re.I).fullmatch
     parent_dir = _process_path(path_regex[:final_sep + 1])
     # Check if we have more than one matching file
     matching_count = 0
@@ -319,7 +321,7 @@ def _fn_many_active(path_regex: str, _load_order_module) -> bool:
     specified regex.
 
     :param path_regex: The regex to check."""
-    matches_regex = re.compile(path_regex).match
+    matches_regex = re.compile(path_regex, re.I).fullmatch
     # Check if we have more than one matching active plugin
     matching_count = 0
     for p in _load_order_module.cached_active_tuple():
@@ -391,10 +393,11 @@ def _fn_version(file_path: str, *args: tuple[_CMP_ARG], _bosh) -> bool:
     :param file_path: The file path to check.
     :param args: The version to check against and the comparison operator to
                  use, in any order."""
-    file_path = _process_path(file_path)
-    if (minfos := _bosh.modInfos).check_filename(file_path.s):
+    plugin_fn = FName(_process_path(file_path).stail).unghost()
+    if (minfos := _bosh.modInfos).check_filename(plugin_fn):
         # Read version from the description
-        return _version_cmp(minfos.getVersion(file_path.stail) or '0', args)
+        return _version_cmp(minfos.getVersion(plugin_fn) or '0', args)
+    # Pass the original string on, _fn_product_version processes it itself
     return _fn_product_version(file_path, *args, msg='Version query was '
         'requested, but the file is not a plugin or executable.')
 

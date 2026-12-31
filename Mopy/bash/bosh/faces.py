@@ -357,8 +357,7 @@ class PCFaces(object):
         raceRef,hairRef = struct_unpack(u'2I', data[namePos-22:namePos-14])
         if hairRef != 0: return False
         raceForm = raceRef and saveFile.fids[raceRef]
-        gender, = struct_unpack(u'B', data[namePos-2])
-        if gender:
+        if data[namePos-2]: # gender - 1 is female
             hairForm = bush.game.raceHairFemale.get(raceForm,0x1da83)
         else:
             hairForm = bush.game.raceHairMale.get(raceForm,0x90475)
@@ -393,7 +392,7 @@ class PCFaces(object):
         """Writes a pcFace to a mod file."""
         #--Mod File
         modFile = ModFile(modInfo, LoadFactory(True, by_sig=[b'NPC_']))
-        modFile.load_plugin()
+        modFile.load_plugin(catch_errors=False) # we save - drop no groups
         #--Tes4
         tes4 = modFile.tes4
         if not tes4.author:
@@ -416,7 +415,8 @@ class PCFaces(object):
         npc.eid = eid
         npc.npc_flags = RecordType.sig_to_class[b'NPC_'].NpcFlags() ##: setDefault - drop this!
         npc.npc_flags.npc_female = face.gender
-        npc.npc_class = masterMap(face.npc_class,0x237a8) #--Default to Acrobat
+        npc.npc_class = masterMap(face.npc_class, #--Default to Acrobat
+                                  bush.game.master_fid(0x237a8))
         PCFaces._set_npc_attrs(npc, face, masterMap)
         #--Stats
         npc.level_offset = face.level_offset
@@ -438,7 +438,8 @@ class PCFaces(object):
     @staticmethod
     def _set_npc_attrs(npc, face, masterMap):
         npc.full = face.pcName
-        npc.setRace(masterMap(face.race, 0x00907))  #--Default to Imperial
+        npc.setRace(masterMap(face.race, #--Default to Imperial
+                              bush.game.master_fid(0x00907)))
         npc.eye = masterMap(face.eye, None)
         npc.hair = masterMap(face.hair, None)
         npc.hairLength = face.hairLength

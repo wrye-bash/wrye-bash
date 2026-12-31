@@ -72,7 +72,7 @@ class _CoblCatalogsPatcher(ExSpecial):
                 if record.full and record.obme_record_version is None:
                     effs = record.effect_sigs_avs()
                     if not any(s == b'SEFF' for s, _av in effs):
-                        self.id_ingred[rid] = (record.eid, record.full, effs)
+                        self.id_ingred[rid] = (record.full, effs)
         super().scanModFile(modFile, progress, [b'BOOK'])
 
     def buildPatch(self,log,progress):
@@ -109,8 +109,8 @@ class _CoblCatalogsPatcher(ExSpecial):
             book = getBook(objectId, full)
             if book is None: continue
             effs = []
-            for eid, eff_full, eff_sigs_avs in sorted(
-                    id_ingred.values(), key=lambda a: a[1].lower()):
+            for eff_full, eff_sigs_avs in sorted(
+                    id_ingred.values(), key=lambda a: a[0].lower()):
                 effs.append(eff_full)
                 for mgef_sig, actorValue in eff_sigs_avs[:num]:
                     effectName = alt_names[mgef_sig]
@@ -122,7 +122,7 @@ class _CoblCatalogsPatcher(ExSpecial):
             book.book_text = re.sub('\r\n', '<br>\r\n', book.book_text)
         #--Get Ingredients by Effect
         effect_ingred = defaultdict(list)
-        for eid, full, eff_sigs_avs in id_ingred.values():
+        for full, eff_sigs_avs in id_ingred.values():
             for index, (mgef_sig, actorValue) in enumerate(eff_sigs_avs):
                 effectName = alt_names[mgef_sig]
                 if mgef_sig in actorEffects:

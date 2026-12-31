@@ -112,7 +112,8 @@ class File_Duplicate(ItemLink):
                                       ) % {'bad_name_str': fn_dup})
                     return
             # we need to load_cache here - see _TabledInfo.__init__
-            if inf := fileInfos.get_update_info(to_duplicate, copy_from=fileInfo,
+            src = getattr(fileInfo, 'abs_path', to_duplicate) # DefaultIniInfo
+            if inf := fileInfos.get_update_info(src, copy_from=fileInfo,
                     dup_path=destDir.join(fn_dup), rd_def_ini=rd_def_ini):
                 ren_args.append((inf, fn_dup, destDir))
                 mod_previous[fn_dup] = to_duplicate
@@ -184,7 +185,7 @@ class RestoreInfo(OneItemLink):
                     copy_from=sel_inf, exclude={'crc', 'mergeInfo'})):
                 self._failed_msg()
                 return
-            ren_args = [(inf, self._selected_item, self._data_store.store_dir)]
+            ren_args = [(inf, self._selected_item, sel_inf.info_dir)]
             # in case the restored file is a BP: refresh in rename will try to
             # refresh info sets, but we don't back up the config so we can't
             # really detect changes in imported/merged - a (another) backup

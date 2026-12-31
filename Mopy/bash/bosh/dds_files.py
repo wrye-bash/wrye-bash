@@ -435,11 +435,11 @@ _compute_planar_v2 = _compute_complex(4, lambda height: (height + 1) >> 1)
 _compute_nv11 = _compute_complex(4, lambda height: height, 3, 2)
 _compute_p208 = _compute_complex(2, lambda height: height)
 
-def _compute_v208(width, height):
+def _compute_v208(_bpp, width, height):
     """V208-specific row/slice pitch computation function."""
     return width, width * (height + (((height + 1) >> 1) * 2))
 
-def _compute_v408(width, height):
+def _compute_v408(_bpp, width, height):
     """V408-specific row/slice pitch computation function."""
     return width, width * (height + ((height >> 1) * 4))
 

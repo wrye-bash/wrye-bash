@@ -172,6 +172,19 @@ def encoder(text_str, encodings=encodingOrder, firstEncoding=None,
     raise UnicodeError(f'{text_str=!r} could not be encoded using any of the '
                        f'following encodings: {encodings}')
 
+def truncate_encoded(byte_str: bytes, max_size: int | None, encoding: str):
+    """Cut byte_str to max_size, without leaving half of a multibyte character
+    at the end - else the whole string would fail to decode."""
+    if max_size is None or len(byte_str) <= max_size: return byte_str
+    byte_str = byte_str[:max_size]
+    try:
+        byte_str.decode(encoding)
+    except UnicodeDecodeError as e:
+        # Up to 3 bytes may be left of a character - if the error is before
+        # those the string was already broken, leave it alone
+        if e.start >= max_size - 3: return byte_str[:e.start]
+    return byte_str
+
 def encode_complex_string(string_val: str, max_size: int | None = None,
         min_size: int | None = None,
         preferred_encoding: str | None = None) -> bytes:
@@ -182,7 +195,7 @@ def encode_complex_string(string_val: str, max_size: int | None = None,
     :param string_val: The unicode string to encode.
     :param max_size: The maximum size (in bytes) of the encoded string. If the
         result of encoding string_val is longer than this, it will be
-        truncated.
+        truncated, at the last character that fits.
     :param min_size: The minimum size (in bytes) of the encoded string. If the
         result of encoding string_val is shorter than this, it will be
         right-padded with null bytes.
@@ -190,10 +203,9 @@ def encode_complex_string(string_val: str, max_size: int | None = None,
         paths.pluginEncoding.
     :return: The encoded string."""
     preferred_encoding = preferred_encoding or pluginEncoding
-    bytes_val = encoder(to_win_newlines(string_val.rstrip()),
-        firstEncoding=preferred_encoding)
-    if max_size is not None:
-        bytes_val = bytes_val[:max_size]
+    bytes_val, used_encoding = encoder(string_val,
+        firstEncoding=preferred_encoding, returnEncoding=True)
+    bytes_val = truncate_encoded(bytes_val, max_size, used_encoding)
     if min_size is not None and (num_nulls := min_size - len(bytes_val)) > 0:
         bytes_val += b'\x00' * num_nulls
     return bytes_val

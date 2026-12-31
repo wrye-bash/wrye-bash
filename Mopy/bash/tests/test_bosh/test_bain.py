@@ -42,27 +42,49 @@ def test__remove_empty_dirs():
 
 class _Package(InstallerProject):
     """A project whose files we need not create - we set its file list."""
-    def __init__(self, name, order, package_files):
+    def __init__(self, name, order, package_files, **extras):
         self._set_defaults() # skip the init, that needs the directories
         self.fileSizeCrcs = [(os.path.join(*f.split('/')), 1, 0) for f in
                              package_files]
-        self._reset_cache() # detect the structure
+        self.extras_dict.update(extras)
         self.fn_key = FName(name)
         self.order = order
         self.is_active = True
+        self._reset_cache() # detect the structure and the destinations
 
     def _stat_tuple(self, cached_stat=None): return ()
     def _fs_refresh(self, progress, stat_tuple, **kwargs): pass
-    def refreshDataSizeCrc(self, *args, **kwargs): return {}
 
-
-def test_uninstall_all(monkeypatch):
-    """Uninstall All (bain_uninstall(None)) uninstalls every package - it
-    used to compare the packages with their names and raise (#761)."""
+def _init_bain(monkeypatch):
+    """All BAIN settings off and the directories of the Data folder known."""
     monkeypatch.setattr(bass, 'settings', defaultdict(bool))
     monkeypatch.setattr(Installer, 'dataDirsPlus',
                         Installer.dataDirsPlus | bush.game.Bain.data_dirs)
     monkeypatch.setattr(bain, 'data_tracking_stores', lambda: [])
+    Installer.init_attributes_process()
+
+def _dests(package):
+    return {os.path.join(*d.split(os.sep)).lower().replace(os.sep, '/')
+            for d in package.ci_dest_sizeCrc}
+
+def test_destinations_stay_in_data(monkeypatch):
+    """No destination leaves the Data folder - be it the path of a file in
+    the package or the one its FOMOD installer gives it."""
+    _init_bain(monkeypatch)
+    leaving = [os.path.join('..', 'a.dds'), f'{os.sep}b.dds',
+               os.path.join('Textures', '..', '..', 'c.dds')]
+    package = _Package('Package', 0, ['Textures/a.dds'], fomod_active=True,
+        fomod_dict_v2=LowerDict({os.path.join('Textures', 'a.dds'): {
+            *leaving, os.path.join('Textures', 'd.dds')}}))
+    package.hasExtraData = True # accepts any folder, '..' too
+    package.refreshDataSizeCrc()
+    assert _dests(package) == {'textures/d.dds'}
+    assert package.skipDirFiles == {os.path.join('Textures', 'a.dds')}
+
+def test_uninstall_all(monkeypatch):
+    """Uninstall All (bain_uninstall(None)) uninstalls every package - it
+    used to compare the packages with their names and raise (#761)."""
+    _init_bain(monkeypatch)
     packages = [_Package(f'Package {i}', i, ['Textures/a.dds'])
                 for i in range(2)]
     idata = InstallersData.__new__(InstallersData) # skip the init

@@ -240,7 +240,8 @@ class MreTes3(AMreHeader):
     melSet = MelSet(
         MelStruct(b'HEDR', ['f', 'I', '32s', '256s', 'I'], ('version', 1.3),
             'esp_flags', (AutoFixedString(32), 'author_pstr'),
-            (AutoFixedString(256), 'description_pstr'), 'numRecords'),
+            (AutoFixedString(256), 'description_pstr'), 'numRecords',
+            is_required=True),
         AMreHeader.MelMasterNames(),
         MelSavesOnly(
             # Wrye Mash calls unknown1 'day', but that seems incorrect?

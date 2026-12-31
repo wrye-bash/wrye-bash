@@ -616,7 +616,9 @@ tab. The directories skipped are:
     <li>The <a href="#bainSkipSEPlugins">Skip **SE Plugins</a> option found in the Installers tab column header context menu is disabled.</li>
 </ul>
 <p>When attempting to install a specific Script Extender plugin for the first time, Wrye Bash will display a warning dialog and ask you to confirm or deny the plugin's installation. Thereafter you can uninstall and install the plugin as you like without seeing the warning. These additional requirements are due to the significant (though currently theoretical) dangers of installing executable files.
-<p>The list of allowed and disallowed Script Extender plugins can be imported and exported using the <a href="#settingsImportList">Import list of allowed/disallowed **SE plugin DLLs</a> and <a href="#settingsExportList">Export list of allowed/disallowed **SE plugin DLLs</a> options in Wrye Bash's <a href="#settings">Settings</a> menu.
+<p>The list of allowed and disallowed Script Extender plugins can be imported and exported on the
+    <a href="#settings-trusted-binaries">Trusted Binaries</a> page of Wrye
+    Bash's <a href="#settings">Settings</a>.
 
 
 <h3 id="bain-omod">OMOD Conversion Data <a class="back2top" href="#contents">Back to top</a></h3>
@@ -3283,10 +3285,13 @@ tab. The directories skipped are:
 </ol>
 
 <p>Wrye Bash includes a LOOT masterlist parser. It will try and parse the
-    masterlist and userlist files, if it finds them in the
-    <code>%LOCALAPPDATA%\LOOT\[GAME]</code> directory. If that fails (e.g. if the
-    files are not there) it will fall back to a
-    <code>Mopy\taglists\[GAME]\taglist.yaml</code> file bundled with Wrye Bash.
+    masterlist and userlist files, if it finds them in LOOT's
+    <code>%LOCALAPPDATA%\LOOT\games\[GAME]</code> directory, where [GAME] is
+    the game's LOOT folder name (e.g. <code>Oblivion Remastered</code>) - or
+    in <code>%LOCALAPPDATA%\LOOT\[GAME]</code>, for LOOT versions before
+    0.18. If that fails (e.g. if the files are not there) it will fall back
+    to a <code>Mopy\taglists\[GAME]\taglist.yaml</code> file bundled with
+    Wrye Bash.
     For more information on userlists, masterlists, their syntax, etc., please
     see <a href="https://loot.readthedocs.io/en/stable/app/introduction.html">LOOT's own documentation</a>.</p>
 

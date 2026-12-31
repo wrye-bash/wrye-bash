@@ -1677,7 +1677,7 @@ class DataStore(DataDict):
     def delete_op(self, info_keys, *, recycle=True, do_refr=True, _filter=True):
         """Deletes member file(s)."""
         # for _AFileInfos k may correspond to a corrupted file - create an info
-        finfos = [v or self.factory(self.store_dir.join(k)) for k, v in
+        finfos = [v or self.factory(self.corrupted[k].abs_path) for k, v in
             self.filter_essential(info_keys).items()] if _filter else info_keys
         renpaths = chain.from_iterable(inf.get_rename_paths(
             inf.fn_key, None, True) for inf in finfos)
@@ -1745,11 +1745,12 @@ class DataStore(DataDict):
         for inf, (rename_paths, new_name, infdir) in paths_per_file.items():
             set_ghost = (ap := getattr(inf, 'abs_path', None)) and \
                 all_rename_paths[ap].cext == '.ghost'
-            rd_ren |= RefrData(renames={(old_key := inf.fn_key): new_name},
+            old_key = inf.fn_key
+            rpaths = inf.set_path_keys(new_name, infodir=infdir)
+            rd_ren |= RefrData(renames={old_key: new_name},
                 to_del={old_key} if not copy_inf and self.pop(
                     old_key, None) else set(), # pop if not unhiding/restoring
-                # lastly set the new info abspath/key
-                ren_paths=inf.set_path_keys(new_name, infodir=infdir))
+                ren_paths={} if copy_inf else rpaths) # copies leave the source
             add_to_store = not rename_paths or inf.info_dir == self.store_dir
             if add_to_store: # add the info (or marker info) to the store
                 kws = {'redraw' if new_name in self else 'to_add': {new_name}}
@@ -1875,8 +1876,10 @@ class _AFileInfos(DataStore):
     def _notify_bain(self, del_set: set[Path] = frozenset(),
                      altered: set[Path] = frozenset()):
         """Note that all of these parameters need to be absolute paths!"""
-        if self._bain_notify:
-            InstallersData.notify_external(del_set, altered)
+        if self._bain_notify: # unhiding moves files from outside Data
+            data_dir = os.path.join(bass.dirs['mods'].cs, '')
+            InstallersData.notify_external(*({p for p in ps if p.cs.startswith(
+                data_dir)} for ps in (del_set, altered)))
 
     def _load_dat(self, progress=None):
         """Load pickled data for mods, saves, inis and bsas."""
@@ -2561,8 +2564,8 @@ class ModInfos(_AFileInfos):
             return self.plugin_inis # empty FNDict
         # First, check the Data folder for INIs present in it. Order does not
         # matter, we will only use this to look up existence
-        present_inis = {i for i in os.listdir(data_folder_path) if
-                        i.lower().endswith('.ini')}
+        present_inis = {low for i in os.listdir(data_folder_path) if
+                        (low := i.lower()).endswith('.ini')}
         # Determine which INIs are active based on LO. Order now matters
         active_inis = [i for m in load_order.cached_active_tuple() if
                        (i := self[m].get_ini_name()).lower() in present_inis]
@@ -3319,9 +3322,11 @@ class BSAInfos(_AFileInfos):
                     raise FileError(GPath(fullpath).tail,
                         f'{e.__class__.__name__}  {e.message}') from e
                 self._reset_bsa_mtime()
-                # If the BSA has a mismatched version, schedule a warning
-                if bush.game.Bsa.valid_versions and self.inspect_version() \
-                        not in bush.game.Bsa.valid_versions:
+                # If the BSA has a mismatched version, schedule a warning - not
+                # for a corrupted BSA we want to delete, that raises
+                if kwargs.get('load_cache') and bush.game.Bsa.valid_versions \
+                        and self.inspect_version() not in \
+                        bush.game.Bsa.valid_versions:
                     BSAInfos.mismatched_versions.add(self.fn_key)
                 self._check_collisions(BSAInfos)
             _key_to_attr = {'info': 'bsa_notes', 'installer': 'bsa_owner_inst'}
@@ -3389,7 +3394,7 @@ class BSAInfos(_AFileInfos):
         problem prior to enabling WB's BSA Redirection."""
         dirs['app'].join('ArchiveInvalidation.txt').remove()
 
-    def set_bsa_redirection(self, *, do_redirect: bool):
+    def set_bsa_redirection(self, *, do_redirect: bool) -> RefrData | None:
         """Activate or deactivate BSA redirection - game ini must exist!"""
         if oblivionIni.isCorrupted: return
         br_section, br_key = bush.game.Ini.bsa_redirection_key
@@ -3419,6 +3424,8 @@ class BSAInfos(_AFileInfos):
             bsa_archs.insert(0, self._aii_name)
         sArchives = ', '.join(bsa_archs)
         oblivionIni.saveSetting('Archive', 'sArchiveList', sArchives)
+        if do_redirect and not aii_bsa: # we copied it - for the UI to show
+            return self.refresh(RefrIn.from_added([FName(self._aii_name)]))
 
 #------------------------------------------------------------------------------
 class ScreenInfos(_AFileInfos):

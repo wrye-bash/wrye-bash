@@ -429,19 +429,16 @@ class Save_EditCreatedData(balt.ListEditorData):
                     self.enchantments[record.fid] = record.getTypeCopy()
                 elif record._rec_sig in types_set:
                     record = record.getTypeCopy()
-                    if not record.full: continue
+                    if not (record_full := record.full): continue
                     record.getSize() #--Since type copy makes it changed.
                     saveFile.created[rfid] = record
-                    record_full = record.full
-                    if record_full not in name_nameRecords:
-                        name_nameRecords[record_full] = (record_full, [])
-                    name_nameRecords[record_full][1].append(record)
+                    name_nameRecords.setdefault(record_full, []).append(record)
         super().__init__(parent)
 
     def getItemList(self):
         """Returns load list keys in alpha order."""
         items = sorted(self.name_nameRecords)
-        items.sort(key=lambda x: self.name_nameRecords[x][1][0]._rec_sig)
+        items.sort(key=lambda x: self.name_nameRecords[x][0]._rec_sig)
         return items
 
     _attrs = {
@@ -453,8 +450,7 @@ class Save_EditCreatedData(balt.ListEditorData):
     def getInfo(self,item):
         """Returns string info on specified item."""
         buff = []
-        record_full, recs = self.name_nameRecords[item]
-        record = recs[0]
+        record = self.name_nameRecords[item][0]
         #--Armor, clothing, weapons
         rsig = record.rec_sig
         if rsig in self._attrs:
@@ -501,8 +497,8 @@ class Save_EditCreatedData(balt.ListEditorData):
             self._changed = False #--Allows graceful effort if close fails.
             count = 0
             with ShortFidWriteContext(): # needed for the getSize below
-                for newName,(oldName,recs) in self.name_nameRecords.items():
-                    if newName == oldName: continue
+                for newName, recs in self.name_nameRecords.items():
+                    if newName == recs[0].full: continue # not renamed
                     for record in recs:
                         record.full = newName
                         record.setChanged()

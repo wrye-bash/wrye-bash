@@ -444,6 +444,11 @@ class Installer(ListInfo):
             # support multiple destinations for a single source file
             self.extras_dict['fomod_dict_v2'] = bolt.LowerDict(
                 {k: {v} for k, v in old_fm_dict.items()})
+        #734:632 the sub-packages used to be unchecked while the FOMOD was on
+        prev_actives = self.extras_dict.pop('fomod_prev_sub_actives', [])
+        if self.extras_dict.get('fomod_active') and len(prev_actives) == len(
+                self.subActives):
+            self.subActives = prev_actives
         if isinstance(self.fn_key, bytes):
             deprint(f'{repr(self.fn_key)} in Installers.dat')
             self.fn_key = self.fn_key.decode('utf-8')
@@ -797,8 +802,8 @@ class Installer(ListInfo):
         hasExtraData = self.hasExtraData
         # exclude '' from active sub-packages
         activeSubs = (
-            {x for x, y in zip(self.subNames[1:], self.subActives[1:]) if y}
-            if self.is_complex_package else set())
+            {x.lower() for x, y in zip(self.subNames[1:], self.subActives[1:])
+             if y} if self.is_complex_package else set())
         data_sizeCrc = bolt.LowerDict()
         skipDirFiles = self.skipDirFiles
         skipDirFilesAdd = skipDirFiles.add
@@ -849,7 +854,7 @@ class Installer(ListInfo):
                         fileLower = file_relative.lower()
                         if fileLower.startswith(Installer._silentSkipsStart):
                             continue # skip sub-package level '--', etc
-                    if sub not in activeSubs:
+                    if sub.lower() not in activeSubs:
                         if sub == '':
                             skipDirFilesAdd(file_relative)
                         # Run a modified version of the normal checks, just
@@ -952,6 +957,11 @@ class Installer(ListInfo):
                 dest = self._remap_files(dest, fileLower, rootLower, fileExt,
                     file_relative, data_sizeCrc, archiveRoot, language_lower,
                     redirect_scripts)
+                # On a drive, rooted or with a '..' - it would leave Data
+                if (os.path.splitdrive(dest)[0] or dest.startswith(os_sep) or
+                        os.pardir in dest.split(os_sep)):
+                    skipDirFilesAdd(full)
+                    continue
                 if fileExt in commonlyEditedExts:
                     ##: will track all the txt files in Docs/
                     InstallersData.track(bass.dirs['mods'].join(dest))
@@ -1179,9 +1189,8 @@ class _InstallerPackage(Installer, AFileInfo):
             for att in atts:
                 setattr(self, att, copy.copy(getattr(copy_from, att)))
 
-    def _reset_cache(self, stat_tuple=None, *, __skips_start=tuple(
-            s.replace(os_sep, '') for s in Installer._silentSkipsStart),
-            __os_sep=os_sep, **kwargs):
+    def _reset_cache(self, stat_tuple=None, *, __os_sep=os_sep,
+                     __skips_start=Installer._silentSkipsStart, **kwargs):
         """Extract file/size/crc and BAIN structure info from installer."""
         try:
             self._fs_refresh(kwargs.pop('progress', bolt.Progress()),
@@ -1224,7 +1233,7 @@ class _InstallerPackage(Installer, AFileInfo):
             elif not f0_lower in low_subname and (
                     (nfrags > 2 and frags_lower[1] in dataDirsPlus) or
                     (nfrags == 2 and valid_sub_top_ext(frags_lower[1]))):
-                low_subname[f0_lower] = full[:len(f0_lower)]
+                low_subname[f0_lower] = full.split(__os_sep, 1)[0]
                 found_bain_type = 2
                 # keep looking for a type 1 package - having a loose file or a
                 # top directory with name in dataDirsPlus will turn this into a
@@ -1235,13 +1244,17 @@ class _InstallerPackage(Installer, AFileInfo):
         self.bain_type = found_bain_type
         #--SubNames, SubActives
         if self.is_complex_package:
-            self.subNames = [b for a, b in dict_sort(low_subname)] # '' first
-            actives = {x for x, y in zip(self.subNames, self.subActives)
-                       if (y or x == u'')}
+            low_names = sorted(low_subname) # '' first
+            # The check marks go by name, else (renamed? BCF?) by position
+            actives = dict(zip(low_names, self.subActives)) if len(
+                low_names) == len(self.subActives) else {}
+            actives.update(zip(map(str.lower, self.subNames), self.subActives))
+            self.subNames = [low_subname[x] for x in low_names]
             if len(self.subNames) == 2: #--If only one subinstall, then make it active.
                 self.subActives = [True,True] # that's a complex/simple package
             else:
-                self.subActives = [(x in actives) for x in self.subNames]
+                self.subActives = [not x or actives.get(x, False) for x in
+                                   low_names]
         else:
             self.subNames = []
             self.subActives = []
@@ -2022,12 +2035,7 @@ class InstallersData(DataStore):
         """Refresh context parameters are used for updating installers. Note
         that if any of those are not None "changed" will be always True,
         triggering the rest of the refreshes in irefresh."""
-        #--Archive invalidation
-        from . import modInfos, oblivionIni, bsaInfos
-        if (bass.settings['bash.bsaRedirection'] and
-                oblivionIni.abs_path.exists()):
-            ##: What about all the other stuff the "BSA Redirection" link does?
-            bsaInfos.set_bsa_redirection(do_redirect=True)
+        from . import modInfos
         changes = not self.dat_loaded
         if fullRefresh: # BAIN uses modInfos crc cache
             sub = SubProgress(progress, 0.0, 0.05) if progress else progress
@@ -2083,8 +2091,9 @@ class InstallersData(DataStore):
         self.irefresh(False, what='N')
 
     def refresh_i(self, archives_list: list):
-        self.irefresh(RefrIn.from_added( # only uses are for archives
-            {k: {'is_proj': False} for k in archives_list}), what='I')
+        # these are in self already, with the settings of their BCF
+        self.irefresh(RefrIn.from_tabled_infos(self, {
+            k: {} for k in archives_list}), what='I')
 
     def _load_dat(self, progress=None):
         progress = progress or bolt.Progress()
@@ -2380,7 +2389,8 @@ class InstallersData(DataStore):
                     pass # not a mod or corrupted (we still need the crc)
                 oSize, oCrc, oDate = oldGet(rpFile) or (0, 0, 0.0)
                 lstat_size, date = (st := dirent.stat()).st_size, st.st_mtime
-                if lstat_size != oSize or date != oDate:
+                if recalculate_all_crcs or lstat_size != oSize or \
+                        date != oDate: # use dirent.path, may be a ghost
                     siz_apath_mtime[rpFile] = (lstat_size,  dirent.path, date)
                 else:
                     new_sizeCrcDate[rpFile] = (oSize, oCrc, oDate)
@@ -2405,15 +2415,14 @@ class InstallersData(DataStore):
             new_sizeCrcDate = plugins_scd # already calculated in fullRefresh +ghosts
         else:
             new_sizeCrcDate.update(plugins_scd)
-        change = bool(siz_apath_mtime) or (
-                    len(new_sizeCrcDate) != len(self.data_sizeCrcDate))
         #--Update crcs?
         Installer.calc_crcs(siz_apath_mtime, dirname, new_sizeCrcDate,
                             progress)
-        self.data_sizeCrcDate = new_sizeCrcDate
-        self.update_for_overridden_skips(progress=progress) #after final_update
-        #--Done
-        return change
+        old_scd, self.data_sizeCrcDate = self.data_sizeCrcDate, new_sizeCrcDate
+        # The walk left the overridden skips out, look their crcs up in old_scd
+        self.update_for_overridden_skips(progress=progress,
+            old_scd={} if recalculate_all_crcs else old_scd)
+        return recalculate_all_crcs or self.data_sizeCrcDate != old_scd
 
     def reset_refresh_flag_on_projects(self):
         for installer in self.values():
@@ -2454,11 +2463,13 @@ class InstallersData(DataStore):
                     x.lower() not in bush.game.Bain.skip_bain_refresh)
         return {x: sDirs[x] for x in newSDirs}
 
-    def update_data_SizeCrcDate(self, dest_paths: set[str], progress=None):
+    def update_data_SizeCrcDate(self, dest_paths: set[str], progress=None,
+                                old_scd=None):
         """Update data_SizeCrcDate with info on given paths - paths are given
         by refreshSizeCrcDate, so they should not end in ghost.
         :param progress: must be zeroed - message is used in _process_data_dir
-        :param dest_paths: set of paths relative to Data/ - may not exist."""
+        :param dest_paths: set of paths relative to Data/ - may not exist.
+        :param old_scd: the crc cache, by default data_sizeCrcDate."""
         _pjoin = os.path.join
         inst_dir = bass.dirs['mods'].s # should be normalized
         root_files = []
@@ -2474,7 +2485,7 @@ class InstallersData(DataStore):
         progress.setFull(1 + len(root_dirs_files))
         siz_apath_mtime = bolt.LowerDict()
         new_sizeCrcDate = bolt.LowerDict()
-        oldGet = self.data_sizeCrcDate.get
+        oldGet = (self.data_sizeCrcDate if old_scd is None else old_scd).get
         relPos = len(inst_dir) + 1
         norm_ghost_get = Installer.getGhosted().get
         for index, (asDir, sFiles) in enumerate(root_dirs_files):
@@ -2510,7 +2521,8 @@ class InstallersData(DataStore):
             new_sizeCrcDate, progress)
         self.data_sizeCrcDate.update(new_sizeCrcDate)
 
-    def update_for_overridden_skips(self, dont_skip=None, progress=None):
+    def update_for_overridden_skips(self, dont_skip=None, progress=None,
+                                    old_scd=None):
         data_scd = self.data_sizeCrcDate
         if dont_skip is not None:
             dont_skip.difference_update(data_scd)
@@ -2522,7 +2534,7 @@ class InstallersData(DataStore):
         progress = progress or bolt.Progress()
         progress(0, _('%(data_folder)s: Skips overrides…') % {
             'data_folder': bush.game.mods_dir_name} + '\n')
-        self.update_data_SizeCrcDate(new_skips_overrides, progress)
+        self.update_data_SizeCrcDate(new_skips_overrides, progress, old_scd)
 
     @staticmethod
     def track(abspath):

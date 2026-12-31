@@ -1994,10 +1994,9 @@ class _SaveMasterList(MasterList):
             num_regular = len(rdex)
             # For ESL masters, we have to add an offset to the real index
             for pf, li in new_file_info.header.scale_masters.items():
-                i = num_regular
                 for i, m in enumerate(li, num_regular):
                     rdex[m] = i, pf.index_str(i, num_regular)
-                num_regular = i
+                num_regular += len(li)
         except AttributeError: # no masters_regular/scale_masters attributes
             # For regular masters, simply store the LO index
             rdex.update({m: (i, f'{i:02X}') for i, m in
@@ -2863,28 +2862,6 @@ class InstallersDetails(_SashDetailsPanel):
         """Programatically enables or disables FOMOD mode and updates the GUI
         as needed. Does not refresh, callers are responsible for that."""
         self.file_info.extras_dict[u'fomod_active'] = fomod_enabled
-        # Uncheck all sub-packages, otherwise the FOMOD files will get combined
-        # with the ones from the checked sub-packages. Store the active
-        # sub-packages and restore them if we go back to regular sub-packages
-        # mode again. This is a big fat HACK: it shouldn't be necessary to do
-        # this - fix BAIN so it isn't.
-        if fomod_enabled:
-            self.file_info.extras_dict[
-                u'fomod_prev_sub_actives'] = self.file_info.subActives[:]
-            self.set_subpackage_checkmarks(checked=False)
-        else:
-            prev_sub_actives = self.file_info.extras_dict.get(
-                u'fomod_prev_sub_actives', [])
-            # Make sure we can actually apply the stored subActives - package
-            # could have changed since we saved these
-            if prev_sub_actives and len(prev_sub_actives) == len(
-                    self.file_info.subActives):
-                self.file_info.subActives = prev_sub_actives[:]
-                # See set_subpackage_checkmarks for the off-by-one explanation
-                for i, sa_checked in enumerate(prev_sub_actives[1:]):
-                    if i >= self.gSubList.lb_get_items_count():
-                        break # Otherwise breaks for 'simple' packages w/ FOMOD
-                    self.gSubList.lb_check_at_index(i, sa_checked)
         self._update_fomod_state()
 
     def _on_fomod_checked(self, _checked): # Ignore, could be either one
@@ -2952,8 +2929,15 @@ class InstallersPanel(BashTab):
             if extract_omods := (self.frameActivated and self.__extractOmods):
                 what.update('IC') # otherwise we are called directly
             if self.listData.refreshTracked(): # on first load this is no op
-                what.update('ISC')
+                what.update('INSC')
             fresh_load = not self.listData.dat_loaded
+            if what and settings['bash.bsaRedirection'] and (
+                    bosh.oblivionIni.abs_path.exists()):
+                # just keeps the redirector in the ini - undoing the other
+                # invalidation methods is the link's, when it is turned on
+                self.uiList.propagate_refresh(None, ui_refreshes={
+                    bosh.bsaInfos: bosh.bsaInfos.set_bsa_redirection(
+                        do_redirect=True)})
             ##:(728) setting progress after boot steals focus from Bash in MSW!
             prog = (balt.Progress(_('Refreshing Installers…'), abort=canCancel)
                 if fresh_load else bolt.Progress() # should be `if 'I' in what`

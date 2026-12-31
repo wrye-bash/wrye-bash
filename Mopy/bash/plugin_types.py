@@ -87,7 +87,7 @@ def _pbash_mergeable_no_load(mod_inf, minfos, reasons, game_handle):
     #--Missing Strings Files?
     if mod_inf.fn_key in minfos.missing_strings:
         if reasons is None: return False
-        from . import oblivionIni
+        from .bosh import oblivionIni
         i_lang = oblivionIni.get_ini_language(game_handle)
         strings_example = (f'{os.path.join("Strings", mod_inf.fn_key.fn_body)}'
                            f'_{i_lang}.STRINGS')

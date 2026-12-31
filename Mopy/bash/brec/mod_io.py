@@ -47,6 +47,8 @@ class RecordHeader(object):
     rec_pack_format_str = '=4sIIIII'
     # precompiled unpacker for record headers
     header_unpack = structs_cache[rec_pack_format_str].unpack
+    # False for Morrowind - its record headers are: sig, size, unused, flags
+    has_form_ids = True
     # http://en.uesp.net/wiki/Tes5Mod:Mod_File_Format#Groups
     pack_formats = {0: '=4sI4s3I'} # Top Group
     pack_formats.update({x: '=4s5I' for x in {1, 6, 7, 8, 9, 10}}) # Children
@@ -105,6 +107,9 @@ class RecHeader(RecordHeader):
     def pack_head(self, __rh=RecordHeader):
         """Return the record header packed into a bitstream to be written to
         file."""
+        if not __rh.has_form_ids: # see unpack_header
+            return struct_pack(__rh.rec_pack_format_str, self.recType,
+                               self.blob_size, self.flags2, self.flags1)
         pack_args = [__rh.rec_pack_format_str, self.recType, self.blob_size,
                      self.flags1, self.fid.dump(), self.flags2]
         if __rh.plugin_form_version:
@@ -227,6 +232,9 @@ def unpack_header(ins, *, _entering_context=False, __rh=RecordHeader,
             return ExteriorGrupHeader(grup_size, yx_coords, grup_type, *rest)
         return GrupHeader(*args)
     #--Record
+    if not __rh.has_form_ids:
+        rec_size, unused, rec_flags = args
+        args = rec_size, rec_flags, 0, unused
     return RecHeader(header_sig, *args, _entering_context=_entering_context,
                      ins=ins)
 

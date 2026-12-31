@@ -350,12 +350,12 @@ class Installer_Wizard(Installer_Op, _NoMarkerLink):
                 idetails.refreshCurrent(sel_package)
                 continue
             sel_package.resetAllEspmNames()
-            it = iter(sel_package.subNames)
-            next(it) # drop silly empty string
-            for index, pack in enumerate(it, 1):
-                select = pack in ret.select_sub_packages
-                idetails.gSubList.lb_check_at_index(index - 1, select)
-                sel_package.subActives[index] = select
+            sub_names = sel_package.subNames[1:] # drop silly empty string
+            if len(sub_names) > 1: # a single one is always active, not listed
+                for index, pack in enumerate(sub_names):
+                    select = pack in ret.select_sub_packages
+                    idetails.gSubList.lb_check_at_index(index, select)
+                    sel_package.subActives[index + 1] = select
             idetails.refreshCurrent(sel_package)
             # Check the plugins that were selected by the wizard
             espm_fns = list(map(FName, idetails.gEspmList.lb_get_str_items()))

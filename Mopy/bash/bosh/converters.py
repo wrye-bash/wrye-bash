@@ -363,6 +363,7 @@ class InstallerConverter(object):
             if a == 'espmNots':
                 v = forward_compat_path_to_fn_list(v, ret_type=set)
             setattr(destInstaller, a, v)
+        destInstaller.subNames = [] # not detected yet, see _reset_cache
 
     def _arrangeFiles(self, src_temp: Path, dst_temp: Path, *, progress):
         """Copy and/or move extracted files into their proper arrangement.
