@@ -827,17 +827,15 @@ class TextfileGame(LoGame):
         if fix_lo is self._creating: # pinn_active_state == fixed_order_plugins
             return super()._filter_plugins_txt(active, fix_lo=fix_lo)
         if self._remove_game_master_from_plugins_txt:
-            try:
-                mas_index = active.index(mf := self._game_handle.master_file)
-                if fix_lo is not None:
-                    fix_lo.do_save_act = (f'Removed {mf} from '
-                                          f'{self._plugins_txt.abs_path}')
-                else:
-                    del active[mas_index]
-            except ValueError:
+            mf = self._game_handle.master_file
+            if fix_lo is None: # saving - filter a copy, active is cached
+                active = [x for x in active if x != mf]
+            elif mf in active:
+                fix_lo.do_save_act = (f'Removed {mf} from '
+                                      f'{self._plugins_txt.abs_path}')
+            else:
                 # Prepend the game master - should be present and always active
-                if fix_lo is not None:
-                    active = [self._game_handle.master_file, *active]
+                active = [mf, *active]
         return active,
 
     def _persist_if_changed(self, lord, previous_lord, *args, fixlo=None):
