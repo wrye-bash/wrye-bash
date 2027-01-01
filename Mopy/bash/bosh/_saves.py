@@ -31,14 +31,14 @@ from itertools import repeat, starmap
 
 from .save_headers import OblivionSaveHeader
 from .. import bolt, bush
-from ..bolt import Flags, SubProgress, deprint, dict_sort, flag, \
+from ..bolt import DecodedStr, Flags, SubProgress, deprint, dict_sort, flag, \
     pack_byte, pack_int, pack_short, sig_to_str, struct_unpack, \
     structs_cache, unpack_int, unpack_many, unpack_short, unpack_str8
 from ..brec import FormId, ModReader, MreRecord, RecordType, \
     ShortFidWriteContext, int_unpacker, unpack_header
 from ..exception import ModError, StateError
 from ..mod_files import LoadFactory, ModFile
-from ..paths import FName, Path, encoder
+from ..paths import FName, Path
 
 #------------------------------------------------------------------------------
 # Save I/O --------------------------------------------------------------------
@@ -783,11 +783,12 @@ class Save_NPCEdits(_SaveData):
 
     def renamePlayer(self,newName):
         """rename the player in  a save file."""
+        newName = DecodedStr.from_unicode(newName)
         self.saveInfo.header.pcName = newName
         self._load_save()
         pc_fid = 7
         npc, version = self.saveFile.get_npc()
-        npc.full = encoder(newName)
+        npc.full = newName.raw
         self.saveFile.header.pcName = newName
         self.saveFile.fid_recNum[pc_fid] = npc.getTuple(version)
         self.saveFile.safeSave()

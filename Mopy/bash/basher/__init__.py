@@ -1551,8 +1551,11 @@ class ModDetails(_ModsSavesDetails):
                 self.descriptionStr != mod_inf.header.description):
             #--Backup
             mod_inf.makeBackup()
-            mod_inf.header.author = self.authorStr.strip()
-            mod_inf.header.description = self.descriptionStr.strip()
+            # Setting those encodes them again, so only set what was edited
+            if self.authorStr != mod_inf.header.author:
+                mod_inf.header.author = self.authorStr.strip()
+            if self.descriptionStr != mod_inf.header.description:
+                mod_inf.header.description = self.descriptionStr.strip()
             old_mi_masters = mod_inf.header.masters
             mod_inf.header.masters = self.uilist.GetNewMasters()
             mod_inf.header.setChanged()

@@ -357,11 +357,6 @@ class ModReader(_FormIdReadContext):
         else:
             return self.readString(size, *debug_strs)
 
-    def readString32(self, *debug_str, __unpacker=int_unpacker):
-        """Read wide pascal string: uint32 is used to indicate length."""
-        strLen, = self.unpack(__unpacker, 4, debug_str)
-        return self.readString(strLen, *debug_str)
-
     def readString(self, size, *debug_strs):
         """Read string from file, stripping zero terminator."""
         return '\n'.join(decoder(x,paths.pluginEncoding,avoidEncodings=('utf8','utf-8')) for x in

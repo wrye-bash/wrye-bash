@@ -28,6 +28,7 @@ from types import SimpleNamespace
 import pytest
 
 from ... import paths, plugin_types
+from ...bolt import DecodedStr
 from ...bosh.save_headers import OblivionSaveHeader, StarfieldSaveHeader
 from ...exception import SaveHeaderError
 from ...game import _SFPluginFlag
@@ -163,11 +164,14 @@ def test_bcps_broken_chunk():
                        'decompressing zlib-compressed header'):
         _read_header(container[:len(container) // 2])
 
-# Renaming masters ------------------------------------------------------------
-def _ob_save(*masters: bytes):
+# Keeping the bytes of the strings --------------------------------------------
+def _bzstr8(bstr: bytes):
+    return bytes([len(bstr) + 1]) + bstr + b'\0'
+
+def _ob_save(*masters: bytes, pc_name=b'Bob', cell=b'Weye'):
     """An Oblivion save - the address after the masters moves with them."""
-    header = (struct.pack('<I', 1) + b'\x04Bob\0' + struct.pack('<H', 1)
-        + b'\x05Weye\0' + struct.pack('<fI', 1.0, 0) + b'\0' * 16
+    header = (struct.pack('<I', 1) + _bzstr8(pc_name) + struct.pack('<H', 1)
+        + _bzstr8(cell) + struct.pack('<fI', 1.0, 0) + b'\0' * 16
         + struct.pack('<III', 8, 0, 0))
     ob_save = (b'TES4SAVEGAME\x00\x7d' + b'\0' * 16
         + struct.pack('<II', 125, len(header)) + header
@@ -192,3 +196,22 @@ def test_rename_master(monkeypatch, encoding, new_name):
     header.write_header(ins, out := io.BytesIO())
     masters[1] = new_name.encode(encoding or 'cp1252')
     assert out.getvalue() == _ob_save(*masters)
+
+@pytest.mark.parametrize('encoding, new_name', [
+    ('cp1252', 'José'), ('cp1251', 'Ольга'), (None, 'José')])
+def test_rename_player(monkeypatch, encoding, new_name):
+    """We keep the bytes of the name and the location of the player, unless
+    the player is renamed."""
+    monkeypatch.setattr(paths, 'pluginEncoding', encoding)
+    def _save(pc_name: bytes):
+        return _ob_save(b'caf\xe9.esp', pc_name=pc_name, cell=b'Ch\xe2teau')
+    def _check_dump(pc_name: bytes):
+        header.dump_header(out := io.BytesIO())
+        # the address is not part of the header
+        assert out.getvalue() == _save(pc_name)[:-len(b'1234The rest')]
+    for old_bytes in ('Zoë'.encode('cp1252'), 'Яна'.encode('cp1251')):
+        header = OblivionSaveHeader(SimpleNamespace(abs_path='Save1.ess'),
+            load_image=True, ins=io.BytesIO(_save(old_bytes)))
+        _check_dump(old_bytes)
+        header.pcName = DecodedStr.from_unicode(new_name)
+        _check_dump(new_name.encode(encoding or 'cp1252'))

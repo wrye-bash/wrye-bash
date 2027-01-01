@@ -24,6 +24,7 @@
 some commonly needed records."""
 
 from collections import defaultdict
+from functools import cache
 from itertools import chain
 from operator import attrgetter
 
@@ -39,7 +40,7 @@ from .common_subrecords import MelBounds, MelColor, MelColorInterpolator, \
     MelValueInterpolator
 from .record_structs import MelRecord, MelSet
 from .utils_constants import FID, FormId, gen_coed_key
-from .. import bolt, bush
+from .. import bass, bolt, bush, paths
 from ..bolt import Flags, flag, remove_newlines, struct_pack, structs_cache, \
     to_unix_newlines
 from ..paths import decoder, FName, to_win_newlines
@@ -174,6 +175,21 @@ class AMreGlob(MelRecord):
     )
 
 #------------------------------------------------------------------------------
+@cache # adding or removing the file must not change the name
+def decode_master(master_bstr: bytes, *, __avoid=('utf8', 'utf-8')) -> FName:
+    """Decode the name of a master of a plugin or a save as cp1252, as the
+    names in plugins.txt. A plugin with some other name can't be active, but
+    find it if we have it, else use the encoding in the settings."""
+    if master_bstr.isascii(): return FName(master_bstr.decode('ascii'))
+    for encoding in ('cp1252', paths.pluginEncoding, None): # None: detect it
+        fn_master = FName(decoder(master_bstr, encoding, __avoid))
+        mod_path = bass.dirs['mods'].join(fn_master)
+        if mod_path.is_file() or mod_path.ghost.is_file():
+            return fn_master
+    return FName(decoder(master_bstr, paths.pluginEncoding or 'cp1252',
+                         __avoid))
+
+#------------------------------------------------------------------------------
 class AMreHeader(MelRecord):
     """File header.  Base class for all 'TES4' like records."""
     # Set per game, the value that nextObject defaults to
@@ -198,23 +214,21 @@ class AMreHeader(MelRecord):
                 loaders[b'DATA'] = self
 
         def getSlotsUsed(self):
-            return ('masters',) + (('master_sizes',)
-                                   if self._has_sizes else ())
+            return ('masters', '_master_bytes') + (
+                ('master_sizes',) if self._has_sizes else ())
 
         def setDefault(self, record):
             record.masters = []
+            record._master_bytes = [] # the bytes we read
             if self._has_sizes:
                 record.master_sizes = []
 
         def load_mel(self, record, ins, sub_type, size_, *debug_strs):
             __unpacker=structs_cache[u'Q'].unpack
             if sub_type == b'MAST':
-                # Don't use ins.readString, because it will try to use
-                # paths.pluginEncoding for the filename. This is one case where
-                # we want to use automatic encoding detection
-                master_name = decoder(bolt.cstrip(ins.read(size_, *debug_strs)),
-                                      avoidEncodings=(u'utf8', u'utf-8'))
-                record.masters.append(FName(master_name))
+                master_bstr = bolt.cstrip(ins.read(size_, *debug_strs))
+                record.masters.append(decode_master(master_bstr))
+                record._master_bytes.append(master_bstr)
             elif self._has_sizes and sub_type == b'DATA':
                 # DATA is the size for TES3, but unknown/unused for later games
                 record.master_sizes.append(
@@ -224,15 +238,19 @@ class AMreHeader(MelRecord):
 
         def dumpData(self,record,out):
             record._truncate_master_sizes()
+            # keep the bytes of the masters we don't rename - look those up as
+            # str, FNames are equal also if we change their case
+            bstrs = {str(decode_master(b)): b for b in record._master_bytes}
+            masters = [bstrs.get(str(m), m) for m in record.masters]
             if self._has_sizes:
-                for master_name, master_size in zip(record.masters,
+                for master_name, master_size in zip(masters,
                                                     record.master_sizes):
                     MelUnicode(b'MAST', '', encoding=u'cp1252').packSub(
                         out, master_name)
                     MelBase(b'DATA', '').packSub(
                         out, struct_pack(u'Q', master_size))
             else:
-                for master_name in record.masters:
+                for master_name in masters:
                     MelUnicode(b'MAST', '', encoding=u'cp1252').packSub(
                         out, master_name)
 

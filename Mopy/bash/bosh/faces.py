@@ -26,13 +26,13 @@ import re
 
 from . import SaveInfo
 from ._saves import SaveFile, SreNPC
-from .. import bush
-from ..bolt import Flags, pack_byte, pack_int, struct_pack, struct_unpack, \
-    structs_cache
+from .. import bush, paths
+from ..bolt import DecodedStr, Flags, pack_byte, pack_bzstr8, pack_int, \
+    struct_pack, struct_unpack, structs_cache
 from ..brec import FormId, int_unpacker, null2, RecordType
 from ..exception import SaveFileError, StateError
 from ..mod_files import LoadFactory, MasterMap, ModFile
-from ..paths import Path, encoder
+from ..paths import decoder
 
 ##: Last use of from_object_id, can we get rid of it?
 _player_fid = FormId.from_object_id(0, 0x7)
@@ -163,18 +163,21 @@ class PCFaces(object):
             saveFile = SaveFile(saveInfo)
             saveFile.load()
         face = PCFaces.PCFace()
-        face.pcName = saveFile.header.pcName
+        pc_name = saveFile.header.pcName.raw
+        # the header guesses the encoding, but we may add the face to a plugin
+        face.pcName = DecodedStr(decoder(pc_name, paths.pluginEncoding,
+            avoidEncodings=('utf8', 'utf-8')), pc_name)
         face.face_masters = saveFile._masters
         #--Player ACHR
         record = saveFile.fid_recNum.get(0x14)
         data = record[-1]
         namePos = PCFaces.save_getNamePos(saveFile.fileInfo.fn_key, data,
-                                          encoder(saveFile.header.pcName))
+                                          pc_name)
         (face.fggs_p, face.fgga_p, face.fgts_p, face.race, face.hair,
          face.eye, face.hairLength, face.hairRed, face.hairBlue,
          face.hairGreen, face.unused3, face.gender) = __faceunpack(
             data[namePos - 542:namePos - 1])
-        classPos = namePos + len(saveFile.header.pcName) + 1
+        classPos = namePos + len(pc_name) + 1
         face.npc_class, = __unpacker(data[classPos:classPos+4])
         #--Iref >> fid
         getFid = saveFile.getFid
@@ -276,7 +279,7 @@ class PCFaces(object):
         oldRecord = saveFile.fid_recNum.get(0x14)
         oldData = oldRecord[-1]
         namePos = PCFaces.save_getNamePos(saveFile.fileInfo.fn_key, oldData,
-                                          encoder(saveFile.header.pcName))
+                                          saveFile.header.pcName.raw)
         buff.write(oldData)
         #--Modify buffer with face data.
         buff.seek(namePos-542)
@@ -296,17 +299,16 @@ class PCFaces(object):
         else:
             buff.seek(1,1)
         #--Name?
+        name_size = len(saveFile.header.pcName.raw) + 2
         if pcf_flags.pcf_name:
-            postName = buff.getvalue()[buff.tell() +
-                                       len(saveFile.header.pcName) + 2:]
-            pack_byte(buff,len(face.pcName)+1)
-            buff.write(encoder(face.pcName, firstEncoding=Path.sys_fs_enc))
-            buff.write(b'\x00')
+            postName = buff.getvalue()[buff.tell() + name_size:]
+            saveFile.header.pcName = DecodedStr.from_unicode(face.pcName)
+            pack_bzstr8(buff, saveFile.header.pcName.raw)
             buff.write(postName)
-            buff.seek(-len(postName),1)
-            saveFile.header.pcName = face.pcName
+            buff.truncate() # the new name may be shorter
+            buff.seek(-len(postName), 1)
         else:
-            buff.seek(len(saveFile.header.pcName) + 2, 1)
+            buff.seek(name_size, 1)
         #--Class?
         if pcf_flags.pcf_class and face.npc_class:
             pos = buff.tell()
@@ -353,7 +355,7 @@ class PCFaces(object):
         record = saveFile.fid_recNum.get(0x14)
         data = record[-1]
         namePos = PCFaces.save_getNamePos(saveInfo.fn_key, data,
-                                          encoder(saveFile.header.pcName))
+                                          saveFile.header.pcName.raw)
         raceRef,hairRef = struct_unpack(u'2I', data[namePos-22:namePos-14])
         if hairRef != 0: return False
         raceForm = raceRef and saveFile.fids[raceRef]

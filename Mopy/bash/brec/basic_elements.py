@@ -31,7 +31,7 @@ from . import utils_constants
 from .utils_constants import FID, ZERO_FID, FixedString, get_structs, \
     int_unpacker, null1
 from .. import bolt, bush, exception, paths
-from ..bolt import Rounder, attrgetter_cache, sig_to_str, \
+from ..bolt import DecodedStr, Rounder, attrgetter_cache, sig_to_str, \
     struct_calcsize, struct_error, structs_cache
 from ..paths import decoder, encoder, encode_complex_string
 
@@ -616,9 +616,18 @@ class MelUnicode(MelString):
         self.encoding = encoding # None == automatic detection
 
     def load_bytes(self, ins, size_, *debug_strs):
-        return '\n'.join(
+        byte_str = bolt.cstrip(ins.read(size_, *debug_strs))
+        return DecodedStr('\n'.join(
             decoder(x, self.encoding, avoidEncodings=('utf8', 'utf-8')) for x
-            in bolt.cstrip(ins.read(size_, *debug_strs)).split(b'\n'))
+            in byte_str.split(b'\n')), byte_str)
+
+    def packSub(self, out, string_val):
+        if isinstance(string_val, DecodedStr): # not edited
+            super(MelString, self).packSub(out, string_val.raw)
+        else: # cp1252 if the encoding is automatic, as DecodedStr
+            super(MelString, self).packSub(out, encode_complex_string(
+                string_val, self.maxSize, self.minSize, self.encoding or
+                    paths.pluginEncoding or 'cp1252'))
 
 #------------------------------------------------------------------------------
 class MelLString(MelString):

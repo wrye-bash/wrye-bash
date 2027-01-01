@@ -23,8 +23,34 @@
 """Tests for the records - only the headers for now."""
 import io
 
+from .. import bass
 from ..bolt import struct_pack, structs_cache
-from ..brec import ModReader, RecordHeader, unpack_header
+from ..brec import ZERO_FID, ModReader, RecHeader, RecordHeader, unpack_header
+from ..game.oblivion.records import MreTes4
+from ..paths import GPath
+
+def test_edit_plugin_header(monkeypatch, tmp_path):
+    """Keep the bytes of what we don't edit, whatever encoding it is in."""
+    monkeypatch.setitem(bass.dirs, 'mods', GPath(tmp_path))
+    (tmp_path / 'Дом.esp').touch() # we have that one
+    header = MreTes4(RecHeader(arg2=ZERO_FID, _entering_context=True))
+    for sub_sig, sub_data in (subrecords := [
+        (b'CNAM', b'Bob\0'), (b'SNAM', 'Новый\nмеч \0'.encode('cp1251')),
+        (b'MAST', b'Mod Stra\xdfe.esp\0'), (b'MAST', b'A.esp\0'),
+        (b'MAST', b'c.esp\0'), (b'MAST', b'C.ESP\0'), # the same as FNames
+        (b'MAST', 'Дом.esp\0'.encode('cp1251')),
+        (b'MAST', '新しい剣.esp\0'.encode('cp932'))]):
+        with ModReader('test.esp', io.BytesIO(sub_data)) as ins:
+            header.melSet.loaders[sub_sig].load_mel(header, ins, sub_sig,
+                                                    len(sub_data))
+    assert [*header.masters[:2], header.masters[4]] == [
+        'Mod Straße.esp', 'A.esp', 'Дом.esp']
+    header.author, header.masters[1] = 'Zoë', 'B.esp'
+    header.dumpData(out := io.BytesIO())
+    # cp1252 if the encoding in the settings is automatic
+    edits = {b'Bob\0': b'Zo\xeb\0', b'A.esp\0': b'B.esp\0'}
+    for _sub_sig, sub_data in subrecords:
+        assert edits.get(sub_data, sub_data) in out.getvalue()
 
 def test_morrowind_record_header(monkeypatch):
     """Those have no form ids, the last field is the flags."""

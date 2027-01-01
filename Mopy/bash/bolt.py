@@ -43,8 +43,8 @@ from keyword import iskeyword
 from operator import attrgetter
 from typing import ClassVar, Self, TypeVar, get_type_hints
 # only allowed internal imports - paths used to be part of bolt
-from . import exception
-from .paths import decoder, FName, GPath, Path
+from . import exception, paths
+from .paths import decoder, encoder, FName, GPath, Path
 from .paths import GPath_no_norm #734: unpickles old FNames
 
 # structure aliases, mainly introduced to reduce uses of 'pack' and 'unpack'
@@ -321,6 +321,23 @@ class CIstr(str):
     #--repr
     def __repr__(self):
         return f'{type(self).__name__}({super(CIstr, self).__repr__()})'
+
+class DecodedStr(str):
+    """A str that remembers the bytes it was decoded from. Write those back if
+    it was not edited - encoding it may give others, we guess the encoding."""
+    __slots__ = ('raw',)
+
+    def __new__(cls, uni_str: str, raw: bytes):
+        new_str = super().__new__(cls, uni_str)
+        new_str.raw = raw
+        return new_str
+
+    @classmethod
+    def from_unicode(cls, uni_str: str):
+        """Encode uni_str, unless it has its bytes already."""
+        if isinstance(uni_str, cls): return uni_str
+        return cls(uni_str, encoder(uni_str, # cp1252 as in plugins.txt
+            firstEncoding=paths.pluginEncoding or 'cp1252'))
 
 class LowerDict(dict):
     """Dictionary that transforms its keys to CIstr instances.

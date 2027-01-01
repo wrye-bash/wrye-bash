@@ -293,23 +293,26 @@ int_unpacker = structs_cache['I'].unpack
 class FixedString(str):
     """An action for MelStructs that will decode and encode a fixed-length
     string. Note that you do not need to specify defaults when using this."""
-    __slots__ = ('_str_length',)
+    __slots__ = ('_str_length', '_raw') # the bytes we read, see DecodedStr
     _str_encoding = paths.pluginEncoding
 
     def __new__(cls, str_length, target_str: str | bytes = ''):
         if isinstance(target_str, str):
             decoded_str = target_str
+            raw = getattr(target_str, '_raw', None)
         else:
+            raw = target_str
             decoded_str = '\n'.join(
                 decoder(x, cls._str_encoding, avoidEncodings=('utf8', 'utf-8'))
                 for x in cstrip(target_str).split(b'\n'))
         new_str = super(FixedString, cls).__new__(cls, decoded_str)
         new_str._str_length = str_length
+        new_str._raw = raw
         return new_str
 
     def __call__(self, new_str):
         # 0 is the default, so replace it with whatever we currently have
-        return self.__class__(self._str_length, new_str or str(self))
+        return self.__class__(self._str_length, new_str or self)
 
     def __deepcopy__(self, memodict={}):
         return self # immutable
@@ -318,8 +321,9 @@ class FixedString(str):
         return self # immutable
 
     def dump(self):
-        return encode_complex_string(self, max_size=self._str_length,
-                                     min_size=self._str_length)
+        if self._raw is not None: return self._raw # not edited
+        return encode_complex_string(self, self._str_length, self._str_length,
+                                     paths.pluginEncoding or 'cp1252')
 
 class AutoFixedString(FixedString):
     """Variant of FixedString that uses chardet to detect encodings."""

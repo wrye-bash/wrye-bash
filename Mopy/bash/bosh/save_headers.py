@@ -43,14 +43,15 @@ from typing import final
 import lz4.block
 
 from .. import paths, plugin_types
-from ..bolt import cstrip, deprint, pack_byte, pack_bzstr8, \
+from ..bolt import DecodedStr, cstrip, deprint, pack_byte, pack_bzstr8, \
     pack_float, pack_int, pack_short, pack_str8, remove_newlines, \
     struct_error, struct_unpack, structs_cache, unpack_byte, unpack_float, \
     unpack_int, unpack_many, unpack_short, unpack_str8, unpack_str16, \
     unpack_str16_delim, unpack_str_byte_delim, unpack_str_int_delim, \
     unpack_int64
+from ..brec import decode_master
 from ..exception import SaveHeaderError
-from ..paths import decoder, encoder, FName
+from ..paths import decoder, FName
 from ..plugin_types import PluginFlag
 
 # Utilities -------------------------------------------------------------------
@@ -68,10 +69,9 @@ def _write_s16_list(out, master_bstrs):
     for master_bstr in master_bstrs:
         pack_short(out, len(master_bstr))
         out.write(master_bstr)
-def _pack_str8_1(out, val): # TODO: val = val.reencode(...)
-    val = encoder(val)
-    pack_bzstr8(out, val)
-    return len(val) + 2
+def _pack_str8_1(out, val: DecodedStr):
+    pack_bzstr8(out, val.raw)
+    return len(val.raw) + 2
 
 def _calc_game_ticks(days: int, hours: int, minutes: int) -> int:
     return (days * 24 * 60 * 60 + hours * 60 * 60 + minutes * 60) * 1000
@@ -222,9 +222,9 @@ class SaveFileHeader(object):
     can_edit_header: bool = True
     # common slots Bash code expects from SaveHeader (added header_size and
     # turned image to a property)
-    __slots__ = (u'header_size', u'pcName', u'pcLevel', u'pcLocation',
-                 u'gameDays', u'gameTicks', u'ssWidth', u'ssHeight', u'ssData',
-                 u'masters', '_master_bytes', u'_save_info', u'_mastersStart')
+    __slots__ = ('header_size', 'pcName', 'pcLevel', 'pcLocation', 'gameDays',
+                 'gameTicks', 'ssWidth', 'ssHeight', 'ssData', 'masters',
+                 '_master_bytes', '_save_info', '_mastersStart')
     # map slots to (seek position, unpacker) - seek position negative means
     # seek relative to ins.tell(), otherwise to the beginning of the file
     _unpackers = {}
@@ -275,10 +275,11 @@ class SaveFileHeader(object):
         self._load_masters(ins)
         # additional calculations - TODO(ut): rework decoding
         self.calc_time()
-        self.pcName = remove_newlines(decoder(cstrip(self.pcName)))
-        self.pcLocation = remove_newlines(decoder(
-            cstrip(self.pcLocation), paths.pluginEncoding,
-            avoidEncodings=(u'utf8', u'utf-8')))
+        raw = cstrip(self.pcName)
+        self.pcName = DecodedStr(remove_newlines(decoder(raw)), raw)
+        raw = cstrip(self.pcLocation)
+        self.pcLocation = DecodedStr(remove_newlines(decoder(
+            raw, paths.pluginEncoding, avoidEncodings=('utf8', 'utf-8'))), raw)
         self._decode_masters()
 
     def dump_header(self, out):
@@ -304,23 +305,21 @@ class SaveFileHeader(object):
         self.masters = [*map(self._decode_master, self.masters)]
 
     def _decode_master(self, master_bstr):
-        fn_master = FName(decoder(master_bstr, paths.pluginEncoding,
-                                  avoidEncodings=('utf8', 'utf-8')))
+        fn_master = decode_master(master_bstr)
         if not master_bstr.isascii(): # else we get the same bytes anyway
             self._master_bytes[fn_master] = master_bstr
         return fn_master
 
     def _encode_masters(self):
-        self.masters = [*map(self._encode_master, self.masters)]
+        self.masters = [*map(self.encode_master, self.masters)]
 
-    def _encode_master(self, fn_master):
+    def encode_master(self, fn_master):
         """Keep the bytes of the masters we don't rename - if we get others the
         game does not find those masters anymore."""
         try:
             return self._master_bytes[fn_master]
-        except KeyError: # cp1252 as in plugins.txt
-            return encoder(fn_master, firstEncoding=paths.pluginEncoding or
-                                                    'cp1252')
+        except KeyError: # a new one
+            return DecodedStr.from_unicode(fn_master).raw
 
     def remap_masters(self, master_map):
         """Remaps all masters in this save header according to the specified
@@ -500,9 +499,9 @@ class _AEslSaveHeader(SaveFileHeader):
                               self.scale_masters.items()}
 
     def _encode_masters(self):
-        self.masters_regular = [*map(self._encode_master,
+        self.masters_regular = [*map(self.encode_master,
                                      self.masters_regular)]
-        self.scale_masters = {pf: [*map(self._encode_master, li)] for pf, li in
+        self.scale_masters = {pf: [*map(self.encode_master, li)] for pf, li in
                               self.scale_masters.items()}
 
     def remap_masters(self, master_map):

@@ -39,7 +39,6 @@ from .utils_constants import FID, ZERO_FID, ambient_lighting_attrs, \
 from ..bolt import Flags, TrimmedFlags, dict_sort, flag, struct_pack, \
     structs_cache
 from ..exception import ModError
-from ..paths import encoder
 
 #------------------------------------------------------------------------------
 class _MelCoed(MelStruct):
@@ -1321,15 +1320,16 @@ class MelMODS(MelBase):
     def load_mel(self, record, ins, sub_type, size_, *debug_strs,
                  __unpacker=int_unpacker, __load_fid=_fid_element.load_bytes):
         insUnpack = ins.unpack
-        insRead32 = ins.readString32
         count, = insUnpack(__unpacker, 4, *debug_strs)
         mods_data = []
         dataAppend = mods_data.append
         for x in range(count):
-            string = insRead32(*debug_strs)
+            # the 3D name - keep the bytes, we don't show or edit it
+            str_len, = insUnpack(__unpacker, 4, *debug_strs)
+            bstr = ins.read(str_len, *debug_strs)
             int_fid = __load_fid(ins, 4)
             index, = insUnpack(__unpacker, 4, *debug_strs)
-            dataAppend((string, int_fid, index))
+            dataAppend((bstr, int_fid, index))
         setattr(record, self.attr, mods_data)
 
     def pack_subrecord_data(self, record, *, __packer=structs_cache['I'].pack,
@@ -1339,9 +1339,8 @@ class MelMODS(MelBase):
             # Sort by 3D Name and 3D Index
             mods_data.sort(key=lambda e: (e[0], e[2]))
             return b''.join([__packer(len(mods_data)), *(chain(*(
-                [__packer(len(string)), encoder(string), __fid_packer(int_fid),
-                 __packer(index)] for (string, int_fid, index) in
-            mods_data)))])
+                [__packer(len(bstr)), bstr, __fid_packer(int_fid),
+                 __packer(index)] for (bstr, int_fid, index) in mods_data)))])
 
     def mapFids(self, record, function, save_fids=False):
         attr = self.attr
