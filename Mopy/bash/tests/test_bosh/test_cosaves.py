@@ -21,13 +21,19 @@
 #
 # =============================================================================
 import io
+import struct
+import zlib
+
+import pytest
 
 from .. import get_meta_value, iter_games, iter_resources, \
     resource_to_unique_display_name, set_game
-from ... import bush
-from ...bolt import LogFile, Rounder
-from ...bosh.cosaves import PluggyCosave, _Remappable, _xSEChunk, \
-    _xSEChunkPLGN, _xSEHeader, _xSEModListChunk, get_cosave_types, xSECosave
+from ... import bush, paths
+from ...bolt import FNDict, LogFile, Rounder
+from ...bosh.cosaves import PluggyCosave, _CosaveStr, _get_xse_chunk, \
+    _Remappable, _xSEChunk, _xSEChunkPLGN, _xSEHeader, _xSEModListChunk, \
+    get_cosave_types, xSECosave
+from ...paths import FName
 from ...wbtemp import TempFile
 
 # Helper functions ------------------------------------------------------------
@@ -125,7 +131,9 @@ class ATestACosave(object):
         def _check_remap_plugins(curr_cosave: xSECosave):
             # Check that it doesn't throw errors
             first_master = curr_cosave.get_master_list()[0]
-            curr_cosave.remap_plugins({first_master: _impossible_master})
+            # the keys are FNames, see SaveInfo
+            curr_cosave.remap_plugins(
+                {FName(first_master): _impossible_master})
             # Check that writing the result out produces a bytestring
             # containing the remapped master name
             with TempFile(bolt_path=True) as temp_cosave_path:
@@ -214,7 +222,8 @@ class Test_xSEPluginChunk(object):
         def _check_remap_plugins(curr_cosave: xSECosave):
             curr_cosave._read_cosave()
             first_master = curr_cosave.get_master_list()[0]
-            test_mapping = {first_master: first_master + u'1'}
+            test_mapping = FNDict({
+                first_master: _CosaveStr.from_unicode(f'{first_master}1')})
             for pchunk in curr_cosave.cosave_chunks:
                 # Remap by making the first master one byte longer, then
                 # check that the resulting sizes are now >= than before (can't
@@ -268,7 +277,8 @@ class ATest_xSEChunk(object):
 class ATest_xSEModListChunk(ATest_xSEChunk):
     def _get_remapping(self, curr_chunk: _xSEModListChunk) -> dict:
         first_master = curr_chunk.mod_names[0]
-        return {first_master: first_master + u'1'}
+        return FNDict({
+            str(first_master): _CosaveStr.from_unicode(f'{first_master}1')})
 
 class Test_xSEChunk_ARVR(ATest_xSEChunk):
     _target_chunk_sig = u'ARVR'
@@ -290,7 +300,8 @@ class Test_xSEChunk_PLGN(ATest_xSEChunk):
 
     def _get_remapping(self, curr_chunk: _xSEChunkPLGN) -> dict:
         first_master = curr_chunk.mod_entries[0].mod_name
-        return {first_master: first_master + u'1'}
+        return FNDict({
+            str(first_master): _CosaveStr.from_unicode(f'{first_master}1')})
 
 class Test_xSEChunk_STVR(ATest_xSEChunk):
     _target_chunk_sig = u'STVR'
@@ -301,9 +312,66 @@ class Test_xSEChunk_Others(ATest_xSEChunk):
     def _wants_chunk(self, curr_chunk):
         return not curr_chunk.fully_decoded
 
+_str1, _str2 = (struct.pack('<H', len(s)) + s for s in (
+    b'Caf\xe9 \x81\0', 'Мод.esp'.encode('cp1251')))
+@pytest.mark.parametrize('sig, version, chunk_data, parent_sig', [
+    (b'ARVR', 0, struct.pack('<BIBBI', 1, 2, 3, 0, 1) + _str1 + b'\x03' +
+     _str2, 0),
+    (b'DATA', 4, b'300004 2 Caf\xe9\x07\x81.esp \xcc\xee\xe4.esp ', 0x534F53),
+    (b'LIMD', 0, b'\x02\0' + _str1 + _str2, 0),
+    (b'LMOD', 0, b'\x02' + _str1 + _str2, 0),
+    (b'MODS', 0, b'\x02' + _str1 + _str2, 0),
+    (b'PLGN', 0, b'\x02\0\0' + _str1 + b'\xfe\x07\0' + _str2, 0),
+    (b'STVR', 1, struct.pack('<BI', 1, 2) + _str1, 0),
+    (b'\x81\xe9ab', 1, b'Any data', 0)])
+def test_keep_all_bytes(monkeypatch, sig, version, chunk_data, parent_sig):
+    """The strings may be in any encoding - we must dump the bytes we read."""
+    monkeypatch.setattr(paths, 'pluginEncoding', 'cp932') # multibyte
+    raw_chunk = sig + struct.pack('<II', version, len(chunk_data)) + chunk_data
+    chunk = _get_xse_chunk(parent_sig, io.BytesIO(raw_chunk))
+    chunk.write_chunk(out := io.BytesIO())
+    assert out.getvalue() == raw_chunk
+
 # Pluggy cosave tests ---------------------------------------------------------
+def _str32(bstr: bytes):
+    return struct.pack('<I', len(bstr)) + bstr
+
+def _pluggy_cosave(*plugins: bytes):
+    """A Pluggy cosave with the plugins, a string and a HUD text."""
+    cosave = b'PluggySave' + struct.pack('<IBI', 0x01040000, 0, len(plugins))
+    cosave += b''.join(bytes([i, i]) + _str32(pl) for i, pl in
+                       enumerate(plugins))
+    cosave += struct.pack('<BIIBB', 1, 1, 2, 1, 0) + _str32(b'\x81 \xe9')
+    cosave += struct.pack('<BIIBBBIIHIIIBBBIIB', 6, 1, 3, 1, 4, 5, 6, 7, 8, 9,
+        10, 0, 11, 12, 13, 14, 15, 16) + _str32(b'Arial') + _str32(b'Health')
+    cosave += struct.pack('<IIHBBBB', 17, 18, 19, 20, 21, 22, 23)
+    # the ticks of the save, where we are and the checksum
+    cosave += struct.pack('<II', 24, len(cosave) + 4)
+    return cosave + struct.pack('<I', zlib.crc32(cosave))
+
 class TestPluggyCosave(ATestACosave):
     _cosv_exts = _pluggy_cosave_exts
     _cosv_type = PluggyCosave
+
+    @pytest.mark.parametrize('encoding, old_name, new_name', [
+        ('cp1252', 'Café.esp', 'Été.esp'), ('cp1251', 'Мод.esp', 'Новый.esp'),
+        (None, 'A.esp', 'Été.esp')])
+    def test_rename_master(self, monkeypatch, encoding, old_name, new_name):
+        """Renaming a master changes nothing but its name - and the checksum,
+        which is unsigned."""
+        monkeypatch.setattr(paths, 'pluginEncoding', encoding)
+        old, new = (s.encode(encoding or 'cp1252') for s in (old_name,
+                                                             new_name))
+        for i in range(8): # half of those have the top bit of the checksum set
+            masters = [b'Oblivion.esm', b'%d \x81\xe9.esp' % i]
+            with TempFile(bolt_path=True) as cosave_path:
+                with open(cosave_path, 'wb') as out:
+                    out.write(_pluggy_cosave(*masters, old))
+                cosave = PluggyCosave(cosave_path)
+                cosave.remap_plugins(
+                    {FName(old_name.upper()): FName(new_name)})
+                cosave.write_cosave_safe()
+                with open(cosave_path, 'rb') as ins:
+                    assert ins.read() == _pluggy_cosave(*masters, new)
 
 # TODO(inf) Gather some pluggy cosaves and expand this
