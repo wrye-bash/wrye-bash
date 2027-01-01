@@ -224,7 +224,7 @@ class SaveFileHeader(object):
     # turned image to a property)
     __slots__ = (u'header_size', u'pcName', u'pcLevel', u'pcLocation',
                  u'gameDays', u'gameTicks', u'ssWidth', u'ssHeight', u'ssData',
-                 u'masters', u'_save_info', u'_mastersStart')
+                 u'masters', '_master_bytes', u'_save_info', u'_mastersStart')
     # map slots to (seek position, unpacker) - seek position negative means
     # seek relative to ins.tell(), otherwise to the beginning of the file
     _unpackers = {}
@@ -236,6 +236,7 @@ class SaveFileHeader(object):
 
     def __init__(self, save_inf, *, load_image=False, ins=None):
         self._save_info = save_inf
+        self._master_bytes = {} # FName -> bytes we read, if not ascii
         self.ssData = None # lazily loaded at runtime
         self.read_save_header(load_image, ins)
 
@@ -300,11 +301,26 @@ class SaveFileHeader(object):
             append_master(unpack_str8(ins))
 
     def _decode_masters(self):
-        self.masters = [FName(decoder(x, paths.pluginEncoding,
-            avoidEncodings=(u'utf8', u'utf-8'))) for x in self.masters]
+        self.masters = [*map(self._decode_master, self.masters)]
+
+    def _decode_master(self, master_bstr):
+        fn_master = FName(decoder(master_bstr, paths.pluginEncoding,
+                                  avoidEncodings=('utf8', 'utf-8')))
+        if not master_bstr.isascii(): # else we get the same bytes anyway
+            self._master_bytes[fn_master] = master_bstr
+        return fn_master
 
     def _encode_masters(self):
-        self.masters = [*map(encoder, self.masters)] ##: encoding?
+        self.masters = [*map(self._encode_master, self.masters)]
+
+    def _encode_master(self, fn_master):
+        """Keep the bytes of the masters we don't rename - if we get others the
+        game does not find those masters anymore."""
+        try:
+            return self._master_bytes[fn_master]
+        except KeyError: # cp1252 as in plugins.txt
+            return encoder(fn_master, firstEncoding=paths.pluginEncoding or
+                                                    'cp1252')
 
     def remap_masters(self, master_map):
         """Remaps all masters in this save header according to the specified
@@ -332,8 +348,10 @@ class SaveFileHeader(object):
         input."""
         # Work with encoded masters for the entire writing process
         self._encode_masters()
-        self._do_write_header(ins, out)
-        self._decode_masters()
+        try:
+            self._do_write_header(ins, out)
+        finally: # the user may try again
+            self._decode_masters()
 
     def _do_write_header(self, ins, out):
         out.write(ins.read(self._mastersStart))
@@ -476,15 +494,15 @@ class _AEslSaveHeader(SaveFileHeader):
         return unpack_str16(ins)
 
     def _decode_masters(self):
-        _dec = lambda x: FName(decoder(x, paths.pluginEncoding,
-                                       avoidEncodings=('utf8', 'utf-8')))
-        self.masters_regular = [*map(_dec, self.masters_regular)]
-        self.scale_masters = {pf: [*map(_dec, li)] for pf, li in
+        self.masters_regular = [*map(self._decode_master,
+                                     self.masters_regular)]
+        self.scale_masters = {pf: [*map(self._decode_master, li)] for pf, li in
                               self.scale_masters.items()}
 
     def _encode_masters(self):
-        self.masters_regular = [*map(encoder, self.masters_regular)]
-        self.scale_masters = {pf: [*map(encoder, li)] for pf, li in
+        self.masters_regular = [*map(self._encode_master,
+                                     self.masters_regular)]
+        self.scale_masters = {pf: [*map(self._encode_master, li)] for pf, li in
                               self.scale_masters.items()}
 
     def remap_masters(self, master_map):

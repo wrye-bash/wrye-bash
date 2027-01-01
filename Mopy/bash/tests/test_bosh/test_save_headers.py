@@ -27,10 +27,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from ... import plugin_types
-from ...bosh.save_headers import StarfieldSaveHeader
+from ... import paths, plugin_types
+from ...bosh.save_headers import OblivionSaveHeader, StarfieldSaveHeader
 from ...exception import SaveHeaderError
 from ...game import _SFPluginFlag
+from ...paths import FName
 
 # Helpers ---------------------------------------------------------------------
 @pytest.fixture(autouse=True)
@@ -161,3 +162,33 @@ def test_bcps_broken_chunk():
     with pytest.raises(SaveHeaderError, match='ZLIB error while '
                        'decompressing zlib-compressed header'):
         _read_header(container[:len(container) // 2])
+
+# Renaming masters ------------------------------------------------------------
+def _ob_save(*masters: bytes):
+    """An Oblivion save - the address after the masters moves with them."""
+    header = (struct.pack('<I', 1) + b'\x04Bob\0' + struct.pack('<H', 1)
+        + b'\x05Weye\0' + struct.pack('<fI', 1.0, 0) + b'\0' * 16
+        + struct.pack('<III', 8, 0, 0))
+    ob_save = (b'TES4SAVEGAME\x00\x7d' + b'\0' * 16
+        + struct.pack('<II', 125, len(header)) + header
+        + bytes([len(masters)]) + b''.join(bytes([len(m)]) + m for m in
+                                           masters))
+    return ob_save + struct.pack('<I', len(ob_save) + 100) + b'The rest'
+
+@pytest.mark.parametrize('encoding, new_name', [
+    ('cp1252', 'Été.esp'), ('cp1251', 'Новый.esp'), (None, 'Été.esp')])
+def test_rename_master(monkeypatch, encoding, new_name):
+    """Renaming a master keeps the bytes of the others, whatever encoding
+    those are in."""
+    monkeypatch.setattr(paths, 'pluginEncoding', encoding)
+    masters = [b'Oblivion.esm', b'A.esp', b'caf\xe9.esp',
+               'Мод.esp'.encode('cp1251'), 'モ.esp'.encode('cp932')]
+    header = OblivionSaveHeader(SimpleNamespace(abs_path='Save1.ess'),
+                                ins=(ins := io.BytesIO(_ob_save(*masters))))
+    header.remap_masters({FName('A.esp'): FName(new_name)})
+    with pytest.raises(AttributeError): # we failed to write, so try again
+        header.write_header(ins, None)
+    ins.seek(0)
+    header.write_header(ins, out := io.BytesIO())
+    masters[1] = new_name.encode(encoding or 'cp1252')
+    assert out.getvalue() == _ob_save(*masters)
