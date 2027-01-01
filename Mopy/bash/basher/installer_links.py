@@ -260,8 +260,14 @@ class Installer_CaptureFomodOutput(_Installer_ARunFomod):
             # to the final project, so clean it up
             cleanup_temp_dir(src_folder)
         with balt.Progress(_('Creating Project…')) as prog:
-            self.idata.new_info(pr_path, prog,
-                                install_order=sel_package.order + 1)
+            new_proj = self.idata.new_info(pr_path, prog, do_refresh=False,
+                install_order=sel_package.order + 1)
+            if sel_package.extras_dict.get('game_dir_layout'):
+                # the output is laid out as the package was
+                new_proj.extras_dict['game_dir_layout'] = True
+                new_proj._reset_cache()
+                self.idata.update_for_overridden_skips()
+            self.idata.refresh_ns()
 
 class Installer_EditWizard(_Installer_AViewOrEditFile):
     """View or edit the wizard.txt associated with this package."""
@@ -508,8 +514,12 @@ class Installer_GameDirLayout(CheckLink, _RefreshingLink):
             'game_dir_layout', False)
 
     def Execute(self):
-        if not self._selected_info.extras_dict.pop('game_dir_layout', False):
-            self._selected_info.extras_dict['game_dir_layout'] = True
+        extras = self._selected_info.extras_dict
+        if not extras.pop('game_dir_layout', False):
+            extras['game_dir_layout'] = True
+        # The destinations of the FOMOD depend on that, it must be run again
+        if extras.pop('fomod_dict_v2', None):
+            extras['fomod_active'] = False
         self._selected_info._reset_cache() # its structure depends on that
         super().Execute()
 

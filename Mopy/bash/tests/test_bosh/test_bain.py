@@ -188,10 +188,23 @@ def test_game_dir_layout_destinations(monkeypatch):
     # laid out for the Data folder nothing leaves it
     assert _dests(_Package('Package', 0, package_files)) == {
         'plugin.esp', 'binary.dll'}
-    # the destinations of a FOMOD are relative to the Data folder
-    assert _dests(_Package('Package', 0, ['a.dds'], game_dir_layout=True,
-        fomod_active=True, fomod_dict_v2=LowerDict({'a.dds': {
-            os.path.join('Textures', 'a.dds')}}))) == {'textures/a.dds'}
+    # the destinations of a FOMOD are relative to the game folder, too
+    def _fomod_dests(fomod_dests, **extras):
+        fm_dict = LowerDict((src, {os.path.join(*d.split('/')) for d in dsts})
+                            for src, dsts in fomod_dests.items())
+        return _dests(_Package('Package', 0, [*fm_dict, 'Data/Unselected.esp',
+            'unselected.dll'], fomod_active=True, fomod_dict_v2=fm_dict,
+            **extras))
+    fomod_dests = {'a.dll': ['d3d11.dll', '../out.dll'], 'b.fx': [
+        'enbseries/b.fx'], 'c.dds': ['Data/Textures/c.dds'],
+        'd.esp': ['Data/d.esp'], 'e.esp': ['e.esp']}
+    assert _fomod_dests(fomod_dests, game_dir_layout=True) == {
+        '../d3d11.dll', '../enbseries/b.fx', 'textures/c.dds', 'd.esp'}
+    # ...and if none is in a Data folder what belongs there goes there still
+    assert _fomod_dests({'a.dll': ['d3d11.dll'], 'c.dds': ['Textures/c.dds'],
+        'e.esp': ['e.esp']}, game_dir_layout=True) == {
+        '../d3d11.dll', 'textures/c.dds', 'e.esp'}
+    assert _fomod_dests({'c.dds': ['Textures/c.dds']}) == {'textures/c.dds'}
     # with the Data folder deeper in the game folder a file has one key still
     monkeypatch.setattr(bush.game, 'mods_dir_path', ['Sub', 'Dir', 'Data'])
     _init_bain(monkeypatch)

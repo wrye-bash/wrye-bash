@@ -812,17 +812,19 @@ class Installer(ListInfo):
         # A package laid out as the game folder: what is in its Data folder
         # goes to Data, the rest leaves it - '..\d3d11.dll' - still keyed
         # by its path relative to Data, as all BAIN knows about files is.
-        # Not the destinations of a FOMOD, which are relative to Data - nor,
-        # if it has no Data folder, the folders and plugins we know from there
+        # Same for the destinations of its FOMOD. If there is no Data folder in
+        # those the folders and plugins we know from there still go to Data
         data_start = game_dir = mods_dir = same_drive = ''
         data_dirs, data_exts = (f'fomod{os_sep}',), () # fomod is for us
-        if self.extras_dict.get('game_dir_layout') and not fm_active:
+        if self.extras_dict.get('game_dir_layout'):
             data_start = os.path.join(*bush.game.mods_dir_path, '').lower()
             game_dir = os.path.join(bass.dirs['app'].s, '')
             mods_dir = bass.dirs['mods'].s
             same_drive = bass.dirs['app'].drive() == bass.dirs['mods'].drive()
             rel_files = (f[rootIdex:].lower() for f, *_ in self.fileSizeCrcs)
-            if complex_subs: # exclude the sub-package directory
+            if fm_active:
+                rel_files = (d.lower() for d in chain(*fm_dict.values()))
+            elif complex_subs: # exclude the sub-package directory
                 rel_files = (f.split(os_sep, 1)[-1] for f in rel_files)
             if not any(f.startswith(data_start) for f in rel_files):
                 data_dirs += tuple(d + os_sep for d in self.dataDirsPlus)
