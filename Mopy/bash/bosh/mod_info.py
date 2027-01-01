@@ -40,6 +40,7 @@ import os
 from dataclasses import dataclass, field
 from xml.etree import ElementTree as etree
 
+from ..bolt import deprint
 from ..wbtemp import cleanup_temp_dir
 
 EDITS_KEY = 'mod_info'
@@ -141,6 +142,7 @@ def read_info_xml(inst, info_xml: str) -> dict[str, str] | None:
         with open(path, 'rb') as ins:
             data = ins.read(_MAX_BYTES + 1)
     except Exception: # an archive that will not open raises many things
+        deprint(f'Could not read {info_xml} of {inst.fn_key}', traceback=True)
         return None
     finally:
         if unpack_dir is not None:
