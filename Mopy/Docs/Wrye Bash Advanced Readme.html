@@ -63,6 +63,7 @@
                         <li><a href="#bain-omod">OMOD Conversion Data</a>
                         <li><a href="#bain-bcf">BAIN Conversion Files</a>
                         <li><a href="#bain-monitor">Monitor External Installation</a>
+                        <li><a href="#bain-nexus">Checking for Updates on Nexus</a>
                         <li><a href="#bain-commands">Context Menu Commands</a>
                     </ol>
                 <li class="list"><a href="#mods">Mods Tab</a>
@@ -237,8 +238,8 @@
 <h3 id="bain-ui">The User Interface In Detail <a class="back2top" href="#contents">Back to top</a></h3>
 <p>The Installers tab is split into three main sections: on the left is the
     Package List and the right is split between the Information Tabs at the top
-    and the Comments field at the bottom. The Information Tabs and Comments
-    sections display information specific to the currently selected package.
+    and Mod Information at the bottom. The Information Tabs and Mod
+    Information display information specific to the currently selected package.
     Much of the contents of the Information Tabs depends on the install status
     and order of the package. They are detailed in the table below.</p>
 <div class="prlflex clearf">
@@ -311,16 +312,18 @@
 </table>
 </div>
 
-<div class="prlflex clearf">
-<figure style="width: 502px; min-height: 92px">
-    <img alt="" src="../bash/images/readme/installers-package-comments.png">
-</figure>
-<p style="padding-left: 1rem">The Comments field is provided as an area in
-    which notes may be kept on packages. It is useful for keeping track of what
-    packages do, what your favourite install options are, etc. Wrye Bash does
-    not read or alter it in any way, so feel free to use it for whatever you
-    want.</p>
-</div>
+<p>Mod Information shows the package's Mod ID, Version, Author and Custom URL,
+    and next to each where it came from: the package's
+    <code>fomod\info.xml</code>, Nexus, the package's name (Mod ID only) or
+    your own edit. Type in a field to change it, or clear it to go back to what
+    the package says. The package itself is never changed. Check <em>Use Custom
+    URL</em> to be able to open the Custom URL with the <em>Open At..</em>
+    button next to it.</p>
+<p>Below them is the Description from the package's
+    <code>fomod\info.xml</code>. If the package has none, you can keep your own
+    notes there instead, for example on what the package does or what your
+    favourite install options are. Notes from the Comments field of older
+    versions are shown here, in place of the Description.</p>
 
 <h3 id="bain-refresh">BAIN Refresh <a class="back2top" href="#contents">Back to top</a></h3>
 <p>To perform its magicks BAIN needs to know what's inside two directories: the game Data/ directory and its subdirectories and the Bash Installers folder (where the packages are). The Data
@@ -729,6 +732,62 @@ tab. The directories skipped are:
     </li>
 </ul>
 
+<h3 id="bain-nexus">Checking for Updates on Nexus <a class="back2top" href="#contents">Back to top</a></h3>
+
+<p>Wrye Bash can check if there are newer versions of your packages on Nexus
+    Mods, and download them. It does so through a separate program, the
+    <a href="https://github.com/BeermotorWB/wrye-bash-nexus-downloader/releases">Wrye Bash Nexus Downloader</a>,
+    which is only available for Windows. This is only shown for games that have
+    a Nexus site. To set it up:</p>
+
+<ol>
+    <li>Download the program, save it where you want it (for
+        example <code>Mopy\Apps</code>) and start it.</li>
+    <li>Open its Settings, click on <em>Get API Key</em> and enter your Nexus
+        API key. The downloader stores it next to itself.</li>
+    <li>In Wrye Bash, choose <em>Nexus</em> &gt; <em>Set Downloader
+        Location...</em> on the Installers tab and pick the program.</li>
+</ol>
+
+<p>The <em>Nexus</em> menu of the Installers tab then has the following
+    commands:</p>
+
+<ul>
+    <li><strong>Check for Updates...</strong> - Check all archives that have a
+        Mod ID. Nexus limits the number of requests per hour, which a large
+        Bash Installers folder can use up.</li>
+    <li><strong>Download Updated Packages</strong> - Download the updates of
+        all packages marked with an arrow. This can be a lot of data.</li>
+</ul>
+
+<p>After a check, a green arrow on the icon of a package means that Nexus has a
+    file that replaces it. A blue question mark means that the mod's page has
+    newer files, but that the author did not mark them as replacing yours. Hover
+    over the package to see which files they are in the status bar. Projects
+    are not checked.</p>
+
+<p>The <em>Nexus..</em> submenu in the context menu of a package has commands
+    for the selected packages:</p>
+
+<ul>
+    <li><strong>Check for Updates...</strong> - Check only the selected
+        archives.</li>
+    <li><strong>Download Update</strong> - Download the updates that the last
+        check found. If there are several, you are asked which ones you
+        want.</li>
+    <li><strong>Get Mod ID from Nexus</strong> - Find the Mod ID of archives
+        that do not have one in their name.</li>
+    <li><strong>Reset Mod ID</strong> - Forget the Mod ID that you typed or that
+        was found on Nexus.</li>
+    <li><strong>Ignore Update</strong> - Hide the mark until a newer file is
+        uploaded. <strong>Stop Ignoring Updates</strong> shows it again.</li>
+    <li><strong>Resume Update Checks</strong> - Packages whose mod was not found
+        on Nexus are excluded from checks. This includes them again.</li>
+</ul>
+
+<p>Downloading requires a Nexus Premium account. An update is saved in the Bash
+    Installers folder and placed right below the package that it updates.
+    Nothing is installed or overwritten without asking you.</p>
 
 <h3 id="bain-commands">Context Menu Commands <a class="back2top" href="#contents">Back to top</a></h3>
 
@@ -1335,15 +1394,21 @@ tab. The directories skipped are:
         <tr>
             <td>[Game] Nexus...</td>
             <td>Attempt to open the selected package's page on the current
-                game's matching Nexus. This command assumes that the trailing
-                digits in a package's filename are the package ID at the
-                site.</td>
+                game's matching Nexus. This command uses the Mod ID shown in
+                Mod Information. If that one comes from the package's filename,
+                it is only a guess, so you are asked first.</td>
         </tr>
         <tr>
             <td>TES Alliance...</td>
             <td>Attempt to open the selected package's page on TES Alliance.
                 This command assumes that the trailing digits in a package's
                 name are the package ID at the site.</td>
+        </tr>
+        <tr>
+            <td colspan="3">Nexus..</td>
+            <td>Check the selected packages for updates on Nexus and download
+                them. See
+                <a href="#bain-nexus">Checking for Updates on Nexus</a>.</td>
         </tr>
         <tr>
             <td colspan="3">Open Readme</td>
