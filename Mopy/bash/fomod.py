@@ -247,8 +247,7 @@ class _FomodFileInfo(object):
                f'{self.file_destination} with priority {self.file_priority}>'
 
     @classmethod
-    def process_files(cls, files_elem, source_files, inst_root, is_usable,
-                      game_dir_layout=False):
+    def process_files(cls, files_elem, fm_parser, is_usable):
         """Processes the elements in files_elem into two lists of
         _FomodFileInfo instances. The first one contains the regular, processed
         files, the second contains processed files that *must* be installed due
@@ -265,19 +264,17 @@ class _FomodFileInfo(object):
 
         :param files_elem: An ElementTree element housing the 'file' and
             'folder' elements we want to install
-        :param source_files: See FomodInstaller.source_files.
-        :param inst_root: The root path to retrieve sources relative to.
+        :param fm_parser: The FomodInstaller those elements belong to.
         :param is_usable: True if the type of the option/plugin that this file
-            list belongs to is anything but NotUsable.
-        :param game_dir_layout: True if the package is laid out as the game
-            folder - the destinations are then relative to that folder, so
-            the Data folder path in them is not redundant."""
+            list belongs to is anything but NotUsable."""
         fm_infos_con = []
         fm_infos_req = []
+        inst_root = fm_parser.installer_root
+        data_path = os.path.join(*bush.game.mods_dir_path).lower()
         # Be forgiving of FOMODs that specify redundant parts of the Data
         # folder path in the destination ('.' is what an empty one becomes)
-        redundant = ('', '.', *(() if game_dir_layout else (
-            c.lower() for c in bush.game.mods_dir_path)))
+        redundant = ('', '.', *(() if fm_parser.game_dir_layout else
+                                data_path.split(os.sep)))
         for file_object in files_elem.findall(u'*'):
             # Note that we have to convert separators, since these are going to
             # assume one OS-specific separator
@@ -306,11 +303,13 @@ class _FomodFileInfo(object):
                 fm_infos_target = fm_infos_req
             else:
                 fm_infos_target = fm_infos_con
-            for fsrc in source_files.get(file_src.lower(), ()):
+            for fsrc in fm_parser.source_files.get(file_src.lower(), ()):
                 # For folders add the rest of the path, 'Data' is one for files
                 fdest = f'{file_dest}{fsrc[len(file_src):]}'.lstrip(os.sep)
-                fm_infos_target.append(cls(GPath(fsrc), GPath(
-                    fdest or os.path.basename(fsrc)), file_prty))
+                if fdest.lower() in ('', data_path):
+                    fdest = os.path.join(fdest, os.path.basename(fsrc))
+                fm_infos_target.append(
+                    cls(GPath(fsrc), GPath(fdest), file_prty))
         return fm_infos_con, fm_infos_req
 
 class FomodInstaller(object):
@@ -352,7 +351,9 @@ class FomodInstaller(object):
             specified relative to this by the FOMOD config.
         :param dst_dir: the destination directory - <Game>/Data
         :param game_version: version of the game launch exe
-        :param game_dir_layout: see _FomodFileInfo.process_files"""
+        :param game_dir_layout: True if the package is laid out as the game
+            folder - the destinations are then relative to that folder, so the
+            Data folder path in them is not redundant"""
         try:
             self.fomod_tree = etree.parse(mc_path, _xml_parser)
         except etree.ParseError as e:
@@ -455,8 +456,7 @@ class FomodInstaller(object):
             # No need to worry about the con/req split here - we're in the
             # requiredInstallFiles section, so all files are required
             con_files, req_files = _FomodFileInfo.process_files(
-                required_files_elem, self.source_files, self.installer_root,
-                is_usable=True, game_dir_layout=self.game_dir_layout)
+                required_files_elem, self, is_usable=True)
             collected_files.extend(con_files)
             collected_files.extend(req_files)
         for pre_page in self._all_pages.values():
@@ -472,9 +472,7 @@ class FomodInstaller(object):
                     # Here we have to worry about the con/req split
                     op_usable = option.option_type is not OptionType.NOT_USABLE
                     con_files, req_files = _FomodFileInfo.process_files(
-                        option_files, self.source_files, self.installer_root,
-                        is_usable=op_usable,
-                        game_dir_layout=self.game_dir_layout)
+                        option_files, self, is_usable=op_usable)
                     collected_files.extend(req_files)
                     # Only include the conditional files if the option was
                     # actually selected
@@ -491,8 +489,7 @@ class FomodInstaller(object):
             # conditions for this section are the only thing that matters
             cond_files = cond_pattern.find('files')
             con_files, req_files = _FomodFileInfo.process_files(
-                cond_files, self.source_files, self.installer_root,
-                is_usable=True, game_dir_layout=self.game_dir_layout)
+                cond_files, self, is_usable=True)
             collected_files.extend(req_files)
             collected_files.extend(con_files)
         file_dict = {} # dst -> src

@@ -517,9 +517,9 @@ class Installer_GameDirLayout(CheckLink, _RefreshingLink):
         extras = self._selected_info.extras_dict
         if not extras.pop('game_dir_layout', False):
             extras['game_dir_layout'] = True
-        # The destinations of the FOMOD depend on that, it must be run again
-        if extras.pop('fomod_dict_v2', None):
-            extras['fomod_active'] = False
+        # The destinations of the FOMOD depend on that, it must be run again -
+        # stay in FOMOD mode, else we'd install the package files as they are
+        extras.pop('fomod_dict_v2', None)
         self._selected_info._reset_cache() # its structure depends on that
         super().Execute()
 
