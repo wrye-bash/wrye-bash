@@ -874,8 +874,8 @@ class FullNames(_HandleAliases):
     csv_suffix = '_Names.csv'
 
     def _update_from_csv(self, top_grup_sig, csv_fields, index_dict=None):
-        if csv_fields[-1] == 'NO NAME':
-            raise ValueError # Leftover from pre-310 days, just skip it
+        if csv_fields[4] in ('', 'NO NAME'): # 'NO NAME' is from before 310
+            raise ValueError # no name to import, just skip it
         return super()._update_from_csv(top_grup_sig, csv_fields, index_dict)
 
     def _read_record(self, record, id_data, *, __attrgetters=attrgetter_cache):
