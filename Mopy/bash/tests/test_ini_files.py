@@ -25,10 +25,14 @@
 import codecs
 import os
 
+import pytest
+
 from .. import bosh
 from ..bolt import FNDict
 from ..game.starfield import SteamStarfieldGameInfo
-from ..ini_files import GameIni, IniFileInfo, OBSEIniFile
+from ..games_lo import _mk_ini
+from ..ini_files import GameIni, IniFileInfo, OBSEIniFile, \
+    get_ini_type_and_encoding
 from ..paths import FName, GPath
 
 def test_parse_ini_line():
@@ -96,6 +100,22 @@ def test_get_game_ini(monkeypatch, tmp_path):
     assert bosh.get_game_ini('other.ini', is_abs=False) is None
     assert bosh.get_game_ini(main_ini.abs_path) is main_ini
 
+@pytest.mark.parametrize('encoding, comment, plugin', [
+    ('ascii', 'Settings', 'Café.esp'), ('ascii', 'Settings', 'Weiß.esp'),
+    ('cp1252', 'Réglages', 'Café.esp'), ('utf-8', 'Réglages', 'Café.esp'),
+    ('utf-8-sig', 'Réglages', 'Café.esp'), ('utf-8', 'Ángel', 'Café.esp'),
+    ('cp1251', 'Настройки игры', 'Замок.esp')])
+def test_morrowind_ini(tmp_path, encoding, comment, plugin):
+    """Morrowind does not know UTF-8 - write the active plugins in cp1252,
+    unless its INI is in another ANSI encoding, and read them back."""
+    ini_path = tmp_path / 'Morrowind.ini'
+    ini_path.write_bytes(f'; {comment}\n[Game Files]\n'.encode(encoding))
+    ini_args = ('Morrowind.ini', 'Game Files', 'GameFile%(lo_idx)s'), False
+    _mk_ini(*ini_args, GPath(ini_path)).write_modfile([plugin])
+    game_encoding = 'cp1251' if encoding == 'cp1251' else 'cp1252'
+    assert plugin.encode(game_encoding) in ini_path.read_bytes()
+    assert _mk_ini(*ini_args, GPath(ini_path)).parse_modfile()[0] == [plugin]
+
 def test_game_ini_encodings(tmp_path):
     """Users may save game INIs as UTF-8, with a BOM even - we read their
     settings, but flag those that are not cp1252 as corrupted, and keep the
@@ -116,6 +136,47 @@ def test_game_ini_encodings(tmp_path):
     stray_ini = _game_ini(tmp_path / 'stray',
                           main=b'[General]\n; caf\xe9 \x81\nsLanguage=it\n')
     assert stray_ini.get_ini_language(SteamStarfieldGameInfo) == 'it'
+
+@pytest.mark.parametrize('encoding, comment', [
+    ('cp1252', 'Settings'), ('cp1252', 'Réglages'), ('utf-8', 'Réglages'),
+    ('utf-8-sig', 'Réglages'), ('cp1251', 'Настройки мода'),
+    ('utf-8', 'Настройки мода'), ('cp1252', 'Weiß'), # chardet says MacRoman
+    ('cp1251', 'Швидкість камери')]) # and MacCyrillic
+def test_keep_ini_encoding(tmp_path, encoding, comment):
+    """The INIs of mods come in any encoding - don't change it."""
+    def _content(sname):
+        return f'; {comment}\n[General]\nsName={sname}\n'
+    ini_path = tmp_path / 'mod.ini'
+    ini_path.write_bytes(_content('Bob').encode(encoding))
+    ini_type, ini_encoding = get_ini_type_and_encoding(ini_path)
+    mod_ini = ini_type(GPath(ini_path), ini_encoding)
+    mod_ini.saveSettings({'General': {'sName': 'Bob’s'}})
+    assert ini_path.read_text(encoding) == _content('Bob’s')
+    assert mod_ini.getSetting('General', 'sName', '') == 'Bob’s'
+    if encoding.startswith('cp'): # can't write this, so leave the file alone
+        with pytest.raises(UnicodeEncodeError):
+            mod_ini.saveSettings({'General': {'sName': '鮑勃'}})
+        assert ini_path.read_text(encoding) == _content('Bob’s')
+
+def test_unknown_ini_encoding(tmp_path):
+    """chardet can't tell the encoding of some very short INIs, and of those
+    that are ASCII but have a ~{ in them."""
+    ini_path = tmp_path / 'tiny.ini'
+    for content, val in (('[A]\nb=メニュー', ''), ('; ~{ Mod }~\n[A]\nb=1', '1')):
+        ini_path.write_bytes(content.encode('cp932'))
+        ini_type, ini_encoding = get_ini_type_and_encoding(ini_path)
+        tiny_ini = ini_type(GPath(ini_path), ini_encoding)
+        assert tiny_ini.getSetting('A', 'b', '') == val
+
+def test_tweak_changes_encoding(tmp_path):
+    """Another program may save a tweak in another encoding while we run."""
+    tweak_path = tmp_path / 'tweak.ini'
+    tweak_path.write_bytes(b'[A]\nb=1\n')
+    tweak = bosh.INIInfo(GPath(tweak_path), 'ascii')
+    assert tweak.getSetting('A', 'b', '') == '1'
+    for encoding in ('utf-8', 'cp1252', 'utf-8-sig'):
+        tweak_path.write_bytes('[A]\nb=Élodie\n'.encode(encoding))
+        assert tweak.getSetting('A', 'b', '') == 'Élodie'
 
 def test_sf_bsas_from_inis(tmp_path):
     """Starfield's vanilla archive lists are in its default Starfield.ini,

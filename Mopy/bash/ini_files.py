@@ -38,6 +38,26 @@ from .exception import FailedIniInferError
 
 _h = r'[^\S\r\n]*' # Perl's \h (horizontal whitespace) sorely missed
 
+def _detect_encoding(content: bytes) -> str:
+    """Detect the encoding of an INI file. We write it in the same encoding, so
+    return the Windows supersets of the ISO ones, they have more characters."""
+    if content.isascii() and b'\0' not in content: # NULs: UTF-16 with no BOM
+        return 'ascii' # chardet may return None, say if there is a ~{ in it
+    detected_encoding, _confidence = getbestencoding(content)
+    if 'utf' in f'{detected_encoding}'.lower():
+        return detected_encoding
+    # chardet needs more than a few accents to recognize UTF-8, and takes some
+    # words in the Windows encodings for the Mac ones
+    mac = {'MacRoman': 'cp1252', 'MacCyrillic': 'cp1251'}
+    for enc in filter(None, ('utf8', mac.get(detected_encoding))):
+        try:
+            str(content, enc)
+            return enc
+        except UnicodeDecodeError: continue
+    # None: chardet may give up on tiny files, ascii: it only sees their start
+    return {'ISO-8859-1': 'cp1252', 'ISO-8859-9': 'cp1254', 'ascii': 'cp1252',
+            None: 'cp1252'}.get(detected_encoding, detected_encoding)
+
 def get_ini_type_and_encoding(abs_ini_path, *, fallback_type=None,
         consider_obse_inis=False) -> tuple[type[IniFileInfo], str]:
     """Return ini type (one of IniFileInfo, OBSEIniFile) and inferred encoding
@@ -59,7 +79,7 @@ def get_ini_type_and_encoding(abs_ini_path, *, fallback_type=None,
         return TomlFile, 'utf-8'
     with open(abs_ini_path, u'rb') as ini_file:
         content = ini_file.read()
-    detected_encoding, _confidence = getbestencoding(content)
+    detected_encoding = _detect_encoding(content)
     # If we don't have to worry about OBSE INIs, just the encoding suffices
     if not consider_obse_inis:
         return IniFileInfo, detected_encoding
@@ -92,7 +112,7 @@ class AIniInfo(ListInfo):
     ini files, either standard or xSE ones."""
     _comments_start = ('#', ';') # we read both characters as comment starters
     reSetting = re.compile(fr'^{_h}(.+?){_h}={_h}(.*?)({_h}[;#].*)?$')
-    out_encoding = 'cp1252' # when opening a file for writing force cp1252
+    out_encoding = 'cp1252' # for ASCII files - others keep their encoding
     defaultSection = u'General'
     # The comment character to use when writing new comments into this file
     _comment_char = ';'
@@ -227,8 +247,13 @@ class IniFileInfo(AIniInfo, DelFile, AFileInfo): ##: only inherit DF for target 
     def __init__(self, fullpath, ini_encoding, **kwargs):
         super(AIniInfo, self).__init__(fullpath, **kwargs)
         AIniInfo.__init__(self, fullpath.stail) # calls ListInfo.__init__ again
-        self.ini_encoding = ini_encoding
+        self.set_encoding(ini_encoding)
         self.isCorrupted = u''
+
+    def set_encoding(self, ini_encoding):
+        # We also write in this encoding, so ASCII won't do
+        self.ini_encoding = self.out_encoding if ini_encoding == 'ascii' \
+            else ini_encoding
 
     # AFile overrides ---------------------------------------------------------
     def _reset_cache(self, stat_tuple, **kwargs):
@@ -318,10 +343,10 @@ class IniFileInfo(AIniInfo, DelFile, AFileInfo): ##: only inherit DF for target 
                                      (deleted_settings or {}).items())
         section = None
         with self.abs_path.replace_with_temp() as tmp_inipath:
-            # Write to ourselves respecting windows newlines and out_encoding.
+            # Write to ourselves respecting windows newlines and ini_encoding.
             # Note content to be writen (if coming from ini tweaks) must be
-            # encodable to out_encoding.
-            with open(tmp_inipath, 'w', encoding=self.out_encoding,
+            # encodable to ini_encoding - else we raise and keep the old file
+            with open(tmp_inipath, 'w', encoding=self.ini_encoding,
                       errors='surrogateescape') as tmp_ini:
                 def _add_remaining_new_items(section_setts=None):
                     section_setts = ini_settings.pop(section, {}) \

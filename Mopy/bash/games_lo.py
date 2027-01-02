@@ -42,7 +42,7 @@ from typing import final
 
 from . import bass, bolt, env, exception
 from .bolt import AFile, DelFile, deprint, dict_sort
-from .ini_files import get_ini_type_and_encoding
+from .ini_files import GameIni, get_ini_type_and_encoding
 from .plugin_types import PluginFlag
 from .paths import FName, Path
 
@@ -662,8 +662,10 @@ class LoGame:
 def _mk_ini(ini_key, star, ini_fpath):
     """Creates a new IniFile from the specified paths.Path object."""
     # We don't support OBSE INIs here, only regular IniFile objects
-    ini_type, ini_encoding = get_ini_type_and_encoding(ini_fpath)
-    class _IniLoFile(LoFile, ini_type):
+    _ini_type, ini_encoding = get_ini_type_and_encoding(ini_fpath)
+    if ini_encoding in ('utf8', 'UTF-8-SIG', 'MacRoman'):
+        ini_encoding = 'cp1252' # else the game won't find plugins with accents
+    class _IniLoFile(LoFile, GameIni): # GameIni: we can always decode it
         def __init__(self, ini_key_tup, *args, **kwargs):
             super().__init__(*args, **kwargs)
             _ini, self._section, self._key_fmt = ini_key_tup

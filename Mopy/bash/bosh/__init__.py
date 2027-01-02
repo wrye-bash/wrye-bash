@@ -34,6 +34,7 @@ import sys
 import time
 from collections import defaultdict, deque, OrderedDict
 from collections.abc import Iterable
+from contextlib import suppress
 from functools import wraps, partial
 from itertools import chain
 from os import DirEntry
@@ -2117,6 +2118,12 @@ class _Corrupted(AFile):
 #------------------------------------------------------------------------------
 class INIInfo(IniFileInfo, AINIInfo):
 
+    def do_update(self, **kwargs):
+        if updated := super().do_update(**kwargs):
+            with suppress(OSError): # it may have another encoding now
+                self.set_encoding(get_ini_type_and_encoding(self.abs_path)[1])
+        return updated
+
     def _reset_cache(self, stat_tuple, **kwargs):
         super()._reset_cache(stat_tuple, **kwargs)
         self.ini_st = None
@@ -2227,6 +2234,8 @@ class INIInfos(_AFileInfos):
                 rdata.to_add.add(k)
         if not booting and ((targ := self.ini).has_changed or targ.do_update()):
             targ.has_changed = False
+            with suppress(OSError, FailedIniInferError): # gone or emptied
+                self._ini = BestIniFile(targ.abs_path) # in another encoding?
             rdata |= self._reset_all_statuses() # set the status of all infos
         return rdata
 
