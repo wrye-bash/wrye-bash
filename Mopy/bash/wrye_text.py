@@ -138,12 +138,15 @@ def genHtml(ins, out=None, *css_dirs):
     codeboxLines = None
     from .ScriptParser import PreParser
     codebox = PreParser().codebox
-    def subCode(ma_code):
+    def _code_to_html(code_lines, *args):
         try:
-            return ' '.join(codebox([ma_code.group(1)], False, False))
-        except:
-            return ma_code.group(1)
+            return codebox(code_lines, *args)
+        except: # not a wizard script
+            return [*map(html.escape, code_lines)]
     #--Misc. text
+    # the & and < that are not html - GTK's webview stops loading at those
+    reNotHtml = re.compile(
+        r'&(?!#?\w+;)|<(?!/?[a-z]\w*(\s[^<>]*)?/?>|!--)', re.I)
     reHr = re.compile('^------+$')
     reEmpty = re.compile(r'\s+$')
     reMDash = re.compile(' -- ')
@@ -188,7 +191,7 @@ def genHtml(ins, out=None, *css_dirs):
     reLink = re.compile(r'\[\[(.*?)\]\]')
     reHttp = re.compile(' (http://[_~a-zA-Z0-9./%-]+)')
     reWww = re.compile(r' (www\.[_~a-zA-Z0-9./%-]+)')
-    reWd = re.compile(fr'(<[^>]+>|\[\[[^\]]+\]\]|\s+|['
+    reWd = re.compile(fr'(<[^>]+>|&#?\w+;|\[\[[^\]]+\]\]|\s+|['
                       fr'{re.escape(string.punctuation.replace("_", ""))}]+)')
     rePar = re.compile(r'^(\s*[a-zA-Z(;]|\*\*|~~|__|\s*<i|\s*<a)')
     reFullLink = re.compile(r'(:|#|\.[a-zA-Z0-9]{2,4}$)')
@@ -238,18 +241,14 @@ def genHtml(ins, out=None, *css_dirs):
     anchorHeaders = True
     #--Read source file --------------------------------------------------
     for line in ins:
-        line = html.escape(to_unix_newlines(line))
+        line = to_unix_newlines(line)
         #--Codebox -----------------------------------
         if codeboxLines is not None:
             maCodeBoxEnd = reCodeBoxEnd.match(line)
             if maCodeBoxEnd:
                 codeboxLines.append(maCodeBoxEnd.group(1))
                 outLinesAppend('<pre style="width:850px;">')
-                try:
-                    codeboxLines = codebox(codeboxLines)
-                except:
-                    pass
-                outLinesExtend(codeboxLines)
+                outLinesExtend(_code_to_html(codeboxLines))
                 outLinesAppend('</pre>\n')
                 codeboxLines = None
                 continue
@@ -259,10 +258,7 @@ def genHtml(ins, out=None, *css_dirs):
         maCodeBox = reCodeBox.match(line)
         if maCodeBox:
             outLines.append('<pre style="width:850px;">')
-            try:
-                outLinesExtend(codebox([maCodeBox.group(1)]))
-            except:
-                outLinesAppend(maCodeBox.group(1))
+            outLinesExtend(_code_to_html([maCodeBox.group(1)]))
             outLinesAppend('</pre>\n')
             continue
         maCodeBoxStart = reCodeBoxStart.match(line)
@@ -274,21 +270,19 @@ def genHtml(ins, out=None, *css_dirs):
             maCodeEnd = reCodeEnd.match(line)
             if maCodeEnd:
                 codeLines.append(maCodeEnd.group(1))
-                try:
-                    codeLines = codebox(codeLines, False)
-                except:
-                    pass
-                outLinesExtend(codeLines)
+                outLinesExtend(_code_to_html(codeLines, False))
                 codeLines = None
                 line = maCodeEnd.group(2)
             else:
                 codeLines.append(line)
                 continue
-        line = reCode.sub(subCode, line)
+        line = reCode.sub(lambda ma: ' '.join(
+            _code_to_html([ma.group(1)], False, False)), line)
         maCodeStart = reCodeStart.match(line)
         if maCodeStart:
             line = maCodeStart.group(1)
             codeLines = [maCodeStart.group(2)]
+        line = reNotHtml.sub(lambda ma: html.escape(ma.group()), line)
         #--Preformatted? -----------------------------
         maPreBegin = rePreBegin.search(line)
         maPreEnd = rePreEnd.search(line)
@@ -414,6 +408,7 @@ def genHtml(ins, out=None, *css_dirs):
         out.close()
 
 def convert_wtext_to_html(logPath, logText, *css_dirs):
-    ins = io.StringIO(logText + '\n{{CSS:wtxt_sand_small.css}}')
+    # the names in our logs are not html, even if they look so
+    ins = io.StringIO(html.escape(logText) + '\n{{CSS:wtxt_sand_small.css}}')
     with logPath.open_bom('w') as out:
         genHtml(ins, out, *css_dirs)

@@ -60,6 +60,7 @@ from __future__ import annotations
 #  TokensToRPN
 #  ExecuteRPN
 #==================================================
+import html
 import operator
 import os
 from collections import defaultdict
@@ -1587,18 +1588,6 @@ class PreParser(Parser):
             '.': 'DotOperator',
             'SubPackages': 'ForContinueBreakEndFor',
         },
-        'Text': {
-            # These are symbols that need to be replaced to be xhtml compliant
-            '&': '&amp;',
-            '<': '&lt;',
-            '<:': '&lt;:',
-            '<=': '&lt;=',
-            '<=:': '&lt;=:',
-            '>': '&gt;',
-            '>:': '&gt;:',
-            '>=': '&gt;=',
-            '>=:': '&gt;=:',
-        },
         'Color': {
             # These are items that we want colored differently
             'in': 'blue',
@@ -1612,7 +1601,7 @@ class PreParser(Parser):
     def codebox(self, lines, pre=True, br=True):
         def colorize(text_, color='black', link=True):
             href = text_
-            text_ = self.codeboxRemaps['Text'].get(text_, text_)
+            text_ = html.escape(text_)
             if color != 'black' or link:
                 color = self.codeboxRemaps['Color'].get(text_, color)
                 text_ = '<span style="color:%s;">%s</span>' % (color, text_)
@@ -1670,9 +1659,9 @@ class PreParser(Parser):
                     elif i.type == CONSTANT:
                         outLine += colorize(token_txt,'cyan')
                     elif i.type == NAME:
-                        outLine += f'<i>{token_txt}</i>'
+                        outLine += f'<i>{html.escape(token_txt)}</i>'
                     else:
-                        outLine += token_txt
+                        outLine += html.escape(token_txt)
             if self.runon:
                 outLine += ' \\'
             if lastEnd < len(line):
@@ -1691,7 +1680,7 @@ class PreParser(Parser):
                           f'{outLine}</span>\n'
             else:
                 if br:
-                    outLine = f'<span class="code-n">{outLine}</span><br>\n'
+                    outLine = f'<span class="code-n">{outLine}</span><br />\n'
                 else:
                     outLine = f'<span class="code-n">{outLine}</span>'
             outLines.append(outLine)
