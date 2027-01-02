@@ -1485,7 +1485,7 @@ class _InstallerPackage(Installer, AFileInfo):
             for binf in inst.__filter_installer_bsas(remaining):
                 # tentatively assign the highest loading inactive installer
                 if not inst.is_active:
-                    bsa_owner.setdefault(binf, inst)
+                    bsa_owner[binf] = bsa_owner[binf] or inst
                     continue # keep looking for an active one
                 remaining.remove(binf)
                 bsa_owner[binf] = inst
