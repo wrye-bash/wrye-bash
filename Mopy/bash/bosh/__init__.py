@@ -2518,7 +2518,10 @@ class ModInfos(_AFileInfos):
                                 bt_contents=bt_contents, **kwargs)
         mods_changes = bool(rdata)
         ldiff = LordDiff()
-        if deltd := rdata.to_del: #restore first backup is_rename but no to_del
+        # If we scanned the folder it was not Bash that deleted those, and the
+        # load order may have changed too (LOOT) - don't save the one we cache
+        if (deltd := rdata.to_del) and refresh_in is not True:
+            # restore first backup is_rename but no to_del
             if rdata.is_rename: # rename in load order caches and properties
                 rget = rdata.renames.get
                 for mod_inf in self.values():
@@ -2543,6 +2546,9 @@ class ModInfos(_AFileInfos):
                 booting=booting)
             if not unlock_lo and ldiff.missing: # unlock_lo=True in delete/BAIN
                 self.warn_missing_lo_act.update(ldiff.missing)
+            if deltd: # not in the load order anymore - deactivate dependents
+                lordata |= self.lo_deactivate(*deltd, ldiff=ldiff,
+                    save_act=True, _skip_check=True)
         # if load order did not change, we must perform the refreshes below
         if not ldiff:
             # in case ini files were deleted or modified or maybe string files

@@ -282,6 +282,8 @@ class LoGame:
         # the fetched order could be in whatever state, so get this fixed
         if cached_load_order is not lo:
             self._fix_load_order(lo, fix_lo=fix_lo)
+        if rdata_mods.to_del and cached_active_ordered is active:
+            active = [*active] # validate it again to drop the deleted ones
         # having a valid load order we may fix active too if we fetched them
         if cached_active_ordered is not active:
             # since we fetched active keep plugins.txt order - else the desync
@@ -433,12 +435,11 @@ class LoGame:
         # ordering or a manually edited loadorder.txt) so move it up
         master_name = self._game_handle.master_file
         cached_minfs = self._mod_infos
+        if master_name not in cached_minfs: # may still be in loadorder.txt
+            raise exception.BoltError(f'{master_name} is missing or corrupted')
         try:
             mdex = lord.index(master_name)
         except ValueError:
-            if master_name not in cached_minfs:
-                raise exception.BoltError(
-                    f'{master_name} is missing or corrupted')
             bolt.deprint(f'{master_name} inserted to Load order')
             lord.insert(0, master_name)
         else:

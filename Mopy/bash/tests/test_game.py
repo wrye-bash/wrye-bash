@@ -28,6 +28,7 @@ import pytest
 from . import set_game
 from .. import bosh, bush
 from ..bolt import RefrData
+from ..exception import BoltError
 from ..game.fallout4vr import SteamFallout4VRGameInfo
 from ..game.skyrim import SteamSkyrimGameInfo
 from ..game.starfield import SteamStarfieldGameInfo
@@ -44,20 +45,46 @@ from ..paths import FName, GPath
 def test_textfile_desync(monkeypatch, tmp_path, loadorder, plugins, expected):
     """Keep the order of plugins.txt, unless it's impossible. Add the new
     plugins last, by date."""
-    handler_type = SteamSkyrimGameInfo.lo_handler
-    monkeypatch.setattr(handler_type, 'force_load_first', ()) # init edits it
-    lo_txt, act_txt = tmp_path / 'loadorder.txt', tmp_path / 'plugins.txt'
-    all_mods = ['Skyrim.esm', *loadorder.split()]
-    lo_txt.write_text('\n'.join(all_mods))
-    act_txt.write_text('\n'.join(plugins.split()))
-    mod_infos = {FName(p): SimpleNamespace(
-        _is_master=p in ('Skyrim.esm', 'M.esp'), ftime=i) for i, p in
-        enumerate(['Skyrim.esm', *expected.split()])}
-    lo_handler = handler_type(GPath(act_txt), SteamSkyrimGameInfo, mod_infos,
-                              loadorder_txt_path=GPath(lo_txt))
+    lo_handler, _mod_infos, lo_txt, _act_txt = _textfile_game(monkeypatch,
+        tmp_path, f'Skyrim.esm {loadorder}', plugins, expected)
     lo, _act = lo_handler.get_load_order(None, None, RefrData(), False)
     assert lo == lo_txt.read_text().split()
     assert lo == ['Skyrim.esm', *expected.split()]
+
+def _textfile_game(monkeypatch, tmp_path, loadorder, plugins, by_date):
+    handler_type = SteamSkyrimGameInfo.lo_handler
+    monkeypatch.setattr(handler_type, 'force_load_first', ()) # init edits it
+    lo_txt, act_txt = tmp_path / 'loadorder.txt', tmp_path / 'plugins.txt'
+    lo_txt.write_text('\n'.join(loadorder.split()))
+    act_txt.write_text('\n'.join(plugins.split()))
+    mod_infos = {FName(p): SimpleNamespace(
+        _is_master=p in ('Skyrim.esm', 'M.esp'), ftime=i) for i, p in
+        enumerate(['Skyrim.esm', *by_date.split()])}
+    return handler_type(GPath(act_txt), SteamSkyrimGameInfo, mod_infos,
+        loadorder_txt_path=GPath(lo_txt)), mod_infos, lo_txt, act_txt
+
+@pytest.mark.parametrize('loot_order', ['A.esp B.esp D.esp',
+                                        'D.esp B.esp A.esp'])
+def test_textfile_deleted(monkeypatch, tmp_path, loot_order):
+    """Drop a plugin that another program deleted, LOOT may have sorted the
+    rest or not."""
+    lo_handler, mod_infos, lo_txt, act_txt = _textfile_game(monkeypatch,
+        tmp_path, 'Skyrim.esm A.esp B.esp C.esp D.esp', 'A.esp C.esp D.esp',
+        'A.esp B.esp C.esp D.esp')
+    _lo, act = lo_handler.get_load_order(None, None, RefrData(), False)
+    del mod_infos[deleted := FName('C.esp')]
+    if (new_lo := loot_order.split())[0] != 'A.esp':
+        lo_txt.write_text('\n'.join(['Skyrim.esm', *new_lo]))
+        act_txt.write_text('\n'.join(x for x in new_lo if x != 'B.esp'))
+    lo, act = lo_handler.get_load_order(None, tuple(act),
+        RefrData(to_del={deleted}), False)
+    assert lo == lo_txt.read_text().split() == ['Skyrim.esm', *new_lo]
+    assert act == ['Skyrim.esm', *act_txt.read_text().split()]
+    assert sorted(act) == ['A.esp', 'D.esp', 'Skyrim.esm']
+    del mod_infos[deleted := FName('Skyrim.esm')] # still in loadorder.txt
+    with pytest.raises(BoltError):
+        lo_handler.get_load_order(None, tuple(act), RefrData(to_del={deleted}),
+                                  False)
 
 def test_pinned_plugin_deleted(monkeypatch, tmp_path):
     """The plugins that always load first may be deleted while we run."""
