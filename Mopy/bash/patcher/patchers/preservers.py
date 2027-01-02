@@ -64,6 +64,9 @@ class APreserver(ImportPatcher):
     # without it being checked against the masters first. None means no such
     # tag exists for this patcher
     _force_full_import_tag = None
+    # The lists that sources only add to, so we unite them - for any other
+    # attribute the last source wins
+    _union_attrs = ()
     _filter_in_patch = True
 
     def __init__(self, p_name, p_file, p_sources):
@@ -189,8 +192,10 @@ class APreserver(ImportPatcher):
                             try:
                                 if val == __attrgetters[attr](record):
                                     continue
-                                else:
-                                    id_data[rfid][attr] = val
+                                if attr in self._union_attrs:
+                                    val = [*dict.fromkeys(chain(
+                                        id_data[rfid].get(attr, ()), val))]
+                                id_data[rfid][attr] = val
                             except AttributeError:
                                 raise ModSigMismatchError(master, record)
             progress.plus()
@@ -537,6 +542,7 @@ class ImportRacesPatcher(APreserver):
     rec_attrs = bush.game.import_races_attrs
     _fid_rec_attrs = bush.game.import_races_fid_attrs
     _multi_tag = True
+    _union_attrs = ('eyes', 'hairs')
     patcher_tags = set(chain(chain.from_iterable(rec_attrs.values()),
                              chain.from_iterable(_fid_rec_attrs.values())))
 
@@ -548,7 +554,7 @@ class ImportRacesPatcher(APreserver):
             if rfid not in id_data_dict: continue
             for att, val in id_data_dict[rfid].items():
                 record_val = __attrgetters[att](record)
-                if att in ('eyes', 'hairs'):
+                if att in self._union_attrs:
                     if set(record_val) != set(val): break
                 else:
                     if att in ('leftEye', 'rightEye') and not record_val:
