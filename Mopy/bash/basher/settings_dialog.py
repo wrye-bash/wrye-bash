@@ -1179,9 +1179,10 @@ class GeneralPage(_AScrollablePage):
         # Plugin Encoding
         if self._is_changed(u'plugin_encoding'):
             chosen_encoding = self._plugin_encoding.get_value()
-            bass.settings['bash.pluginEncoding'] = paths.pluginEncoding = \
+            bass.settings['bash.pluginEncoding'] = \
                 self._all_encodings[chosen_encoding]
-            # Request a restart so that alrady loaded plugins can be reparsed
+            # Request a restart so that already loaded plugins can be reparsed
+            # - till then we need paths.pluginEncoding, we decoded them with it
             self._request_restart(_('Plugin Encoding: %(chosen_encoding)s') % {
                 'chosen_encoding': chosen_encoding})
         # Check on Startup

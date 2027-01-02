@@ -356,7 +356,7 @@ class CreateNewPlugin(DialogWindow):
             ]),
             VBoxedLayout(self, title=_('Flags'), items=[
                 next(it), HLayout(spacing=4, items=[*it] or [None]),
-            ]),
+            ]) if self._flags_chkboxes else None,
             (HBoxedLayout(self, title=_(u'Masters'), spacing=4,
                 item_expand=True, items=[
                     (VLayout(item_expand=True, spacing=4, items=[

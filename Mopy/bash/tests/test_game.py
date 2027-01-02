@@ -21,8 +21,109 @@
 #
 # =============================================================================
 """Tests for the game packages."""
+from types import SimpleNamespace
+
+import pytest
+
+from . import set_game
+from .. import bosh, bush
+from ..bolt import RefrData
+from ..game.fallout4vr import SteamFallout4VRGameInfo
+from ..game.skyrim import SteamSkyrimGameInfo
 from ..game.starfield import SteamStarfieldGameInfo
-from ..paths import FName
+from ..paths import FName, GPath
+
+@pytest.mark.parametrize('loadorder, plugins, expected', [
+    ('A.esp B.esp', 'B.esp A.esp', 'B.esp A.esp'),
+    # M.esp was ESM flagged outside of Bash
+    ('A.esp M.esp B.esp', 'A.esp M.esp', 'M.esp A.esp B.esp'),
+    ('A.esp B.esp', 'B.esp A.esp Skyrim.esm', 'B.esp A.esp'),
+    # new plugins - not in the order of their names, but by date
+    ('B.esp', 'B.esp', 'B.esp F.esp C.esp A.esp E.esp D.esp'),
+])
+def test_textfile_desync(monkeypatch, tmp_path, loadorder, plugins, expected):
+    """Keep the order of plugins.txt, unless it's impossible. Add the new
+    plugins last, by date."""
+    handler_type = SteamSkyrimGameInfo.lo_handler
+    monkeypatch.setattr(handler_type, 'force_load_first', ()) # init edits it
+    lo_txt, act_txt = tmp_path / 'loadorder.txt', tmp_path / 'plugins.txt'
+    all_mods = ['Skyrim.esm', *loadorder.split()]
+    lo_txt.write_text('\n'.join(all_mods))
+    act_txt.write_text('\n'.join(plugins.split()))
+    mod_infos = {FName(p): SimpleNamespace(
+        _is_master=p in ('Skyrim.esm', 'M.esp'), ftime=i) for i, p in
+        enumerate(['Skyrim.esm', *expected.split()])}
+    lo_handler = handler_type(GPath(act_txt), SteamSkyrimGameInfo, mod_infos,
+                              loadorder_txt_path=GPath(lo_txt))
+    lo, _act = lo_handler.get_load_order(None, None, RefrData(), False)
+    assert lo == lo_txt.read_text().split()
+    assert lo == ['Skyrim.esm', *expected.split()]
+
+def test_pinned_plugin_deleted(monkeypatch, tmp_path):
+    """The plugins that always load first may be deleted while we run."""
+    handler_type = SteamSkyrimGameInfo.lo_handler
+    monkeypatch.setattr(handler_type, 'force_load_first', (
+        update_esm := FName('Update.esm'),))
+    all_mods = ['Skyrim.esm', 'Update.esm', 'Z.esm', 'A.esp']
+    mod_infos = {FName(p): SimpleNamespace(_is_master='esm' in p, ftime=i) for
+        i, p in enumerate(all_mods)}
+    lo_handler = handler_type(GPath(tmp_path / 'plugins.txt'),
+        SteamSkyrimGameInfo, mod_infos,
+        loadorder_txt_path=GPath(tmp_path / 'loadorder.txt'))
+    def _fixed_lo(plugins):
+        lo, act, _fix_lo = lo_handler.set_load_order([*plugins], [*plugins])
+        assert lo == act
+        return lo
+    assert _fixed_lo(mod_infos) == all_mods
+    update_info = mod_infos.pop(update_esm)
+    assert _fixed_lo(mod_infos) == [*mod_infos]
+    # put it first again if it comes back
+    without_update = [*mod_infos]
+    mod_infos[update_esm] = update_info
+    assert _fixed_lo(without_update) == all_mods
+
+def test_asterisk_no_plugins_txt(monkeypatch, tmp_path):
+    """If plugins.txt is gone write the load order that we cached."""
+    handler_type = SteamFallout4VRGameInfo.lo_handler
+    monkeypatch.setattr(handler_type, 'force_load_first', ())
+    cached_lo = [*map(FName, ('Fallout4.esm', 'B.esp', 'A.esp', 'C.esp'))]
+    mod_infos = {p: SimpleNamespace(_is_master=p == 'Fallout4.esm', ftime=i,
+        _is_esl=False) for i, p in enumerate(sorted(cached_lo))}
+    cached_act = [p for p in cached_lo if p != 'A.esp']
+    (act_txt := tmp_path / 'plugins.txt').touch()
+    lo_handler = handler_type(GPath(act_txt), SteamFallout4VRGameInfo,
+                              mod_infos)
+    act_txt.unlink()
+    lo, act = lo_handler.get_load_order(tuple(cached_lo), tuple(cached_act),
+                                        RefrData(), False)
+    assert (lo, act) == (cached_lo, cached_act)
+    assert act_txt.read_text().split()[-3:] == ['*B.esp', 'A.esp', '*C.esp']
+
+def test_sf_sort_masters_key(monkeypatch):
+    """We also sort the masters lists, those contain MasterInfos."""
+    monkeypatch.setattr(bush, 'game', bush.game) # put the game back after us
+    set_game('Starfield (Steam)')
+    monkeypatch.setattr(bosh, 'modInfos', {})
+    missing = bosh.MasterInfo(parent_minf=None, master_size=0, was_scale=(),
+                              master_name=FName('Missing.esm'))
+    assert bush.game.master_flags.sort_masters_key(missing, SimpleNamespace(
+        _shipwrecks=())) == (False, False, False)
+
+def test_sf_gone_plugin(monkeypatch):
+    """plugins.txt may list plugins that are gone - we can't sort those."""
+    monkeypatch.setattr(bush, 'game', bush.game) # put the game back after us
+    set_game('Starfield (Steam)')
+    monkeypatch.setattr(bosh, 'modInfos', {})
+    lo_handler = object.__new__(bush.game.lo_handler)
+    lo_handler._game_handle = bush.game
+    lo_handler._mod_infos = {p: bosh.MasterInfo(
+        parent_minf=None, master_size=0, was_scale=(), master_name=p) for p in
+        map(FName, ('A.esp', 'B.esp'))}
+    lo_handler._shipwrecks = set()
+    lo_handler._blue_masters = lo_handler._blue_ships = {}
+    lo = [*map(FName, ('B.esp', 'Gone.esp', 'A.esp'))]
+    lo_handler._readd_mods(lo, [], ())
+    assert lo == ['B.esp', 'A.esp', 'Gone.esp']
 
 def test_sf_strings_bsas():
     """BlueprintShips-X.esm may keep its strings in the BA2s of X."""

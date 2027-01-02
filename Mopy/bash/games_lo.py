@@ -332,14 +332,17 @@ class LoGame:
         the fact that for all but Asterisk (that overrides _filter_plugins_txt)
         [*pin_active_state] == [*fixed_order_plugins])."""
         pinn = self.pin_active_state, self.fixed_order_plugins
-        if any(p is None for p in pinn) or _reset:
+        if _reset or any(p is None for p in pinn) or any(
+                p not in self._mod_infos for p in self.pin_active_state):
             self.pin_active_state, self.fixed_order_plugins = \
                 self._set_pinned_mods()
         return self.pin_active_state
 
     def _set_pinned_mods(self):
         """Set the master file(s) that must always be active if present."""
-        fo = self.force_load_first = (*self._existing(self.force_load_first),)
+        # use the class attribute, those that are missing may be installed now
+        fo = self.force_load_first = (*self._existing(
+            self.__class__.force_load_first),)
         return dict.fromkeys(fo, True), fo
 
     # API: Set and helpers ----------------------------------------------------
@@ -457,7 +460,7 @@ class LoGame:
             if mtimelo: # _saving is True then
                 self._add_last(lord, fix_lo.lo_added)
             else: # append all to the end, even esms, will be reordered below
-                lord.extend(fix_lo.lo_added)
+                lord.extend(self._calculate_mtime_order(fix_lo.lo_added))
         if master_name is not None: fix_lo.lo_added.add(master_name)
         # we need to set the _shipwrecks for sort() - we will force activate in
         # _fix_active_plugins - and repeat the ccc files do_update - ##: avoid?
@@ -611,6 +614,11 @@ class LoGame:
         # drop mods in plugins.txt, but not in loadorder.txt; they should be
         # really missing at this point as `lo` is fixed while act is not
         cached_active_copy = [m for m in act if m in lo_dex]
+        # put force_load_first and then the masters on top, as `lo` has them -
+        # a plugin may have been ESM flagged outside of Bash
+        fo_len, master_key = len(self.force_load_first), self.lo_sort_key()
+        cached_active_copy.sort(
+            key=lambda m: (min(lo_dex[m], fo_len), *master_key(m)))
         cached_active_set = set(act)
         active_in_lo = [x for x in lo if x in cached_active_set]
         while active_in_lo:
@@ -879,9 +887,9 @@ class AsteriskGame(LoGame):
     def _filter_plugins_txt(self, active, lord, *, fix_lo=None):
         rem_from_acti = self._get_force_act(active=active)
         if fix_lo is self._creating:
-            # keep cached version or populate with fixed order/always active
-            return [*(lord or self.fixed_order_plugins)], [*(
-                active or (k for k, v in self.pin_active_state.items() if v))]
+            # keep cached version or populate with always active/fixed order
+            return [*(active or (k for k, v in self.pin_active_state.items() if
+                                 v))], [*(lord or self.fixed_order_plugins)]
         getting = fix_lo is not None
         if any_dropped := [x for x in lord if x in rem_from_acti]:
             lord = [x for x in lord if x not in rem_from_acti]
@@ -914,7 +922,8 @@ class AsteriskGame(LoGame):
         return super()._get_force_act(**kwargs)
 
     def _set_pinned_mods(self):
-        mbaip, fo_mods = super()._set_pinned_mods() # set(fo_mods) == mbaip
+        # set in _get_force_act with the ccc contents - set(fo_mods) == mbaip
+        mbaip = dict.fromkeys(fo_mods := self.force_load_first, True)
         # first put the force_load_first then the ccc contents (minus the mods
         # already in force_load_first), then whatever remains in _ccc_fallback
         return mbaip, (*fo_mods, *self._existing( # still set(fo_mods) == mbaip

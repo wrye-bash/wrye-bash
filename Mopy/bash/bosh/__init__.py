@@ -144,6 +144,9 @@ class MasterInfo:
             self.curr_name = FName(master_name)
             self.is_ghost = False
 
+    @property
+    def fn_key(self): return self.curr_name # for sort_masters_key
+
     def get_extension(self):
         """Returns the file extension of this master."""
         return self.curr_name.fn_ext
@@ -1163,9 +1166,8 @@ class ModInfo(_WithMastersInfo):
 #------------------------------------------------------------------------------
 def get_game_ini(ini_path, is_abs=True):
     """:rtype: GameIni | IniFileInfo | None"""
-    for game_ini in gameInis:
-        game_ini_path = game_ini.abs_path
-        if ini_path == ((is_abs and game_ini_path) or game_ini_path.stail):
+    for game_ini in gameInis: # Path and FName compare case insensitively
+        if ini_path == (game_ini.abs_path if is_abs else game_ini.fn_key):
             return game_ini
     return None
 

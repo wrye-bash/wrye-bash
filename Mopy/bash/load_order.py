@@ -96,8 +96,8 @@ def __load_pickled_load_orders(bass_settings):
         active_mods_lists
     _lords_pickle = bolt.PickleDict(_lord_pickle_path)
     _lords_pickle.load()
-    _get = lambda x, d: _lords_pickle.pickled_data.get(
-        x, d) or _lords_pickle.pickled_data.get(x.encode('ascii'), d)
+    _get = lambda x, d: _lords_pickle.pickled_data.get( # index may be 0
+        x, _lords_pickle.pickled_data.get(x.encode('ascii'), d))
     # Get the user active mods lists from BashLoadOrder.dat, except if they
     # are still saved in BashSettings.dat
     active_mods_list = bass_settings.get('bash.loadLists.data', {})

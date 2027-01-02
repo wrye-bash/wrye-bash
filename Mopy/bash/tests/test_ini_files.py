@@ -25,6 +25,7 @@
 import codecs
 import os
 
+from .. import bosh
 from ..bolt import FNDict
 from ..game.starfield import SteamStarfieldGameInfo
 from ..ini_files import GameIni, IniFileInfo, OBSEIniFile
@@ -86,6 +87,14 @@ def test_game_ini_language(tmp_path):
     assert _lang('sf_custom', edit_custom=True,
                  main='[General]\nsLanguage=es\n',
                  custom='[General]\nsLanguage=de\n') == 'de'
+
+def test_get_game_ini(monkeypatch, tmp_path):
+    """Wizards may not match the case of the game INI's name."""
+    main_ini = _game_ini(tmp_path / 'inis')
+    monkeypatch.setattr(bosh, 'gameInis', [main_ini])
+    assert bosh.get_game_ini('Main.INI', is_abs=False) is main_ini
+    assert bosh.get_game_ini('other.ini', is_abs=False) is None
+    assert bosh.get_game_ini(main_ini.abs_path) is main_ini
 
 def test_game_ini_encodings(tmp_path):
     """Users may save game INIs as UTF-8, with a BOM even - we read their

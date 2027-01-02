@@ -1520,7 +1520,7 @@ class AFlipFlagLink(EnabledLink):
             self.window.propagate_refresh(lordata)
 
 #------------------------------------------------------------------------------
-class Mod_FlipMasters(OneItemLink, AFlipFlagLink):
+class Mod_FlipMasters(AFlipFlagLink):
     """Swaps masters between esp and esm versions."""
     _help = _(u'Flips the ESM flag on all masters of the selected plugin, '
               u'allowing you to load it in the %(ck_name)s.') % (
@@ -1530,6 +1530,10 @@ class Mod_FlipMasters(OneItemLink, AFlipFlagLink):
         'loading ESP-mastered mods in the %(ck_name)s.') % {
             'ck_name': bush.game.Ck.long_name}, 'bash.flipMasters.continue')
 
+    def __init__(self, plugin_flag):
+        super(AFlipFlagLink, self).__init__() # keep our _help/_continue_msg
+        self._plugin_flag = plugin_flag
+
     def _initData(self, window, selection):
         super(AFlipFlagLink, self)._initData(window, selection)
         present_mods = window.data_store
@@ -1538,7 +1542,7 @@ class Mod_FlipMasters(OneItemLink, AFlipFlagLink):
             self._to_flip = [present_mods[m] for m in # espMasters
                 modinfo_masters if m in present_mods and m.fn_ext == '.esp']
             # for refresh in Execute - selection is shared with all other links
-            self.selected = [selection[0], *self._to_flip]
+            self.selected = [selection[0], *(m.fn_key for m in self._to_flip)]
         else:
             self._to_flip = []
         # all elements in _to_flip have an .esp extension - check the esm flag

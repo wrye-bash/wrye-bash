@@ -63,7 +63,6 @@ from __future__ import annotations
 import html
 import operator
 import os
-from collections import defaultdict
 from string import digits, whitespace
 
 from . import bolt # no other Bash imports!
@@ -1546,7 +1545,7 @@ class PreParser(Parser):
         self.Flow = []
         self.notes = []
         self.plugin_renames: bolt.FNDict[FName, FName] = bolt.FNDict()
-        self.iniedits = defaultdict(bolt.LowerDict)
+        self.iniedits = bolt.DefaultLowerDict(bolt.LowerDict)
 
     # codebox stuff
     codeboxRemaps = {

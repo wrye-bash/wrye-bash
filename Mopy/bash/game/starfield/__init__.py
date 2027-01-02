@@ -412,7 +412,9 @@ class _AStarfieldGameInfo(PatchGame):
             lo.extend(self._calculate_mtime_order(
                 self._shipwrecks | self._blue_masters.keys()))
             # sort blue masters last and invalid blocks after respective valid
-            lo.sort(key=self.lo_sort_key())
+            # - those that are in the plugins.txt but gone are dropped later
+            present = sorted(self._existing(lo), key=self.lo_sort_key())
+            lo[:] = *present, *(p for p in lo if p not in self._mod_infos)
             active.extend(b for b in # only those in _blue_ships can be active
                 self._blue_ships.values() if self.pin_active_state[b])
 
