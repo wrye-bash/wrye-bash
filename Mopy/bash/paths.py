@@ -54,6 +54,7 @@ encodingOrder = (
     'cp949',    # Korean
     'cp1252',   # English (extended ASCII)
     'utf8',
+    'cp1250',   # Central European - has ť, Ť and Ź that cp1252 lacks
     'cp500',
     'UTF-16LE',
 )

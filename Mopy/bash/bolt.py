@@ -1700,15 +1700,16 @@ def readCString(ins, file_path):
 class StringTable(dict):
     """For reading .STRINGS, .DLSTRINGS, .ILSTRINGS files."""
     encodings = {
-        # Encoding to fall back to if UTF-8 fails, based on language
-        # Default is 1252 (Western European), so only list languages
-        # different than that
-        u'russian': u'cp1251',
+        # Encoding to fall back to if UTF-8 fails, based on language. Default
+        # is the one in the settings, as we dump these strings in that
+        'russian': 'cp1251',
     }
 
-    def loadFile(self, path, progress, lang=u'english'):
-        formatted = path.cext != u'.strings'
-        backupEncoding = self.encodings.get(lang.lower(), u'cp1252')
+    def loadFile(self, path, progress, lang='english'):
+        formatted = path.cext != '.strings'
+        backupEncoding = self.encodings.get(lang.lower(), paths.pluginEncoding)
+        if backupEncoding in (None, 'utf-8'): # we try UTF-8 first anyway
+            backupEncoding = 'cp1252' # Western European
         try:
             # These may be extracted from a BSA, so their case may not match
             # what we expect at all
@@ -1750,7 +1751,7 @@ class StringTable(dict):
                         try:
                             value = value.decode('utf-8')
                         except UnicodeDecodeError:
-                            value = value.decode(backupEncoding)
+                            value = decoder(value, backupEncoding)
                         ins.seek(pos)
                         self[id_] = value
                     except:

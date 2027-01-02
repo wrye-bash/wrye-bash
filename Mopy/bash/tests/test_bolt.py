@@ -25,9 +25,10 @@ import io
 
 import pytest
 
+from .. import paths
 from ..bolt import CIstr, DefaultFNDict, DefaultLowerDict, FNDict, \
-    LooseVersion, LowerDict, OrderedLowerDict, Rounder, SigToStr, StrToSig, \
-    struct_error, unpack_spaced_string
+    LooseVersion, LowerDict, OrderedLowerDict, Progress, Rounder, SigToStr, \
+    StringTable, StrToSig, struct_error, struct_pack, unpack_spaced_string
 from ..env import os_name
 from ..paths import getbestencoding, decoder, encoder, FName, GPath, \
     GPath_no_norm, Path, encode_complex_string, truncate_encoded
@@ -98,6 +99,9 @@ class TestDecoder(object):
         # This one works since chardet 5.0, still keeping it here just in case
         assert decoder(b'\xc2\xed\xe8\xec\xe0\xed\xe8\xe5',
                        encoding='cp1251') == 'Внимание'
+        # Czech (Windows-1250) - Windows-1252 does not have all the letters
+        assert decoder(b'\x8a\x9dastn\xe1 \x8eelva',
+                       encoding='cp1252') == 'Šťastná Želva'
 
     def test_decoder_avoidEncodings(self):
         """Tests the 'avoidEncodings' parameter of decoder."""
@@ -203,6 +207,24 @@ def test_unpack_spaced_string():
     ins = io.BytesIO(b'Some\x07Mod.esp Other')
     assert unpack_spaced_string(ins) == b'Some Mod.esp'
     with pytest.raises(struct_error): unpack_spaced_string(ins)
+
+@pytest.mark.parametrize('lang, plugin_encoding, encoding, uni_str', [
+    ('Polish', 'cp1250', 'cp1250', 'Źdźbło'),
+    ('English', 'cp1250', 'cp1250', 'Žluťoučký kůň'),
+    ('French', None, 'cp1252', 'Œuf'), ('Russian', 'cp1252', 'cp1251', 'Меч'),
+    ('Czech', 'cp1250', 'utf-8', 'Meč'), ('German', 'utf-8', 'cp1252', 'Größe')
+])
+def test_string_table(monkeypatch, tmp_path, lang, plugin_encoding, encoding,
+                      uni_str):
+    """The strings of Skyrim LE may be in the encoding of its plugins."""
+    monkeypatch.setattr(paths, 'pluginEncoding', plugin_encoding)
+    raw_str = uni_str.encode(encoding) + b'\x00'
+    strings_file = tmp_path / f'skyrim_{lang}.strings'
+    strings_file.write_bytes(
+        struct_pack('4I', 1, len(raw_str), 0xA1, 0) + raw_str)
+    string_table = StringTable()
+    string_table.loadFile(GPath(strings_file), Progress(), lang)
+    assert string_table == {0xA1: uni_str}
 
 # encode/decode dicts
 class TestSigToStr:

@@ -972,6 +972,7 @@ class GeneralPage(_AScrollablePage):
     """Houses settings that didn't fit anywhere else."""
     _all_encodings = {
         _(u'Automatic'): None,
+        _('Central European (Czech, Polish, Slovak, etc)'): 'cp1250',
         _(u'Chinese (Simplified)'): u'gbk',
         _(u'Chinese (Traditional)'): u'big5',
         _(u'Russian'): u'cp1251',
@@ -1100,7 +1101,9 @@ class GeneralPage(_AScrollablePage):
 
     @property
     def _current_encoding(self):
-        return self._encodings_reverse[bass.settings[u'bash.pluginEncoding']]
+        # a newer version may have set one that we don't know
+        return self._encodings_reverse.get(
+            bass.settings['bash.pluginEncoding'], _('Automatic'))
 
     def _on_global_menu(self, menu_label: str):
         new_gm_state = self._global_menu_options[menu_label]
