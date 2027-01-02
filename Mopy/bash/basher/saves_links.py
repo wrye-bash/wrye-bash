@@ -34,9 +34,8 @@ from .dialogs import ImportFaceDialog
 from .. import balt, bass, bolt, bosh, bush, env, initialization, load_order
 from ..balt import AppendableLink, CheckLink, ChoiceLink, EnabledLink, \
     ItemLink, Link, OneItemLink, SeparatorLink
-from ..bolt import RefrIn, SubProgress, RefrData
+from ..bolt import RefrIn, SubProgress, RefrData, sig_to_str
 from ..bosh import _saves, faces, ACosave, PluggyCosave, xSECosave
-from ..brec import ShortFidWriteContext
 from ..exception import ArgumentError, BoltError, ModError
 from ..gui import BusyCursor, FileSave, askText, showError, askYes, showOk, \
     BmpFromStream
@@ -427,16 +426,14 @@ class Save_EditCreatedData(balt.ListEditorData):
         name_nameRecords = self.name_nameRecords = {}
         self.enchantments = {}
         #--Parse records and get into name_nameRecords
-        with ShortFidWriteContext(): # needed for the getSize below
-            for rfid, record in saveFile.created.items():
-                if record._rec_sig == b'ENCH':
-                    self.enchantments[record.fid] = record.getTypeCopy()
-                elif record._rec_sig in types_set:
-                    record = record.getTypeCopy()
-                    if not (record_full := record.full): continue
-                    record.getSize() #--Since type copy makes it changed.
-                    saveFile.created[rfid] = record
-                    name_nameRecords.setdefault(record_full, []).append(record)
+        for rfid, record in saveFile.created.items():
+            if record._rec_sig == b'ENCH':
+                self.enchantments[record.fid] = record.getTypeCopy()
+            elif record._rec_sig in types_set:
+                record = record.getTypeCopy()
+                if not (record_full := record.full): continue
+                saveFile.created[rfid] = record
+                name_nameRecords.setdefault(record_full, []).append(record)
         super().__init__(parent)
 
     def getItemList(self):
@@ -472,7 +469,7 @@ class Save_EditCreatedData(balt.ListEditorData):
             buff.append('\n' + _('Enchantment:'))
             record = self.enchantments[record.enchantment].getTypeCopy()
         #--Magic effects
-        if rsig in (b'ALCH', b'SPEL', b'ENCH'):
+        if record.rec_sig in (b'ALCH', b'SPEL', b'ENCH'):
             buff.append(record.getEffectsSummary())
         #--Done
         return '\n'.join(buff)
@@ -500,14 +497,12 @@ class Save_EditCreatedData(balt.ListEditorData):
         else:
             self._changed = False #--Allows graceful effort if close fails.
             count = 0
-            with ShortFidWriteContext(): # needed for the getSize below
-                for newName, recs in self.name_nameRecords.items():
-                    if newName == recs[0].full: continue # not renamed
-                    for record in recs:
-                        record.full = newName
-                        record.setChanged()
-                        record.getSize()
-                    count += 1
+            for newName, recs in self.name_nameRecords.items():
+                if newName == recs[0].full: continue # not renamed
+                for record in recs:
+                    record.full = newName
+                    record.setChanged()
+                count += 1
             self.saveFile.safeSave()
             msg = _('Names modified: %(num_names_changed)d.') % {
                 'num_names_changed': count}
@@ -619,7 +614,7 @@ class Save_Move(ChoiceLink):
         self.copyMode = copyMode
         self._help_str = (_('Copy the selected saves to %(save_profile)s.')
                           if copyMode else
-                          _('Copy the selected saves to %(save_profile)s.'))
+                          _('Move the selected saves to %(save_profile)s.'))
 
     @property
     def _choices(self):
@@ -772,7 +767,6 @@ class Save_ReweighPotions(OneItemLink):
                 if record._rec_sig == b'ALCH':
                     record = record.getTypeCopy()
                     record.weight = newWeight
-                    record.getSize()
                     saveFile.created[rfid] = record
                     count += 1
             if count:
@@ -859,9 +853,8 @@ class Save_Unbloat(OneItemLink):
             return
         msg = [_('Remove savegame bloating?')]
         if createdCounts:
-            for (created_item_rec_type, rec_full), count_ in sorted(
-                    createdCounts.items()):
-                msg.append(f'  {created_item_rec_type} {rec_full}: {count_}')
+            for (rec_sig, rec_full), count_ in sorted(createdCounts.items()):
+                msg.append(f'  {sig_to_str(rec_sig)} {rec_full}: {count_}')
         if nullRefCount:
             msg.append('  ' + _('Null Reference Objects: %(num_ref_objs)d') % {
                 'num_ref_objs': nullRefCount})

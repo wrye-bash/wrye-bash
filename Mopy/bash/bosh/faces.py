@@ -124,7 +124,7 @@ class PCFaces(object):
             for a in PCFaces.PCFace.set_from_npc:
                 setattr(face, a, getattr(npc, a))
             face.gender = (0,1)[npc.npc_flags.npc_female]
-            face.pcName = npc.full
+            face.pcName = npc.full or '' # may have no name
             #--Changed NPC Record
             PCFaces.save_getChangedNpc(saveFile, rfid, face)
         playerFace = PCFaces.save_getPlayerFace(saveFile)
@@ -234,7 +234,6 @@ class PCFaces(object):
         if face.attributes: npc.attributes = face.attributes
         if face.npc_class: npc.npc_class = face.npc_class
         npc.setChanged()
-        npc.getSize()
         #--Change record?
         changeRecord = saveFile.get_npc(npc_int_fid := npc.fid)
         if changeRecord is None: return
@@ -272,7 +271,8 @@ class PCFaces(object):
         def buffPackRef(oldFid,doPack=True):
             newFid = oldFid and masterMap(oldFid, None)
             if newFid and doPack:
-                newRef = saveFile.getIref(newFid.short_fid)
+                mod_dex = saveFile._masters.index(newFid.mod_fn)
+                newRef = saveFile.getIref(mod_dex << 24 | newFid.object_dex)
                 pack_int(buff, newRef)
             else:
                 buff.seek(4,1)
@@ -300,7 +300,7 @@ class PCFaces(object):
             buff.seek(1,1)
         #--Name?
         name_size = len(saveFile.header.pcName.raw) + 2
-        if pcf_flags.pcf_name:
+        if pcf_flags.pcf_name and face.pcName:
             postName = buff.getvalue()[buff.tell() + name_size:]
             saveFile.header.pcName = DecodedStr.from_unicode(face.pcName)
             pack_bzstr8(buff, saveFile.header.pcName.raw)
@@ -312,12 +312,13 @@ class PCFaces(object):
         #--Class?
         if pcf_flags.pcf_class and face.npc_class:
             pos = buff.tell()
-            newClass = masterMap(face.npc_class)
-            oldClass = saveFile.fids[struct_unpack(u'I', buff.read(4))[0]]
-            customClass = saveFile.getIref(0x22843)
-            if customClass not in (newClass.short_fid, oldClass):
+            oldClass = saveFile.fids[struct_unpack('I', buff.read(4))[0]]
+            custom_class = 0x22843 # each save has its own - leave them alone
+            new_class = masterMap(face.npc_class, None)
+            if oldClass != custom_class and \
+                    new_class != bush.game.master_fid(custom_class):
                 buff.seek(pos)
-                buffPackRef(newClass)
+                buffPackRef(face.npc_class)
         newData = buff.getvalue()
         saveFile.fid_recNum[0x14] = (*oldRecord[:-1], newData)
         #--Player NPC
@@ -327,9 +328,9 @@ class PCFaces(object):
             npc.acbs.npc_flags.npc_female = face.gender
         #--Stats
         if pcf_flags.pcf_stats and npc.acbs:
-            npc.acbs.level_offset = face.level_offset
-            npc.acbs.base_spell = face.base_spell
-            npc.acbs.fatigue = face.fatigue
+            for att in ('level_offset', 'base_spell', 'fatigue'):
+                if (face_val := getattr(face, att)) is not None: # no ACBS
+                    setattr(npc.acbs, att, face_val)
             npc.attributes = face.attributes
             npc.skills = face.skills
             npc.health = face.health
@@ -384,8 +385,9 @@ class PCFaces(object):
                 if isinstance(npc_val, FormId):
                     npc_val = npc_val.short_fid # saves code uses the ints...
                 setattr(face, att, npc_val)
-            face.gender = npc.npc_flags.npc_female
-            face.pcName = npc.full
+            # The faces we were adding to plugins since 312 have no ACBS
+            face.gender = bool(npc.npc_flags and npc.npc_flags.npc_female)
+            face.pcName = npc.full or '' # may have no name
             faces[face.eid] = face
         return faces
 
@@ -420,11 +422,17 @@ class PCFaces(object):
         npc.npc_class = masterMap(face.npc_class, #--Default to Acrobat
                                   bush.game.master_fid(0x237a8))
         PCFaces._set_npc_attrs(npc, face, masterMap)
-        #--Stats
+        #--AI data and stats - set them all, if any is None we don't dump AIDT
+        # and ACBS
+        npc.ai_aggression = 5
+        npc.ai_confidence = npc.ai_energy_level = npc.ai_responsibility = 50
+        npc.ai_service_flags = npc.ai_train_skill = npc.ai_train_level = 0
+        npc.ai_unused = null2
         npc.level_offset = face.level_offset
         npc.base_spell = face.base_spell
         npc.fatigue = face.fatigue
-        if face.skills: npc.skills = face.skills
+        npc.barter_gold = npc.calc_min_level = npc.calc_max_level = 0
+        npc.skills = face.skills or [0] * 21
         if face.health:
             npc.health = face.health
             npc.unused2 = face.unused2
@@ -432,7 +440,7 @@ class PCFaces(object):
             # Still have to set the defaults or we blow up in MelLists
             npc.health = 0
             npc.unused2 = b'\x00\x00'
-        if face.attributes: npc.attributes = face.attributes
+        npc.attributes = face.attributes or [0] * 8
         #--Save
         modFile.safeSave()
         return npc

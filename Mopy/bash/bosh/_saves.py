@@ -372,6 +372,7 @@ class SaveFile(object):
             progress(0.1,_(u'Writing created.'))
             _pack('I', len(self.created))
             for record in self.created.values():
+                record.getSize() # packs the data of those we changed
                 record.dump(out)
             #--Pre-records
             out.write(self.preRecords)
@@ -639,8 +640,8 @@ class SaveFile(object):
         """Get NPC with specified fid - if no fid is passed get Player record.
         """
         try:
-            rec_kind, recFlags, version, data = self.fid_recNum.get(pc_fid)
-        except ValueError: # Unpacking None
+            _rec_kind, recFlags, version, data = self.fid_recNum[pc_fid]
+        except KeyError:
             return None
         npc = SreNPC(recFlags, data)
         return npc, version
@@ -758,7 +759,6 @@ class SaveEnchantments(_SaveData):
         for rfid, record in self.saveFile.created.items():
             if record._rec_sig == b'ENCH':
                 record = record.getTypeCopy()
-                record.getSize() #--Since type copy makes it changed.
                 self.saveFile.created[rfid] = record
                 self.createdEnchantments.append(record)
 
@@ -773,7 +773,6 @@ class SaveEnchantments(_SaveData):
                 if record.enchantment_cost == charge_over_uses: continue
                 record.enchantment_cost = charge_over_uses
                 record.setChanged()
-                record.getSize()
                 count += 1
         self.saveFile.safeSave()
 
@@ -789,6 +788,13 @@ class Save_NPCEdits(_SaveData):
         pc_fid = 7
         npc, version = self.saveFile.get_npc()
         npc.full = newName.raw
+        # The ACHR record has the name too - we look up the face data by it
+        old_bzstr, new_bzstr = (b'%c%b\x00' % (len(n.raw) + 1, n.raw) for n in
+                                (self.saveFile.header.pcName, newName))
+        *achr_atts, achr_data = self.saveFile.fid_recNum.get(0x14, (b'',))
+        if achr_data.count(old_bzstr) == 1: # else we can't tell which it is
+            self.saveFile.fid_recNum[0x14] = (
+                *achr_atts, achr_data.replace(old_bzstr, new_bzstr))
         self.saveFile.header.pcName = newName
         self.saveFile.fid_recNum[pc_fid] = npc.getTuple(version)
         self.saveFile.safeSave()

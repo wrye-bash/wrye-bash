@@ -23,6 +23,7 @@
 import io
 import struct
 import zlib
+from types import SimpleNamespace
 
 import pytest
 
@@ -30,10 +31,11 @@ from .. import get_meta_value, iter_games, iter_resources, \
     resource_to_unique_display_name, set_game
 from ... import bush, paths
 from ...bolt import FNDict, LogFile, Rounder
+from ...bosh import SaveInfo
 from ...bosh.cosaves import PluggyCosave, _CosaveStr, _get_xse_chunk, \
     _Remappable, _xSEChunk, _xSEChunkPLGN, _xSEHeader, _xSEModListChunk, \
     get_cosave_types, xSECosave
-from ...paths import FName
+from ...paths import FName, GPath
 from ...wbtemp import TempFile
 
 # Helper functions ------------------------------------------------------------
@@ -323,11 +325,12 @@ _str1, _str2 = (struct.pack('<H', len(s)) + s for s in (
     (b'MODS', 0, b'\x02' + _str1 + _str2, 0),
     (b'PLGN', 0, b'\x02\0\0' + _str1 + b'\xfe\x07\0' + _str2, 0),
     (b'STVR', 1, struct.pack('<BI', 1, 2) + _str1, 0),
-    (b'\x81\xe9ab', 1, b'Any data', 0)])
+    (b'\x90abc', 1, b'Any data', 0)])
 def test_keep_all_bytes(monkeypatch, sig, version, chunk_data, parent_sig):
     """The strings may be in any encoding - we must dump the bytes we read."""
     monkeypatch.setattr(paths, 'pluginEncoding', 'cp932') # multibyte
-    raw_chunk = sig + struct.pack('<II', version, len(chunk_data)) + chunk_data
+    raw_chunk = sig[::-1] + struct.pack( # the signatures are reversed
+        '<II', version, len(chunk_data)) + chunk_data
     chunk = _get_xse_chunk(parent_sig, io.BytesIO(raw_chunk))
     chunk.write_chunk(out := io.BytesIO())
     assert out.getvalue() == raw_chunk
@@ -354,7 +357,7 @@ class TestPluggyCosave(ATestACosave):
     _cosv_type = PluggyCosave
 
     @pytest.mark.parametrize('encoding, old_name, new_name', [
-        ('cp1252', 'Café.esp', 'Été.esp'), ('cp1251', 'Мод.esp', 'Новый.esp'),
+        ('cp1252', 'Café.esp', 'Été.esp'), ('cp1251', 'Имя.esp', 'Новый.esp'),
         (None, 'A.esp', 'Été.esp')])
     def test_rename_master(self, monkeypatch, encoding, old_name, new_name):
         """Renaming a master changes nothing but its name - and the checksum,
@@ -373,5 +376,31 @@ class TestPluggyCosave(ATestACosave):
                 cosave.write_cosave_safe()
                 with open(cosave_path, 'rb') as ins:
                     assert ins.read() == _pluggy_cosave(*masters, new)
+
+def test_cosave_in_use():
+    """If we can't write a cosave don't write the save either - the two would
+    not agree, and a second try would swap two masters back in the save."""
+    def _in_use(): raise PermissionError
+    save_info = SimpleNamespace(abs_path=GPath(__file__), header=None,
+        _co_saves={PluggyCosave: SimpleNamespace(write_cosave_safe=_in_use)})
+    a, b = FName('A.esp'), FName('B.esp')
+    with pytest.raises(PermissionError): # AttributeError if we use the header
+        SaveInfo.write_masters(save_info, {a: b, b: a})
+
+_bad_sos = (struct.pack('<I2H5I', 1, 21, 4, 1, 1, 0x534F53, 1, 0) + b'ATAD' +
+            struct.pack('<2I', 4, 9) + b'300004 x ') # x plugins
+@pytest.mark.parametrize('cosave_type, cosave_data', [
+    pytest.param(PluggyCosave, b'', id='empty'),
+    pytest.param(xSECosave, _bad_sos, id='not a number')])
+def test_damaged_cosave(monkeypatch, cosave_type, cosave_data):
+    """Mark the cosaves we can't read as deleted, whatever the error - if we
+    raise we can't rename the masters of their save anymore."""
+    monkeypatch.setattr(_xSEHeader, 'savefile_tag',
+                        _xSEHeader.savefile_tag[:0])
+    with TempFile(bolt_path=True) as cosave_path:
+        with open(cosave_path, 'wb') as out: out.write(cosave_data)
+        cosave = cosave_type(cosave_path)
+        cosave.write_cosave_safe()
+        assert cosave._deleted
 
 # TODO(inf) Gather some pluggy cosaves and expand this

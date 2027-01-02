@@ -36,19 +36,19 @@ from typing import get_type_hints
 from zlib import crc32
 
 from .. import paths
-from ..bolt import AFile, DelFile, FNDict, deprint, \
+from ..bolt import AFile, DecodedStr, DelFile, FNDict, deprint, \
     pack_4s, pack_byte, pack_double, pack_float, pack_int, pack_int_signed, \
     pack_short, struct_error, struct_pack, struct_unpack, unpack_4s, \
     unpack_byte, unpack_double, unpack_float, unpack_int, unpack_int_signed, \
     unpack_short, unpack_spaced_string, unpack_str16, unpack_str32
+from ..brec import decode_master
 from ..exception import BoltError, CosaveError, InvalidCosaveError, \
     UnsupportedCosaveError, FileError
-from ..paths import decoder, encoder, GPath, Path
+from ..paths import decoder, GPath, Path
 
-# TODO(inf) All the chunk_length stuff needs to be reworked: first encode all
-#  unicode strings, then measure the length of the byte sequence, then dump.
-#  This then also means we can drop all the *_length methods entirely - nice
-#  bit of refactoring
+# TODO(inf) All the chunk_length stuff needs to be reworked: first dump to a
+#  byte sequence, then measure its length. This then also means we can drop all
+#  the *_length methods entirely - nice bit of refactoring
 
 #------------------------------------------------------------------------------
 # Utilities
@@ -58,19 +58,16 @@ class _CosaveStr(bytes):
     give others, and not as many as it has characters."""
     __slots__ = ()
 
-    def __str__(self):
-        """Most are names of plugins, so decode as the save header does, else
-        we don't find the masters we rename."""
+    def __str__(self): # for the names of plugins see decode_master
         return self.decode('ascii') if self.isascii() else decoder(self,
-            paths.pluginEncoding, avoidEncodings=('utf8', 'utf-8'))
+            paths.pluginEncoding or 'cp1252', ('utf8', 'utf-8'))
 
     def __format__(self, format_spec): # used in the log
         return format(str(self), format_spec)
 
     @classmethod
     def from_unicode(cls, uni_str: str):
-        return cls(encoder(uni_str, firstEncoding=paths.pluginEncoding or
-                                                  'cp1252'))
+        return cls(DecodedStr.from_unicode(uni_str).raw)
 
 # The signatures - the xSE plugins may define any, so keep all the bytes
 def _sig_decode(byte_str: bytes) -> str: return byte_str.decode('latin-1')
@@ -323,7 +320,8 @@ class _xSEModListChunk(_xSEChunk, _Dumpable, _Remappable):
             log(f'    - {mod_name}')
 
     def remap_plugins(self, fnmod_rename):
-        self.mod_names = [fnmod_rename.get(str(x), x) for x in self.mod_names]
+        self.mod_names = [fnmod_rename.get(decode_master(x), x) for x in
+                          self.mod_names]
 
 class _xSEChunkARVR(_xSEChunk, _Dumpable):
     """An ARVR (Array Variable) chunk. Only available in OBSE and NVSE. See
@@ -690,7 +688,7 @@ class _xSEChunkPLGN(_xSEChunk, _Dumpable, _Remappable):
                     f'{self.mod_name}')
 
         def remap_plugins(self, fnmod_rename):
-            self.mod_name = fnmod_rename.get(str(self.mod_name),
+            self.mod_name = fnmod_rename.get(decode_master(self.mod_name),
                                              self.mod_name)
 
     def __init__(self, ins, chunk_type):
@@ -901,8 +899,8 @@ class _PluggyPluginBlock(_PluggyBlock, _Remappable):
             _pack_cosave_str32(out, self.plugin_name)
 
         def remap_plugins(self, fnmod_rename):
-            self.plugin_name = fnmod_rename.get(str(self.plugin_name),
-                                                self.plugin_name)
+            self.plugin_name = fnmod_rename.get(
+                decode_master(self.plugin_name), self.plugin_name)
 
         def dump_to_log(self, log, save_masters_):
             log(f'    {self.pluggy_id:02X} | {self.game_id:02X} | '
@@ -1463,7 +1461,8 @@ class ACosave(_Dumpable, _Remappable, DelFile, AFile):
                     self._read_cosave_header(ins)
                     self._read_cosave_body(ins, light)
                 self._loading_state = target_state
-            except struct_error as e:
+            except (struct_error, ValueError, RuntimeError) as e:
+                # It was cut, or has some data we can't decode
                 raise CosaveError(self.abs_path.tail,
                                   f'Failed to read cosave: {e!r}')
 
@@ -1621,10 +1620,10 @@ class xSECosave(ACosave):
         xse_chunks = self._get_xse_plugin().chunks
         first_chunk = xse_chunks[0]
         if isinstance(first_chunk, _xSEChunkPLGN):
-            return [str(mod_entry.mod_name) for mod_entry in
+            return [decode_master(mod_entry.mod_name) for mod_entry in
                     first_chunk.mod_entries]
         elif isinstance(first_chunk, _xSEChunkMODS):
-            return [*map(str, first_chunk.mod_names)]
+            return [*map(decode_master, first_chunk.mod_names)]
         raise InvalidCosaveError(self.abs_path.tail,
             u'First chunk was not PLGN or MODS chunk.')
 
@@ -1722,7 +1721,9 @@ class PluggyCosave(ACosave):
             # The Pluggy file format requires reading a file twice: once all
             # but the last 12 bytes, which is used for reading the header and
             # chunks, and once all but the last 4 bytes, for a CRC check.
-            total_size = self.abs_path.psize
+            if (total_size := self.abs_path.psize) < 12:
+                raise InvalidCosaveError(self.abs_path.tail,
+                    f'The file is too short ({total_size} bytes).')
             with self.abs_path.open(u'rb') as ins:
                 # This is what we'll read the header and chunks from later.
                 buffered_data = ins.read(total_size - 12)
@@ -1752,7 +1753,7 @@ class PluggyCosave(ACosave):
                 ins = io.BytesIO(buffered_data)
                 self._read_cosave_header(ins)
                 self._read_cosave_body(ins, light)
-            except struct_error as e:
+            except (struct_error, ValueError, RuntimeError) as e:
                 raise CosaveError(self.abs_path.tail,
                     f'Failed to read cosave: {e!r}')
             self._loading_state = target_state
@@ -1799,7 +1800,8 @@ class PluggyCosave(ACosave):
         if first_block.record_type != 0:
             raise InvalidCosaveError(self.abs_path.tail,
                 u'First Pluggy block is not the plugin block.')
-        return [str(plugin.plugin_name) for plugin in first_block.plugins]
+        return [decode_master(plugin.plugin_name) for plugin in
+                first_block.plugins]
 
     @_read_cos(light=True)
     def has_accurate_master_list(self): # never used in code - keep it that way

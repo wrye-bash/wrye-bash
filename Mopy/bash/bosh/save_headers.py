@@ -941,6 +941,9 @@ class MorrowindSaveHeader(SaveFileHeader):
         # TODO(inf) A bit ugly, this is not a mod - maybe move readHeader out?
         from . import modInfos
         save_info = modInfos.get_update_info(self._save_info.abs_path)
+        # We get False if the save is broken, and None for a plugin
+        if not save_info or save_info.header.pc_curr_health is None:
+            raise SaveHeaderError(f'Failed to read {self._save_info.abs_path}')
         ##: Figure out where some more of these are (e.g. level)
         self.header_size = save_info.header.header.blob_size
         self.pcName = remove_newlines(save_info.header.pc_name)

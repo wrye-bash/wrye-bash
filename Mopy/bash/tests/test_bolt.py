@@ -21,11 +21,13 @@
 #
 # =============================================================================
 import copy
+import io
 
 import pytest
 
 from ..bolt import CIstr, DefaultFNDict, DefaultLowerDict, FNDict, \
-    LooseVersion, LowerDict, OrderedLowerDict, Rounder, SigToStr, StrToSig
+    LooseVersion, LowerDict, OrderedLowerDict, Rounder, SigToStr, StrToSig, \
+    struct_error, unpack_spaced_string
 from ..env import os_name
 from ..paths import getbestencoding, decoder, encoder, FName, GPath, \
     GPath_no_norm, Path, encode_complex_string, truncate_encoded
@@ -194,6 +196,13 @@ def test_decoder_encode_roundtrip():
     for s in (u'警告', u'Warning', u'Warnung', u'Äpfel', u'Attenzione',
               u'Atenção', u'Внимание'):
         assert decoder(encoder(s)) == s
+
+def test_unpack_spaced_string():
+    """A string that is not terminated means that the file was cut - we must
+    not wait for the space for ever."""
+    ins = io.BytesIO(b'Some\x07Mod.esp Other')
+    assert unpack_spaced_string(ins) == b'Some Mod.esp'
+    with pytest.raises(struct_error): unpack_spaced_string(ins)
 
 # encode/decode dicts
 class TestSigToStr:

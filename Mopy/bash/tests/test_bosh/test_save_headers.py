@@ -27,9 +27,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from ... import paths, plugin_types
+from ... import bosh, paths, plugin_types
 from ...bolt import DecodedStr
-from ...bosh.save_headers import OblivionSaveHeader, StarfieldSaveHeader
+from ...bosh.save_headers import MorrowindSaveHeader, OblivionSaveHeader, \
+    StarfieldSaveHeader
 from ...exception import SaveHeaderError
 from ...game import _SFPluginFlag
 from ...paths import FName
@@ -163,6 +164,17 @@ def test_bcps_broken_chunk():
     with pytest.raises(SaveHeaderError, match='ZLIB error while '
                        'decompressing zlib-compressed header'):
         _read_header(container[:len(container) // 2])
+
+def test_morrowind_broken_save(monkeypatch):
+    """The ones we can't load, or that have no data of the player, must raise
+    the error that marks them as corrupted - else we don't boot."""
+    save_path = SimpleNamespace(abs_path='Save1.ess')
+    a_plugin = SimpleNamespace(header=SimpleNamespace(pc_curr_health=None))
+    for mod_info in (False, a_plugin):
+        monkeypatch.setattr(bosh, 'modInfos', SimpleNamespace(
+            get_update_info=lambda _path: mod_info))
+        with pytest.raises(SaveHeaderError, match='Save1.ess'):
+            MorrowindSaveHeader(save_path, ins=io.BytesIO())
 
 # Keeping the bytes of the strings --------------------------------------------
 def _bzstr8(bstr: bytes):

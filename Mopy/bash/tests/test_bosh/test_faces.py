@@ -29,7 +29,7 @@ import pytest
 from .. import set_game
 from ... import bush
 from ...bolt import DecodedStr, FName
-from ...bosh._saves import SaveFile, SreNPC
+from ...bosh._saves import Save_NPCEdits, SaveFile, SreNPC
 from ...bosh.faces import PCFaces
 from ...brec import FormId, RecHeader
 # The tests set up every game - RecordType.sig_to_class[b'NPC_'] is the class
@@ -100,3 +100,57 @@ def test_import_name(pc_name, face_name):
     _import_face(save_file, face, 'pcf_name', 'pcf_class')
     assert save_file.header.pcName.raw == face_name
     assert save_file.fid_recNum[0x14][-1] == _achr(face_name)
+
+def test_import_no_name():
+    """An NPC of a plugin may have no name - then keep that of the player."""
+    face = PCFaces.save_getPlayerFace(_save_file(b'Al'))
+    face.pcName = ''
+    _import_face(save_file := _save_file(b'Bob'), face, 'pcf_name')
+    assert save_file.header.pcName.raw == b'Bob'
+    assert save_file.fid_recNum[0x14][-1] == _achr(b'Bob')
+
+def test_rename_player(monkeypatch):
+    """Renaming the player renames them in the ACHR record too, else we would
+    not find the face data anymore."""
+    monkeypatch.setattr(Save_NPCEdits, '_load_save', lambda self: None)
+    monkeypatch.setattr(SaveFile, 'safeSave', lambda self: None)
+    npc_edits = Save_NPCEdits(SimpleNamespace(header=SimpleNamespace()))
+    npc_edits.saveFile = save_file = _save_file(b'Zo\xeb')
+    for new_name, new_bytes in (('Hélène', b'H\xe9l\xe8ne'), ('Al', b'Al')):
+        npc_edits.renamePlayer(new_name)
+        assert save_file.fid_recNum[0x14][-1] == _achr(new_bytes)
+
+def test_get_npc():
+    """The NPCs created in game may have no change record."""
+    save_file = _save_file(b'Bob')
+    assert save_file.get_npc(0xFF000810) is None
+    assert save_file.get_npc()[1] == 125
+
+@pytest.mark.parametrize('save_class, face_class, new_class', [
+    pytest.param(0x237a8, 0x1000777, 0x2000777, id='of a mod'),
+    pytest.param(0x237a8, 0x22843, 0x237a8, id='custom class in the face'),
+    pytest.param(0x22843, 0x237a8, 0x22843, id='custom class in the save')])
+def test_import_fids(save_class, face_class, new_class):
+    """The FormIDs of a mod get the index the mod has in the save, and we
+    leave the custom classes where they are."""
+    face = PCFaces.save_getPlayerFace(_save_file(b'Bob'))
+    face.face_masters = [bush.game.master_file, FName('Mod.esp')]
+    face.race, face.hair, face.eye = 0x1000123, 0x1000124, 0x27307
+    face.npc_class = face_class
+    save_file = _save_file(b'Bob', save_class)
+    save_file._masters.append(FName('Other.esp'))
+    _import_face(save_file, face, 'pcf_race', 'pcf_hair', 'pcf_eye',
+                 'pcf_class')
+    new_face = PCFaces.save_getPlayerFace(save_file)
+    assert save_file._masters[2:] == ['Mod.esp']
+    assert (new_face.race, new_face.hair, new_face.eye, new_face.npc_class
+            ) == (0x2000123, 0x2000124, 0x27307, new_class)
+
+def test_custom_class_master_order():
+    """Oblivion.esm may not be the first master of the plugin of the face."""
+    face = PCFaces.save_getPlayerFace(_save_file(b'Bob'))
+    face.face_masters = [FName('Mod.esp'), bush.game.master_file]
+    face.race = face.hair = face.eye = None
+    face.npc_class = 0x1022843
+    _import_face(save_file := _save_file(b'Bob'), face, 'pcf_class')
+    assert PCFaces.save_getPlayerFace(save_file).npc_class == 0x237a8

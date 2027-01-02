@@ -1432,11 +1432,10 @@ def unpack_spaced_string(ins, replacement_char=b'\x07') -> bytes:
     std::stringstream to convert struct data into strings. Obviously that means
     a replacement character is needed for spaces, which is \x07 by default."""
     wip_string = []
-    while True:
-        next_char = ins.read(1)
-        if next_char == b' ': break
+    while next_char := ins.read(1):
+        if next_char == b' ': return b''.join(wip_string)
         wip_string.append(b' ' if next_char == replacement_char else next_char)
-    return b''.join(wip_string)
+    raise struct_error('No space at the end of the string') # end of file
 
 #------------------------------------------------------------------------------
 class DataTable(PickleDict):

@@ -45,7 +45,7 @@ from .cosaves import PluggyCosave, xSECosave, ACosave
 from .save_headers import get_save_header_type
 from .. import archives, bass, bolt, bush, env, load_order
 from ..bass import dirs, inisettings
-from ..bolt import AFile, AFileInfo, DataDict, FNDict, ListInfo, \
+from ..bolt import AFile, AFileInfo, DataDict, DecodedStr, FNDict, ListInfo, \
     OrderedLowerDict, RefrIn, RefrData, SubProgress, attrgetter_cache, \
     deprint, dict_sort, forward_compat_path_to_fn_list, struct_error, \
     top_level_files, classproperty
@@ -1466,20 +1466,25 @@ class SaveInfo(_WithMastersInfo):
         """Rewrites masters of existing save file and cosaves."""
         if not self.abs_path.exists():
             raise SaveFileError(self.abs_path.head, u'File does not exist.')
+        co_files = self._co_saves.values() if master_map else ()
+        for co_file in co_files: # if one is in use don't write the save either
+            co_file.write_cosave_safe()
         try:
-            self.header.remap_masters(master_map)
             with self.abs_path.replace_with_temp() as tmp_plugin:
                 with self.abs_path.open('rb') as ins:
+                    self.header.remap_masters(master_map)
                     with open(tmp_plugin, 'wb') as out:
                         self.header.write_header(ins, out)
         except Exception: # f.i. some other program has it open
             # drop the new names, or the next call would write them too
             if self.abs_path.exists(): self.readHeader()
             raise
-        if master_map:
-            for co_file in self._co_saves.values():
-                co_file.remap_plugins(master_map)
-                co_file.write_cosave_safe()
+        # pass the bytes we wrote to the save - encoding may give others
+        master_map = {k: DecodedStr(v, self.header.encode_master(v)) for k, v
+                      in master_map.items()}
+        for co_file in co_files:
+            co_file.remap_plugins(master_map)
+            co_file.write_cosave_safe()
 
     def get_cosave_tags(self):
         """Return strings expressing whether cosaves exist and are correct.
