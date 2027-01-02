@@ -820,8 +820,10 @@ class AFallout3GameInfo(PatchGame):
         b'LSCR': ('description',),
         b'MESG': ('description',),
         b'MGEF': ('description',),
-        ##: This one *might* be a FormID. How on earth do we handle this?
-        b'NOTE': ('note_contents',),
+        # The type tells if the contents are text or the FormID of a topic, so
+        # use a fused attribute to always carry them forward together
+        ##: That FormID *might* be from an inactive plugin, we don't check it
+        b'NOTE': (('note_type', 'note_contents'),),
         b'PERK': ('description',),
         # omit RACE - covered by R.Description
         b'TERM': ('description',),

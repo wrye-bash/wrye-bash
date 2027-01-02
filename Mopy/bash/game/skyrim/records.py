@@ -280,9 +280,8 @@ class MreHasEffects(MelRecord):
         """Return the school for this record as a single letter, based on its
         first effect (e.g. 'D' for a spell where the first effect belongs to
         the school of Destruction)."""
-        spell_effects = self.effects
-        if spell_effects:
-            first_effect = cached_mgfs[spell_effects[0].effect_formid]
+        if self.effects and (first_effect := cached_mgfs.get(
+                self.effects[0].effect_formid)):
             return _av_to_school[first_effect.magic_skill]
         return 'U' # default to 'U' (unknown)
 

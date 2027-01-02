@@ -114,7 +114,8 @@ class File_Duplicate(ItemLink):
             # we need to load_cache here - see _TabledInfo.__init__
             src = getattr(fileInfo, 'abs_path', to_duplicate) # DefaultIniInfo
             if inf := fileInfos.get_update_info(src, copy_from=fileInfo,
-                    dup_path=destDir.join(fn_dup), rd_def_ini=rd_def_ini):
+                    dup_path=destDir.join(fn_dup), rd_def_ini=rd_def_ini,
+                    exclude={'bp_split_parent'}): # the copy is not a BP part
                 ren_args.append((inf, fn_dup, destDir))
                 mod_previous[fn_dup] = to_duplicate
         if mod_previous or rd_def_ini:

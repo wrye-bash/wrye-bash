@@ -278,9 +278,10 @@ class MobObjects(_RecordsGrup, _HeadedGrup):
             record.getTypeCopy()
 
     def _sort_group(self):
-        """Sorts records by FormID - now eid order matters too for
-        isKeyedByEid records."""
-        self.id_records = dict(dict_sort(self.id_records))
+        """Sorts records by FormID - isKeyedByEid records with a NULL one have
+        their eid as key, so sort those by it."""
+        self.id_records = dict(dict_sort(self.id_records, key_f=lambda k: (
+            (k.dump(), '') if isinstance(k, FormId) else (0, k or ''))))
 
     def _dump_group(self, out):
         for record in self.id_records.values():

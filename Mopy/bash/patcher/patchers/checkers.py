@@ -128,7 +128,7 @@ class ContentsCheckerPatcher(_Checker):
                             # we need to keep going, there may be more invalid
                             # entries for this record.
                             id_removed[rid].append(entry_fid)
-                            id_eid[rid] = record.eid
+                            id_eid[rid] = record.eid or rid
                     # Check if after filtering using the code above, our two
                     # lists have diverged and, if so, keep the changed record
                     if len(new_entries) != len(current_entries):
@@ -137,7 +137,9 @@ class ContentsCheckerPatcher(_Checker):
                 # Log the result if we removed at least one entry
                 if id_removed:
                     log(f'\n=== {sig_to_str(rec_type)}')
-                    for contId in sorted(id_removed):
+                    # keys may be the eid, see MreRecord.group_key
+                    for contId in sorted(id_removed, key=lambda k: (
+                            isinstance(k, FormId), k or '')):
                         log(f'* {id_eid[contId]}')
                         for removedId in sorted(id_removed[contId]):
                             log(f'  . {removedId.mod_fn}: '
@@ -164,7 +166,7 @@ class RaceCheckerPatcher(_Checker): # patcher_order 40 to run after Tweak Races
                 prev_eyes = race.eyes[:]
                 race.eyes.sort(key=lambda x: eyeNames.get(x) or '')
                 if race.hairs != prev_hairs or race.eyes != prev_eyes:
-                    racesSorted.append(race.eid)
+                    racesSorted.append(race.eid or f'{rid}')
                     keep(rid, race)
         log.setHeader(f'= {self._patcher_name}')
         log(f'\n=== {_("Eyes/Hair Sorted")}')
@@ -299,8 +301,9 @@ class TimescaleCheckerPatcher(_Checker):
         # timescale is identical to the default timescale
         if final_timescale is None:
             final_timescale = def_timescale
-        if final_timescale == def_timescale:
-            # Nothing to do, all grasses will have a matching wave period
+        if final_timescale in (def_timescale, 0):
+            # Nothing to do, all grasses will have a matching wave period - or
+            # time stands still, so there is nothing to match
             return
         keep = self.patchFile.getKeeper()
         grasses_changed = Counter()

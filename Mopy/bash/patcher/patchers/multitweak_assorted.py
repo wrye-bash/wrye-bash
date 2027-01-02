@@ -741,7 +741,7 @@ class AssortedTweak_SEFFIcon(CustomChoiceTweak):
 
     def wants_record(self, record):
         return (record.eid == 'SEFF' and # check the (decoded) EDID
-                record.iconPath.lower() != self.chosen_icon)
+                (record.iconPath or '').lower() != self.chosen_icon)
 
     def tweak_record(self, record):
         record.iconPath = self.chosen_icon

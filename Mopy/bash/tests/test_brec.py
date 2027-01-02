@@ -20,13 +20,16 @@
 #  https://github.com/wrye-bash
 #
 # =============================================================================
-"""Tests for the records - only the headers for now."""
+"""Tests for the records - mostly the headers for now."""
 import io
+from types import SimpleNamespace
 
 from .. import bass
 from ..bolt import struct_pack, structs_cache
-from ..brec import ZERO_FID, ModReader, RecHeader, RecordHeader, unpack_header
+from ..brec import ZERO_FID, FormId, MelRecord, MobObjects, ModReader, \
+    MreRecord, RecHeader, RecordHeader, ShortFidWriteContext, unpack_header
 from ..game.oblivion.records import MreTes4
+from ..game.skyrim.records import MreDobj
 from ..paths import GPath
 
 def test_edit_plugin_header(monkeypatch, tmp_path):
@@ -68,3 +71,32 @@ def test_morrowind_record_header(monkeypatch):
     assert rec_header.flags1 == 0x2400
     assert rec_header.fid.is_null()
     assert rec_header.pack_head() == raw_header
+
+def test_record_attributes():
+    """The records need the attributes of MreRecord, f.i. data has their bytes,
+    so the elements can't use those."""
+    record_classes = [MelRecord]
+    for rec_class in record_classes: # of all games
+        record_classes.extend(rec_class.__subclasses__())
+        if rec_class.melSet:
+            assert not {*MreRecord.__slots__} & {
+                *rec_class.melSet.getSlotsUsed()}, rec_class
+
+def test_dump_dobj():
+    """MelExtra wraps an element that is a wrapper itself there."""
+    raw_dnam = b'ABCD\x01\0\0\0PCMD\x02\0\0\0junk'
+    mel_dnam = MreDobj.melSet.loaders[b'DNAM']
+    dobj = SimpleNamespace(default_objects=[])
+    with ModReader('test.esp', io.BytesIO(raw_dnam)) as ins:
+        mel_dnam.load_mel(dobj, ins, b'DNAM', len(raw_dnam))
+    with ShortFidWriteContext():
+        mel_dnam.dumpData(dobj, out := io.BytesIO())
+    assert out.getvalue().endswith(raw_dnam)
+
+def test_sort_group():
+    """Those with a NULL FormID may have their eid as key, they go first."""
+    keys = [None, 'fA', 'sB', FormId(0x800), FormId(0x801)]
+    group = SimpleNamespace(id_records=dict.fromkeys(reversed(keys)))
+    with ShortFidWriteContext():
+        MobObjects._sort_group(group)
+    assert [*group.id_records] == keys

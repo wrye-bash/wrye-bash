@@ -623,8 +623,9 @@ class _ListsMergerPanel(_ChoiceMenuMixin, _ListPatcherPanel, ListMergerConfig):
             def _check(self): return self._text in choiceSet
             def Execute(self):
                 item = curr[lb_index]
-                choice_set = choices[item]
-                choice_set ^= {choice := choice_menu[self._index]}
+                choice = choice_menu[self._index]
+                # make a new set - the old one belongs to the saved config
+                choices[item] = choice_set = choices[item] ^ {choice}
                 if choice != 'Auto':
                     choice_set.discard('Auto')
                 elif 'Auto' in choice_set:

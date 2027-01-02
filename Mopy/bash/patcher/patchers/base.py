@@ -144,7 +144,7 @@ class MultiTweaker(ScanPatcher):
                                     traceback=True)
                             continue
                         keep(rid, record)
-                        tweak_counter[p_tweak][rid.mod_fn] += 1
+                        tweak_counter[p_tweak][record.fid.mod_fn] += 1
         # We're done with all tweaks, give them a chance to clean up and do any
         # finishing touches (e.g. creating records for GMST tweaks), then log
         for tweak in self.enabled_tweaks:

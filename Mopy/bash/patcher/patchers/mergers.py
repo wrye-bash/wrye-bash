@@ -270,7 +270,7 @@ class _AMerger(ImportPatcher):
                 if wip_entries != old_entries:
                     setattr(record, sr_attr, wip_entries)
                     keep(rid, record)
-                    mod_count[rid.mod_fn] += 1
+                    mod_count[record.fid.mod_fn] += 1
         self._patchLog(log,mod_count)
 
 #------------------------------------------------------------------------------
@@ -425,7 +425,8 @@ class ImportActorsAIPackagesPatcher(ImportPatcher):
             for rsig, block in srcFile.iter_tops(self._read_sigs):
                 mod_tops.add(rsig)
                 for rid, record in block.iter_present_records():
-                    tempData[rid] = record.ai_packages
+                    # copy the list, we edit it below and srcFile is cached
+                    tempData[rid] = record.ai_packages[:]
             for master in reversed(srcFile.fileInfo.masterNames):
                 if not (masterFile := self.patchFile.get_loaded_mod(master)):
                     continue # or break filter mods
@@ -550,7 +551,8 @@ class ImportActorsSpellsPatcher(ImportPatcher):
             for rsig, block in srcFile.iter_tops(self._actor_sigs):
                 mod_tops.add(rsig)
                 for rid, record in block.iter_present_records():
-                    tempData[rid] = record.spells
+                    # copy the list, we edit it below and srcFile is cached
+                    tempData[rid] = record.spells[:]
             for master in reversed(srcFile.fileInfo.masterNames):
                 if not (masterFile := self.patchFile.get_loaded_mod(master)):
                     continue # or break filter mods
@@ -654,7 +656,7 @@ class ImportActorsSpellsPatcher(ImportPatcher):
                 key=lambda s: (load_order.cached_lo_index(s.mod_fn), s.object_dex))
             if spel_type:
                 # Second pass: sort LVSP after SPEL
-                spells_ret.sort(key=lambda s: spel_type[s] == b'LVSP')
+                spells_ret.sort(key=lambda s: spel_type.get(s) == b'LVSP')
             return spells_ret
         for top_grup_sig, block in self.patchFile.iter_tops(self._actor_sigs):
             for rid, record in block.id_records.items():
@@ -788,7 +790,7 @@ class AListsMerger(ListPatcher):
                 if keep(list_fid, stored_list):
                     self.patchFile.tops[list_type_sig].setRecord(
                         stored_lists[list_fid], do_copy=False)
-                    log(f'* {stored_list.eid}')
+                    log(f'* {stored_list.eid or list_fid}')
                     for merge_source in stored_list.mergeSources:
                         log(f'  * {self.annotate_plugin(merge_source, tags)}')
                 self._check_list(stored_list, log)
@@ -827,12 +829,13 @@ class AListsMerger(ListPatcher):
                     # more lists
                     if not stored_list.items:
                         empty_lists.append(sub_super)
-                    removed_empty_sublists.add(stored_lists[empty_list].eid)
+                    removed_empty_sublists.add(
+                        stored_lists[empty_list].eid or f'{empty_list}')
                     # We don't need to write out records where another mod has
                     # already removed the empty sublist - that would just make
                     # an ITPO
                     if old_entries != stored_list.entries:
-                        cleaned_lists.add(stored_list.eid)
+                        cleaned_lists.add(stored_list.eid or f'{sub_super}')
                         keep(sub_super, stored_list)
             log.setHeader('=== ' + _('Empty %(ll_label)s Sublists') % {
                 'll_label': sig_label[list_type_sig]})
@@ -1003,7 +1006,7 @@ class ImportRacesSpellsPatcher(ImportPatcher):
                                s not in race.spells)
             #--Changed
             if race.spells != orig_spells:
-                racesPatched.append(race.eid)
+                racesPatched.append(race.eid or f'{rfid}')
                 keep(rfid, race)
         #--Done
         log.setHeader(u'= ' + self._patcher_name)

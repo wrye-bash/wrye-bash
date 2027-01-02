@@ -2520,7 +2520,8 @@ class ModInfos(_AFileInfos):
             if rdata.is_rename: # rename in load order caches and properties
                 rget = rdata.renames.get
                 for mod_inf in self.values():
-                    if par := rget(mod_inf.get_table_prop('bp_split_parent')):
+                    if par := rget(FName(mod_inf.get_table_prop(
+                            'bp_split_parent'))):
                         mod_inf.set_table_prop('bp_split_parent', str(par))
                 wip_lo = [rget(x, x) for x in self._lo_wip]
             else:

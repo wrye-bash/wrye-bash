@@ -458,8 +458,11 @@ class PatchFile(ModFile):
                                  r'-\d+\.esp')
         valid_part_fnames = {p.fileInfo.fn_key for p in valid_parts}
         unneded_parts = []
-        for p_fname in list(self.p_file_minfos):
-            if re_bp_parts.match(p_fname) and p_fname not in valid_part_fnames:
+        for p_fname, p_inf in self.p_file_minfos.items():
+            if p_fname in valid_part_fnames: continue
+            # renaming the patch does not rename its parts
+            if re_bp_parts.match(p_fname) or p_inf.get_table_prop(
+                    'bp_split_parent') == self.fileInfo.fn_key:
                 unneded_parts.append(p_fname)
         return unneded_parts
 

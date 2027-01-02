@@ -212,7 +212,7 @@ class _AGmstTweak(_ASettingsTweak):
     def wants_record(self, record):
         if record.fid.mod_fn not in bush.game.bethDataFiles:
             return False # Avoid adding new masters just for a game setting
-        rec_eid = record.eid.lower()
+        rec_eid = (record.eid or '').lower()
         if rec_eid not in self.eid_was_itpo: return False # not needed
         target_val = self._find_chosen_value(rec_eid)
         ret_val = record.value != target_val

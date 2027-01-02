@@ -73,9 +73,9 @@ class _ASkeletonTweak(_ANpcTweak):
         chosen_gender = self.choiceValues[self.chosen][0]
         if chosen_gender == 1 and not record.npc_flags.npc_female: return False
         elif chosen_gender == 2 and record.npc_flags.npc_female: return False
-        return (record.fid != self._player_fid and
-                self._get_skeleton_path(record) !=
-                self._get_target_skeleton(record))
+        skel_path = self._get_skeleton_path(record) # None without a model
+        return (skel_path is not None and record.fid != self._player_fid and
+                skel_path != self._get_target_skeleton(record))
 
     def tweak_record(self, record):
         record.model.modPath = self._get_target_skeleton(record)

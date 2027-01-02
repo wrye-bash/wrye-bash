@@ -78,8 +78,8 @@ class _ImportRoadsPatcher(ImportPatcher, ExSpecial):
                     or curRoad.connections_p != newRoad.connections_p):
                 if keep(worldId, worldBlock) and keep(newRoad.fid, newRoad):
                     worldBlock.road = newRoad
-                    worldsPatched.add(
-                        (worldId.mod_fn, worldBlock.master_record.eid))
+                    worldsPatched.add((worldId.mod_fn,
+                        worldBlock.master_record.eid or f'{worldId}'))
         self.world_road.clear()
         self._patchLog(log,worldsPatched)
 
@@ -148,12 +148,12 @@ class _CoblExhaustionPatcher(_ExSpecialList):
             #--Skip this one?
             if not (duration := id_info.get(rid)): continue
             isExhausted = False ##: unused, was it supposed to be used?
-            if any(ef.effect_sig == b'SEFF' and
-                   ef.scriptEffect.script_fid == self._exhaust_fid
-                   for ef in record.effects):
+            if any(ef.effect_sig == b'SEFF' and # may lack the SCIT
+                   getattr(ef.scriptEffect, 'script_fid', None) ==
+                   self._exhaust_fid for ef in record.effects):
                 continue
             #--Okay, do it
-            record.full = f'+{record.full}'
+            if record.full: record.full = f'+{record.full}'
             record.spell_type = 3 #--Lesser power
             effect = record.getDefault(u'effects')
             effect.effect_sig = b'SEFF'

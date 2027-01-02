@@ -338,7 +338,7 @@ class MreMset(MelRecord):
         MelFloat(b'GNAM', 'gnam'),
         MelFid(b'HNAM', 'hnam'),
         MelFid(b'INAM', 'inam'),
-        MelBase(b'DATA','data'),
+        MelBase(b'DATA', 'mset_data'),
     )
 
 #------------------------------------------------------------------------------

@@ -464,8 +464,7 @@ class NamesTweak_NotesScrolls_Tes4(_ANamesTweak_Scrolls,
         rec_ench = record.enchantment
         is_enchanted = bool(rec_ench)
         if is_enchanted and u'%s' in magic_format:
-            enchantment = self._look_up_ench[rec_ench]
-            if enchantment: ##: true?
+            if enchantment := self._look_up_ench.get(rec_ench):
                 school = enchantment.get_spell_school(self._look_up_mgef)
             else: school = 'U' # U: unknown
             # Remove existing label
@@ -674,7 +673,7 @@ class NamesTweak_AmmoWeight_Fo3(IndexingTweak, NamesTweak_AmmoWeight_Fnv):
         # Gather weight from FWE FormID Lists
         self._look_up_weight = luw = defaultdict(lambda: 0.0)
         for flst_rec in self._indexed_records[b'FLST'].values():
-            ma_flst = _re_flst_ammo_weight.match(flst_rec.eid)
+            ma_flst = _re_flst_ammo_weight.match(flst_rec.eid or '')
             if ma_flst:
                 flst_weight = float(f'{ma_flst.group(1)}.{ma_flst.group(2)}')
                 for ammo_fid in flst_rec.formIDInList:
@@ -780,7 +779,8 @@ class _ATextReplacer(MultiTweakItem):
         if record_sig == b'GMST':
             # GMST needs this check which can't be handled by RecPath yet,
             # thankfully it's identical for all games
-            return record.eid[0] == u's' and can_change(record.value or u'')
+            return (record.eid and # skip missing and empty EDID
+                    record.eid[0] == 's' and can_change(record.value or ''))
         else:
             for rp in self._match_replace_rpaths[record_sig]: # type: RecPath
                 for val in rp.rp_eval(record):

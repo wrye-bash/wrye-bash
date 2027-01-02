@@ -1009,6 +1009,12 @@ class _MelWrapper(MelBase):
     def dumpData(self, record, out):
         self._wrapped_mel.dumpData(record, out)
 
+    def pack_subrecord_data(self, record):
+        return self._wrapped_mel.pack_subrecord_data(record)
+
+    def packSub(self, out: BinaryIO, binary_data: bytes):
+        self._wrapped_mel.packSub(out, binary_data)
+
     def mapFids(self, record, function, save_fids=False):
         self._wrapped_mel.mapFids(record, function, save_fids)
 
@@ -1037,12 +1043,6 @@ class _MelWrapperNoDD(_MelWrapper):
     your wrapper."""
     def dumpData(self, record, out):
         super(_MelWrapper, self).dumpData(record, out) # bypass _MelWrapper
-
-    def pack_subrecord_data(self, record):
-        return self._wrapped_mel.pack_subrecord_data(record)
-
-    def packSub(self, out: BinaryIO, binary_data: bytes):
-        self._wrapped_mel.packSub(out, binary_data)
 
 #------------------------------------------------------------------------------
 class MelCounter(_MelWrapper):

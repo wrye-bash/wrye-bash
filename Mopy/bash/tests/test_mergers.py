@@ -20,12 +20,16 @@
 #  https://github.com/wrye-bash
 #
 # =============================================================================
-"""Tests for the merging logic of _AMerger - see issue #745 for duplicates."""
-from collections import namedtuple
+"""Tests for the merging logic of _AMerger - see issue #745 for duplicates -
+and of the mergers that still have their own."""
+from collections import defaultdict, namedtuple
+from types import SimpleNamespace
 
 import pytest
 
-from ..patcher.patchers.mergers import ImportActorsFactionsPatcher, \
+from ..bolt import Progress
+from ..patcher.patchers.mergers import ImportActorsAIPackagesPatcher, \
+    ImportActorsFactionsPatcher, ImportActorsSpellsPatcher, \
     ImportInventoryPatcher
 
 _Entry = namedtuple('_Entry', ['item', 'count'])
@@ -72,3 +76,26 @@ def test_merge_delta_copies():
     entries = _ents('A1')
     _merger._merge_delta(('Mod.esp', [], [(_Entry('B', 1), 1)], []), entries)
     assert entries == _ents('A1')
+
+@pytest.mark.parametrize('merger_type, entries_attr, merged_attr', [
+    (ImportActorsAIPackagesPatcher, 'ai_packages', 'id_merged_deleted'),
+    (ImportActorsSpellsPatcher, 'spells', '_id_merged_deleted'),
+])
+def test_init_data(merger_type, entries_attr, merged_attr):
+    """Mod2 adds C. Patch, that has Mod1 as a master, must not remove it."""
+    def _mod(masters, entries):
+        actors = [('actor', SimpleNamespace(**{entries_attr: [*entries]}))]
+        block = SimpleNamespace(iter_present_records=lambda: actors)
+        return SimpleNamespace(iter_tops=lambda _sigs: [(b'NPC_', block)],
+            fileInfo=SimpleNamespace(masterNames=masters))
+    mods = {'Master': _mod([], 'A'), 'Mod1': _mod(['Master'], 'AB'),
+            'Mod2': _mod(['Master'], 'AC'),
+            'Patch': _mod(['Master', 'Mod1'], 'AB')}
+    merger = object.__new__(merger_type)
+    merger.isActive, merger.srcs = True, ['Mod1', 'Mod2', 'Patch']
+    merger.patchFile = SimpleNamespace(get_loaded_mod=mods.get,
+                                       all_tags=defaultdict(set))
+    merger._index_spells = lambda _mod_file: None
+    setattr(merger, merged_attr, merged := {})
+    merger.initData(Progress())
+    assert merged['actor']['merged'] == [*'ABC']
