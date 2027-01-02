@@ -1466,11 +1466,16 @@ class SaveInfo(_WithMastersInfo):
         """Rewrites masters of existing save file and cosaves."""
         if not self.abs_path.exists():
             raise SaveFileError(self.abs_path.head, u'File does not exist.')
-        self.header.remap_masters(master_map)
-        with self.abs_path.replace_with_temp() as tmp_plugin:
-            with self.abs_path.open('rb') as ins:
-                with open(tmp_plugin, 'wb') as out:
-                    self.header.write_header(ins, out)
+        try:
+            self.header.remap_masters(master_map)
+            with self.abs_path.replace_with_temp() as tmp_plugin:
+                with self.abs_path.open('rb') as ins:
+                    with open(tmp_plugin, 'wb') as out:
+                        self.header.write_header(ins, out)
+        except Exception: # f.i. some other program has it open
+            # drop the new names, or the next call would write them too
+            if self.abs_path.exists(): self.readHeader()
+            raise
         if master_map:
             for co_file in self._co_saves.values():
                 co_file.remap_plugins(master_map)
