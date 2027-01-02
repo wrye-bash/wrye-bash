@@ -1304,6 +1304,9 @@ class _InstallerPackage(Installer, AFileInfo):
             if data_sizeCrcDate_update:
                 fs_operation = env.shellMove if unpackDir else env.shellCopy
                 fs_operation(sources_dests, progress.getParent())
+        except: # skipped, canceled or failed - some of the files are there
+            self.instData.update_data_SizeCrcDate(data_sizeCrcDate_update)
+            raise
         finally: # clean up unpack dir if we're an archive
             if unpackDir:
                 cleanup_temp_dir(unpackDir)
@@ -2495,12 +2498,14 @@ class InstallersData(DataStore):
             for sFile in sFiles:
                 if top_level:
                     rpFile = sFile
-                    try:
-                        modInfo = modInfos[rpFile] # modInfos MUST BE UPDATED
-                        new_sizeCrcDate[rpFile] = (modInfo.fsize,
-                            modInfo.cached_mod_crc(), modInfo.ftime)
-                        continue
-                    except KeyError:
+                    try: # modInfos may be behind if an install was cut short
+                        modInfo = modInfos[rpFile]
+                        siz_tim = modInfo.fsize, modInfo.ftime
+                        if siz_tim == modInfo.abs_path.size_mtime():
+                            new_sizeCrcDate[rpFile] = (modInfo.fsize,
+                                modInfo.cached_mod_crc(), modInfo.ftime)
+                            continue
+                    except (KeyError, OSError):
                         pass # not a mod/corrupted/missing, let os.lstat decide
                     asFile = _pjoin(asDir, norm_ghost_get(sFile, sFile))
                 else:
