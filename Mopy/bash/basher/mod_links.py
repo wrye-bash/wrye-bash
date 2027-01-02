@@ -504,7 +504,7 @@ class _ModGroups(CsvParser):
     def _write_rows(self, out):
         """Exports eids to specified text file."""
         for mod, mod_grp in dict_sort(self.mod_group):
-            out.write(f'"{mod}","{mod_grp}"\n')
+            out.write('"%s","%s"\n' % (mod, mod_grp.replace('"', '""')))
 
 class _CsvExport_Link(ItemLink):
     """Mixin for links exporting in a csv file."""
@@ -1843,6 +1843,9 @@ class Mod_FactionRelations_Import(_Mod_Import_Link):
     noChange = _(u'No relevant faction relations to import.')
     _parser_class = FactionRelations
 
+    def _log(self, changes, fileName):
+        super()._log(changes.total(), fileName)
+
 #------------------------------------------------------------------------------
 class Mod_Factions_Export(_Mod_Export_Link):
     """Export factions from mod to text file."""
@@ -1866,8 +1869,8 @@ class Mod_Factions_Import(_Mod_Import_Link):
     _parser_class = ActorFactions
 
     def _log(self, changes, fileName):
-        log_out = (f'* {grp_name} : {v:03d}  {fileName}' for
-                   grp_name, v in sorted(changes.items()))
+        log_out = (f'* {sig_to_str(grp_sig)} : {v:03d}  {fileName}' for
+                   grp_sig, v in sorted(changes.items()))
         self._showLog('\n'.join(log_out))
 
 #------------------------------------------------------------------------------

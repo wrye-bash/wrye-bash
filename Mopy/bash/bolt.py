@@ -169,10 +169,10 @@ def int_or_zero(uni_str):
         return 0
 
 def float_or_none(uni_str):
-    try: ##: is this needed (elsewhere also?)?
-        return Rounder(float(uni_str))
-    except ValueError:
-        return None
+    """None only for the None we write - else raise, None drops subrecords."""
+    if uni_str.lower() == 'none': return None
+    # spreadsheets write a decimal comma in many locales
+    return Rounder(float(uni_str.replace(',', '.')))
 
 def combine_dicts(dict_a: dict[K, V], dict_b: dict[K, V],
         f: Callable[[V, V], V]) -> dict[K, V]:

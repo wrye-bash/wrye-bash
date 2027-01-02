@@ -255,6 +255,8 @@ class _HandleAliases(CsvParser, PluginParser):
     def _key1(self, csv_fields):
         if self._grup_index is not None:
             top_grup_sig = str_to_sig(csv_fields[self._grup_index])
+            if top_grup_sig not in self.parser_sigs:
+                raise ValueError # exit _parse_line
         else:
             top_grup_sig = self.parser_sigs[0] # one rec type
         return top_grup_sig
@@ -558,6 +560,8 @@ class FactionRelations(_AParser):
         _med, mmod, mobj, _oed, omod, oobj = csv_fields[:6]
         mid = self._coerce_fid(mmod, mobj)
         oid = self._coerce_fid(omod, oobj)
+        if not any(csv_fields[6:]):
+            raise ValueError # no values - the FO4 files of 311 to 315
         self.id_stored_data[b'FACT'][mid][oid] = tuple(
             des(v) for des, v in zip(__deserializers, csv_fields[6:]))
 
@@ -598,6 +602,7 @@ class ActorLevels(_HandleAliases):
             if modName in gotLevels: continue
             modFile = self._load_plugin(modinfos[modName], load_fact=load_f)
             for rfid, record in modFile.tops[b'NPC_'].iter_present_records():
+                if record.npc_flags is None: continue # it has no ACBS
                 items = zip(
                     ('eid', 'npc_flags.pc_level_offset', 'level_offset',
                      'calc_min_level', 'calc_max_level'),
@@ -742,7 +747,7 @@ class EditorIds(_HandleAliases):
                 return newWord
         #--Scripts
         scpt_recs = modFile.tops[b'SCPT'].iter_present_records()
-        scpt_recs = [(r.eid or '', r) for _gkey, r in scpt_recs]
+        scpt_recs = [(r.eid or f'{r.fid}', r) for _gkey, r in scpt_recs]
         for reid, script_rec in sorted(scpt_recs, key=itemgetter(0)): # by eid
             if not script_rec.script_source: continue
             newText = reWord.sub(subWord, script_rec.script_source)
@@ -754,7 +759,7 @@ class EditorIds(_HandleAliases):
                 changed_stats.append((_('Script'), reid))
         #--Quest Scripts
         qust_recs = modFile.tops[b'QUST'].iter_present_records()
-        qust_recs = [(r.eid or '', r) for _gkey, r in qust_recs]
+        qust_recs = [(r.eid or f'{r.fid}', r) for _gkey, r in qust_recs]
         for reid, quest in sorted(qust_recs, key=itemgetter(0)): # sort by eid
             questChanged = False
             for stage in quest.stages:
@@ -814,8 +819,6 @@ class FidReplacer(_HandleAliases):
         oldMod, oldObj, oldEid, newEid, newMod, newObj = csv_fields[1:7]
         oldId = self._coerce_fid(oldMod, oldObj)
         newId = self._coerce_fid(newMod, newObj)
-        oldEid = str_or_none(oldEid)
-        newEid = str_or_none(newEid)
         self.old_new[oldId] = newId
         self.old_eid[oldId] = oldEid
         self.new_eid[newId] = newEid
@@ -826,9 +829,9 @@ class FidReplacer(_HandleAliases):
         # Create filtered versions of our mappings
         masters_list = set(modFile.augmented_masters())
         filt_fids = {oldId for oldId in self.old_eid if
-                     oldId[0] in masters_list}
+                     oldId.mod_fn in masters_list}
         filt_fids.update(newId for newId in self.new_eid
-                         if newId[0] in masters_list)
+                         if newId.mod_fn in masters_list)
         old_eid_filtered = {oldId: eid for oldId, eid
                             in self.old_eid.items() if oldId in filt_fids}
         new_eid_filtered = {newId: eid for newId, eid
@@ -874,8 +877,11 @@ class FullNames(_HandleAliases):
     csv_suffix = '_Names.csv'
 
     def _update_from_csv(self, top_grup_sig, csv_fields, index_dict=None):
-        if csv_fields[4] in ('', 'NO NAME'): # 'NO NAME' is from before 310
-            raise ValueError # no name to import, just skip it
+        full = str_or_none(csv_fields[self._attr_dex['full']])
+        if not full or full == 'NO NAME': # the latter is from before 310
+            # no name to import, just skip it - None is an item called "None",
+            # we would delete its name
+            raise ValueError
         return super()._update_from_csv(top_grup_sig, csv_fields, index_dict)
 
     def _read_record(self, record, id_data, *, __attrgetters=attrgetter_cache):
@@ -890,7 +896,7 @@ class FullNames(_HandleAliases):
         if new_full != old_full:
             record.full = new_full
             record.setChanged()
-            changed_stats[di['eid']] = (old_full, new_full)
+            changed_stats[di['eid'] or f'{record.fid}'] = (old_full, new_full)
 
     def _row_out(self, lfid, stored_data, top_grup):
         return ('"%s",%s,"%s","%s"\n' % (
@@ -935,7 +941,8 @@ class ItemStats(_HandleAliases):
         top_grup, modName, objectStr = csv_fields[:3]
         longid = self._coerce_fid(modName, objectStr) # blow and exit on header
         top_grup_sig = str_to_sig(top_grup)
-        attrs = self.sig_stats_attrs[top_grup_sig]
+        if not (attrs := self.sig_stats_attrs.get(top_grup_sig)):
+            raise ValueError # exit _parse_line
         eid_or_next = 3 + self._skip_eid
         attr_dex = {att: dex for att, dex in
                     zip(attrs, range(eid_or_next, eid_or_next + len(attrs)))}
@@ -1038,7 +1045,8 @@ class ScriptText(PluginParser):
         for z, (rfid, record) in enumerate(present_recs):
             progress(z / y, _('Reading scripts in %(source_plugin)s.') % {
                 'source_plugin': mod_inf})
-            eid_data[record.eid] = record.script_source.splitlines(), rfid
+            if record.eid and record.script_source: # else nothing to export
+                eid_data[record.eid] = record.script_source.splitlines(), rfid
 
     _changed_type = list
     def writeToMod(self, mod_inf, makeNew=False):
@@ -1061,7 +1069,7 @@ class ScriptText(PluginParser):
 
     def _write_record(self, record, data_, changed_stats):
         new_lines, longid = data_
-        old_lines = record.script_source.splitlines()
+        old_lines = (record.script_source or '').splitlines()
         if old_lines != new_lines:
             record.script_source = '\r\n'.join(new_lines)
             record.setChanged()
@@ -1133,10 +1141,10 @@ class ItemPrices(_HandleAliases):
             changed_stats[record.fid.mod_fn] += 1
             record.setChanged()
 
-    def _row_out(self, lfid, stored_data, top_grup, *,
-                 __getter=itemgetter(*_attr_dex)):
-        val, eid_, full_ = __getter(stored_data)
-        return f'{_fid_str(lfid)},"{val:d}","{eid_}","{full_}","{top_grup}"\n'
+    def _row_out(self, lfid, stored_data, top_grup):
+        attr_cols = ','.join(attr_csv_struct[a][2](stored_data[a]) for a in
+                             self._attr_dex)
+        return f'{_fid_str(lfid)},{attr_cols},"{top_grup}"\n'
 
 #------------------------------------------------------------------------------
 class _UsesEffectsMixin(_HandleAliases):
@@ -1193,7 +1201,7 @@ class _UsesEffectsMixin(_HandleAliases):
                 imported = True
                 setattr_deep(record, att, val)
         if imported:
-            changed_stats.append(old_eid)
+            changed_stats.append(old_eid or f'{record.fid}')
             record.setChanged()
 
     def _row_out(self, lfid, stored_data, top_grup):
@@ -1220,9 +1228,9 @@ class SpellRecords(_UsesEffectsMixin):
     """Statistics for spells, with functions for importing/exporting from/to
     mod/text file."""
     _extra_attrs = tuple(f'spell_flags.{x}' for x in (
-        'manual_cost_calc', 'pc_start_spell', 'immune_to_silence', 'ignoreLOS',
-        'script_effect_always_applies', 'no_absorb_reflect',
-        'touch_spell_explodes_without_target'))
+        'manual_cost_calc', 'pc_start_spell', 'immune_to_silence',
+        'area_effect_ignores_los', 'script_effect_always_applies',
+        'no_absorb_reflect', 'touch_spell_explodes_without_target'))
     _csv_attrs = ('eid', 'spell_cost', 'spell_level', 'spell_type',
                   'spell_flags')
     parser_sigs = [b'SPEL']

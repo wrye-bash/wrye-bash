@@ -329,14 +329,14 @@ class MreHasEffects(MelRecord):
 
     @classmethod
     def parse_csv_line(cls, csv_fields, index_dict, reuse=False):
+        # the parser needs its index_dict for the next lines, also if we raise
+        index_dict = index_dict.copy()
         effects_tuple = index_dict.pop('effects', None)
         attr_dex = super().parse_csv_line(csv_fields, index_dict, reuse)
         if effects_tuple is not None:
             effects_start, coerce_fid = effects_tuple
             attr_dex['effects'] = cls._read_effects(csv_fields[effects_start:],
                                                     coerce_fid)
-            if not reuse:
-                index_dict['effects'] = effects_tuple
         return attr_dex
 
     def effect_sigs_avs(self):
@@ -435,7 +435,7 @@ class MreHasEffects(MelRecord):
             seflags = MelEffectsTes4.se_flags(0)
             seflags.hostile = se_hostile.lower() == 'true'
             sename = str_or_none(sename)
-            if None in (seschool, sename):
+            if seschool is None:
                 continue
             eff.scriptEffect = se = cls.getDefault('effects.scriptEffect')
             se.full = sename
@@ -478,7 +478,7 @@ class MreHasEffects(MelRecord):
                 output.append(
                     f',"{longid.mod_fn}","0x{longid.object_dex:06X}",'
                     f'"{seschool}","{sevisual}","{bool(int(seflags))}",'
-                    f'"{sename}"')
+                    f'{attr_csv_struct["full"][2](sename)}')
             else:
                 output.append(',"None","None","None","None","None","None"')
         return ''.join(output)
@@ -2275,7 +2275,7 @@ class MreSpel(MreHasEffects):
             attr_dict['spell_type'] = cls._spell_type_name_num.get(stype,
                 int_or_zero(stype))
             attr_dict['spell_flags'] = MelSpitOld.SpellFlagsOld(
-                attr_dict.get('spell_flags', 0))
+                attr_dict['spell_flags']) # not in files older than 308
         except KeyError:
             pass # We are called for reading the 'detailed' attributes
         return attr_dict

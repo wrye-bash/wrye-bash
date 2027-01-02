@@ -42,6 +42,10 @@ def _str_to_bool(value, *, __falsy=frozenset(
     ['', 'none', 'false', 'no', '0', '0.0'])):
     return value.strip().lower() not in __falsy
 
+def _int_if_loaded(value):
+    """We write None if the subrecord of the attribute is missing."""
+    return None if value.lower() == 'none' else int_or_zero(value)
+
 # Cross game dict, mapping attribute -> csv (de)serializer/csv column header
 attr_csv_struct = {
     'aimArc': [float_or_none, _('Aim Arc')],
@@ -110,7 +114,8 @@ attr_csv_struct = {
     'spell_flags': [int_or_zero, _('Spell Flags')],
     'spell_flags.no_absorb_reflect': [_str_to_bool,
                                       _('Disallow Absorb and Reflect')],
-    'spell_flags.ignoreLOS': [_str_to_bool, _('Area Effect Ignores LOS')],
+    'spell_flags.area_effect_ignores_los': [_str_to_bool,
+                                            _('Area Effect Ignores LOS')],
     'spell_flags.immune_to_silence': [_str_to_bool, _('Immune To Silence')],
     'spell_flags.manual_cost_calc': [_str_to_bool, _('Manual Cost')],
     'spell_flags.pc_start_spell': [_str_to_bool, _('Start Spell')],
@@ -135,12 +140,11 @@ attr_csv_struct = {
 # break with Flags etc. due to them not implementing __format__
 for _k, _v in attr_csv_struct.items():
     if _v[0] is int_or_zero: # should also cover Flags
-        _v.append(lambda x: '"%d"' % x)
+        _v[0] = _int_if_loaded
+        _v.append(lambda x: '"None"' if x is None else '"%d"' % x)
     else: # also covers floats which should be wrapped in Rounder (see __str__)
-        _v.append(lambda x: '"%s"' % x)
+        _v.append(lambda x: '"%s"' % str(x).replace('"', '""'))
 del _k, _v
-attr_csv_struct['enchantment_charge'][2] = lambda x: ( # can be None
-    '"None"' if x is None else f'"{x:d}"')
 
 #------------------------------------------------------------------------------
 # Mod Element Sets ------------------------------------------------------------

@@ -2019,7 +2019,7 @@ tab. The directories skipped are:
 <p>CSV files are used by the Import/Export... commands as this allows much easier editing of record data in large batches or in systematic manners than in the Construction Set. The data may be exported, edited in the CSV, then imported again. The following notes apply to CSV files.
 <ul>
     <li>Wrye Bash will ignore any lines in a CSV file for which the second column does not begin with <code>0x</code>, so such lines can be used for comments.
-    <li>For Sigil Stones and Spell Stats CSV exports, additional effects can be added to a stone/spell by appending effects to the end of a line, leaving one blank column between each effect. If any of the Script Effect columns are set to <q>None</q> then all the script effects for that effect will be ignored.
+    <li>For Sigil Stones and Spell Stats CSV exports, additional effects can be added to a stone/spell by appending effects to the end of a line, leaving one blank column between each effect. If the <q>SE Mod Name</q>, <q>SE ObjectIndex</q>, <q>SE school</q> or <q>SE Is Hostile</q> column is set to <q>None</q> then the script effect of that effect will be ignored. A script effect with <q>None</q> as its <q>SE Name</q> has no name.
     <li>For the values of object stats such as price or weight or damage, etc., formulae may be used to work out the numerical values, but the file should contain the resulting numbers, not the formulae used.
     <li>The faction lists for actors do not need to be complete - only the actor/faction pairs added or changed need to be listed. A rank of -1 in a faction will remove an actor from that faction.
     <li>Relation lists do not need to be complete for each faction - only the added/changed main/other pairs need to be listed.
