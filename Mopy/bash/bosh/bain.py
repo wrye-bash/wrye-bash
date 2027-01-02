@@ -1277,10 +1277,11 @@ class _InstallerPackage(Installer, AFileInfo):
             else:
                 dest_path = join_data_dir(dest)
                 # Keep what we overwrite in the game folder, for uninstall to
-                # put it back - unless a package put it there. The first copy
-                # stays while a package is installed over it and the next ones
-                # (edited?) go next to it, with their crc in the name. Except
-                # for executables: a game update replaced those
+                # put it back - unless a package put it there (also us, if our
+                # last uninstall was cut short). The first copy stays while a
+                # package is installed over it and the next ones (edited?) go
+                # next to it, with their crc in the name. Except for
+                # executables: a game update replaced those
                 if dest.startswith(_out_of_data) and dest_path.is_file():
                     bak = idata.game_dir_backup(dest_path)
                     kept = bak.exists() and (bak.psize, bak.crc)
@@ -1288,9 +1289,9 @@ class _InstallerPackage(Installer, AFileInfo):
                         .values() if pkg.is_active or pkg in uninstalled]
                     edited = any(installed) and kept and (
                         dest_path.cext not in self._executables_ext)
-                    if idata.data_sizeCrcDate.get(dest, ())[:2] not in (
-                            kept, *installed, *(p.dirty_sizeCrc.get(dest)
-                                                for p in idata.values())):
+                    if idata.data_sizeCrcDate.get(dest, ())[:2] not in (kept,
+                          kept and (dest_size, crc), *installed, *(
+                          p.dirty_sizeCrc.get(dest) for p in idata.values())):
                         if edited:
                             bak = f'{bak.sroot} {dest_path.crc:08X}{bak.ext}'
                         elif kept: # may be the original, set it aside
@@ -1306,7 +1307,11 @@ class _InstallerPackage(Installer, AFileInfo):
                 fs_operation = env.shellMove if unpackDir else env.shellCopy
                 fs_operation(sources_dests, progress.getParent())
         except: # skipped, canceled or failed - some of the files are there
-            self.instData.update_data_SizeCrcDate(data_sizeCrcDate_update)
+            idata.update_data_SizeCrcDate(data_sizeCrcDate_update)
+            # If inactive, the next install takes our files for the user's
+            self.is_active |= any(d.startswith(_out_of_data) and
+                idata.data_sizeCrcDate.get(d, ())[:2] == data_sizeCrc[d]
+                for d in data_sizeCrcDate_update)
             raise
         finally: # clean up unpack dir if we're an archive
             if unpackDir:
@@ -1871,6 +1876,7 @@ def _bain_op(func):
         kwargs['removed_tracked'] = removed_tracked = {s: set() for s in
                                                        data_tracking_stores()}
         kwargs['removed_untracked'] = removed_untracked = set()
+        kwargs['spare_copies'] = spare_copies = {}
         # The Data scan won't see a game update - have a look at those files
         self.update_data_SizeCrcDate({ci for ci in (*self.data_sizeCrcDate,
             *self.overridden_skips) if ci.startswith(_out_of_data)})
@@ -1891,6 +1897,10 @@ def _bain_op(func):
                     if removed_files:
                         rui_data[store].del_infos |= store.delete_op(
                             removed_files, recycle=False, do_refr=False)
+                for bak, ci_dest in spare_copies.items(): # all went through
+                    bak.remove()
+                    for package in self.values():
+                        package.dirty_sizeCrc.pop(ci_dest, None)
             except (CancelError, SkipError): ex = sys.exc_info()
             except:
                 ex = sys.exc_info()
@@ -2822,7 +2832,7 @@ class InstallersData(DataStore):
                              uninstalled=unArchives)
 
     def _remove_restore(self, removes, restores, anneal=True, *, progress,
-                        removed_tracked, removed_untracked, **kwargs):
+            removed_tracked, removed_untracked, spare_copies, **kwargs):
         # Keep the files the user changed since the last Data scan
         old_sc = {f: self.data_sizeCrcDate.get(f, ())[:2] for f in
                   (*removes, *restores)}
@@ -2844,11 +2854,17 @@ class InstallersData(DataStore):
                     path = mods_dir_join(ci_rel_path)
                     if ci_rel_path.startswith(_out_of_data) and (
                             bak := self.game_dir_backup(path)).exists():
-                        kept[ci_rel_path] = bak, path
+                        # If it was the same as ours leave it there. Its copy
+                        # tells it from our files till we are done: the user
+                        # may skip or cancel and uninstall us again
+                        if (bak.psize, bak.crc) == old_sc[ci_rel_path]:
+                            spare_copies[bak] = ci_rel_path
+                        else: kept[ci_rel_path] = bak, path
                     elif path.exists():
                         removed_untracked.add(path)
             if kept:
                 try: env.shellMove(dict(kept.values()), progress.getParent())
+                except SkipError: spare_copies.clear() # go on, as for Data
                 finally: # some may be back even if the user skipped others
                     self.update_data_SizeCrcDate({*kept})
         #--Restore files
@@ -2892,7 +2908,8 @@ class InstallersData(DataStore):
                 self.__restore(installer, removes, restores, **kwargs)
         self._remove_restore(removes, restores, **kwargs)
         for installer, ci_dest in dirty: # install needed them, may add more
-            installer.dirty_sizeCrc.pop(ci_dest, None)
+            if ci_dest not in removes: # else dirty till it's gone
+                installer.dirty_sizeCrc.pop(ci_dest, None)
 
     @_bain_op
     def bain_wiz_install(self, packages, *, progress, **kwargs):
